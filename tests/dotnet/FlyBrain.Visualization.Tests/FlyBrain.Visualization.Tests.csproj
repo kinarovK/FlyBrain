@@ -17,5 +17,6 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\..\src\FlyBrain.Visualization\FlyBrain.Visualization.csproj" />
+    <ProjectReference Include="..\FlyBrain.TestSupport\FlyBrain.TestSupport.csproj" />
   </ItemGroup>
 </Project>

@@ -1,6 +1,6 @@
 # 0011 — 3D brain viewer and mushroom-body learning: implementation plan
 
-Status: **V0 done** (2026-11-26); V1 next. (G0 done 2026-11-25.)
+Status: **V1 done** (2026-12-03); V2 next. (G0 done 2026-11-25, V0 done 2026-11-26.)
 
 Two tracks, done in this order:
 

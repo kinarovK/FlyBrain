@@ -36,10 +36,37 @@ class ResolvedConfigIdentity(PublicModel):
     execution_mode: Literal["reference", "whole"]
 
 
+RecordField = Literal["membrane", "spikes"]
+
+
+class RecordingRequest(PublicModel):
+    every_steps: int = Field(ge=1, description="Take one frame after every k steps; a final partial chunk also produces a frame.")
+    roots: Literal["session"] | list[RootId] = Field(default="session", description='"session" records every session root in GET .../roots order; a list records those roots in the given order.')
+    fields: list[RecordField] = Field(default_factory=lambda: ["membrane", "spikes"], min_length=1)
+
+    @field_validator("roots")
+    @classmethod
+    def unique_roots(cls, value: str | list[int]) -> str | list[int]:
+        if isinstance(value, list):
+            if not value:
+                raise ValueError("roots must not be empty")
+            if len(set(value)) != len(value):
+                raise ValueError("roots must be unique")
+        return value
+
+    @field_validator("fields")
+    @classmethod
+    def unique_fields(cls, value: list[str]) -> list[str]:
+        if len(set(value)) != len(value):
+            raise ValueError("fields must be unique")
+        return value
+
+
 class StepRequest(PublicModel):
     steps: int = Field(ge=1)
     stimulus: list[StimulusEntry] = Field(default_factory=list)
     max_returned_events: int | None = Field(default=None, ge=1)
+    record: RecordingRequest | None = Field(default=None, description="Optional activity recording. Without it the response is unchanged.")
 
 
 class ErrorDetail(PublicModel):
@@ -90,6 +117,24 @@ class StepEvent(PublicModel):
     root_id: int
 
 
+class RecordingFrame(PublicModel):
+    step: int = Field(description="Session simulation step after the chunk that produced this frame.")
+    membrane_f16_b64: str | None = Field(default=None, description="Membrane potential (mV) of the recorded roots as little-endian float16, base64; present when 'membrane' was recorded.")
+    spike_indices: list[int] | None = Field(default=None, description="Ascending indices into the recorded roots that spiked since the previous frame; present when 'spikes' was recorded.")
+
+
+class StepRecording(PublicModel):
+    every_steps: int
+    root_ids_order: Literal["session"] | list[RootId] = Field(description='"session" means GET .../roots order (ascending root ID); otherwise the requested root list.')
+    recorded_root_count: int
+    fields: list[RecordField]
+    membrane_unit: Literal["mV"]
+    membrane_encoding: Literal["float16-le-base64"]
+    baseline_step: int = Field(description="Simulation step of the baseline (state before the first chunk).")
+    baseline_membrane_f16_b64: str | None = None
+    frames: list[RecordingFrame]
+
+
 class StepResponse(PublicModel):
     api_version: str
     session_id: str
@@ -107,6 +152,7 @@ class StepResponse(PublicModel):
     events_truncated: bool
     returned_event_count: int
     engine_wall_seconds: float
+    recording: StepRecording | None = Field(default=None, description="Present only when the request asked for a recording.")
 
 
 class ResetResponse(PublicModel):

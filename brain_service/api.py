@@ -81,10 +81,12 @@ def create_app(*, config: ServiceConfig | None = None, runtime: BrainRuntime | N
         started = time.perf_counter(); session = manager.reset(session_id)
         return {"session_id": session.session_id, "status": "reset", "simulation_step": 0, "reset_wall_seconds": time.perf_counter() - started}
 
-    @app.post("/api/v1/brain/sessions/{session_id}/step", response_model=StepResponse, responses={404: {"model": ErrorEnvelope}, 409: {"model": ErrorEnvelope}, 422: {"model": ErrorEnvelope}, 429: {"model": ErrorEnvelope}})
+    # exclude_none keeps responses without "record" byte-identical to the
+    # pre-recording contract (no "recording": null) and drops unrequested fields.
+    @app.post("/api/v1/brain/sessions/{session_id}/step", response_model=StepResponse, response_model_exclude_none=True, responses={404: {"model": ErrorEnvelope}, 409: {"model": ErrorEnvelope}, 422: {"model": ErrorEnvelope}, 429: {"model": ErrorEnvelope}})
     def step(session_id: str, request: StepRequest) -> StepResponse:
         max_events = min(request.max_returned_events or service_config.max_returned_events, service_config.max_returned_events)
-        response = manager.step(session_id, request.steps, [(entry.root_id, entry.amplitude) for entry in request.stimulus], max_events)
+        response = manager.step(session_id, request.steps, [(entry.root_id, entry.amplitude) for entry in request.stimulus], max_events, request.record)
         response["api_version"] = API_VERSION
         return response
 

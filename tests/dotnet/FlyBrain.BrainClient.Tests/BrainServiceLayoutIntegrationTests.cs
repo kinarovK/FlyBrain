@@ -57,7 +57,7 @@ public sealed class BrainServiceLayoutIntegrationTests
 
         // Adult fly brain incl. optic lobes in FAFB space: ~0.8 mm wide, ~0.4 mm high, ~0.28 mm deep.
         Assert.InRange(max[0] - min[0], 500f, 1000f);
-        Assert.InRange(max[1] - min[1], 200f, 600f);
+        Assert.InRange(max[1] - min[1], 200f, 450f); // actual ~392 um
         Assert.InRange(max[2] - min[2], 200f, 400f);
         Assert.Equal(file.UnpositionedRoots.Count, file.HasPosition.Count(flag => !flag));
     }

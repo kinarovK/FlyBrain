@@ -158,6 +158,10 @@ public sealed class BrainStepRequest
 
     [JsonPropertyName("max_returned_events")]
     public int? MaxReturnedEvents { get; init; }
+
+    /// <summary>Optional activity recording; when null the request is unchanged.</summary>
+    [JsonPropertyName("record")]
+    public BrainRecordRequest? Record { get; init; }
 }
 
 public sealed record BrainStimulus(
@@ -213,6 +217,10 @@ public sealed class BrainStepResult
 
     [JsonPropertyName("engine_wall_seconds")]
     public required double EngineWallSeconds { get; init; }
+
+    /// <summary>Present only when the request asked for a recording.</summary>
+    [JsonPropertyName("recording")]
+    public BrainStepRecording? Recording { get; init; }
 }
 
 public sealed record BrainStepEvent(

@@ -12,5 +12,7 @@
   "shutdown_timeout_seconds": 30.0,
   "log_level": "INFO",
   "eager_whole_domain": false,
-  "max_layout_page": 4096
+  "max_layout_page": 4096,
+  "max_record_frames": 512,
+  "max_record_roots": 20000
 }

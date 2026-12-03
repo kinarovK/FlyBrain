@@ -163,6 +163,59 @@ completion.
 Reset then replay the same step sequence to obtain deterministic results for
 the same service/configuration/runtime.
 
+### Optional activity recording
+
+A step request may add `record` to receive activity frames for a viewer:
+
+```json
+{
+  "steps": 22,
+  "record": {"every_steps": 1, "roots": "session", "fields": ["membrane", "spikes"]}
+}
+```
+
+- `every_steps` (≥ 1): the service advances the requested steps in chunks of
+  this size through the same engine call as an unrecorded step and takes one
+  frame after each chunk (a final shorter chunk also gives a frame), so a
+  request yields `ceil(steps / every_steps)` frames. Recording only observes
+  state: final state, aggregate counters, events and safety status are
+  identical to the same request without `record`.
+- `roots`: `"session"` records every session root in `GET .../roots` order
+  (ascending root ID); a list records those unique roots in the given order.
+  Unknown roots return `404 UNKNOWN_ROOT_ID`.
+- `fields`: any of `membrane`, `spikes` (default both).
+
+Without `record` the response is unchanged (no `recording` key). With it the
+response adds:
+
+```json
+"recording": {
+  "every_steps": 1,
+  "root_ids_order": "session",
+  "recorded_root_count": 912,
+  "fields": ["membrane", "spikes"],
+  "membrane_unit": "mV",
+  "membrane_encoding": "float16-le-base64",
+  "baseline_step": 0,
+  "baseline_membrane_f16_b64": "...",
+  "frames": [{"step": 1, "membrane_f16_b64": "...", "spike_indices": [400]}]
+}
+```
+
+- `baseline_membrane_f16_b64`: membrane before the first chunk.
+- `membrane_f16_b64`: membrane in mV of the recorded roots after the chunk,
+  little-endian IEEE float16, base64. float16 has a resolution of about
+  0.03 mV near rest (−52 mV), so frames are for display, not for exact
+  numerical comparison; use `/readout` for exact values.
+- `spike_indices`: ascending indices into the recorded roots that spiked at
+  least once since the previous frame (or since the baseline for frame 0).
+- `step`: session simulation step after the chunk.
+
+Frames are model state, not measured biological activity. To record several
+step requests (for example a Topo token: 1 stimulus step + 22 settle steps),
+send `record` with each request and concatenate the frames; `step` is
+continuous across requests.
+
 ## Limits
 
 Default limits are:
@@ -175,6 +228,14 @@ Default limits are:
 | Steps per request | 1,000 |
 | Stimulus entries per request | 256 |
 | Returned events per request | 10,000 |
+| Layout page size (`max_layout_page`) | 4,096 |
+| Recording frames per request (`max_record_frames`) | 512 |
+| Recorded roots per request (`max_record_roots`) | 20,000 |
+
+Recording limits are checked before any state changes and return
+`422 RECORDING_LIMIT_EXCEEDED` with the requested and maximum values in
+`details`. A `"session"` recording of the whole domain (139,255 roots) exceeds
+the default root limit; record an explicit root list instead.
 
 Same-session mutations are never concurrent. A competing mutation returns a
 conflict rather than racing. Consumers should keep step requests bounded and
@@ -201,7 +262,7 @@ Important stable codes include:
 | `GRAPH_NOT_READY`, `LAYOUT_NOT_READY` | 503 |
 | `SESSION_NOT_FOUND`, `UNKNOWN_ROOT_ID` | 404 |
 | `SESSION_BUSY`, `RUNAWAY_ACTIVITY`, `NUMERICAL_FAILURE` | 409 |
-| `INVALID_CONFIGURATION`, `INVALID_STEP_COUNT` | 422 |
+| `INVALID_CONFIGURATION`, `INVALID_STEP_COUNT`, `RECORDING_LIMIT_EXCEEDED` | 422 |
 | `RESOURCE_LIMIT_EXCEEDED` | 429 |
 | `INTERNAL_ERROR` | 500 |
 

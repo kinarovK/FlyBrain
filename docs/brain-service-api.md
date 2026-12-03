@@ -36,7 +36,17 @@ Root IDs must be in the active domain and duplicate IDs are rejected. Results
 are bounded aggregates plus an optional bounded event prefix. `events_truncated`
 never means the actual neural dynamics or exact aggregate accounting stopped.
 Use `/state` for a bounded summary and `/neurons/{root_id}` only for explicit
-single-neuron diagnostics. `POST /reset` resets dynamic state/counters/clock
+single-neuron diagnostics.
+
+A step request may add `"record": {"every_steps": k, "roots": "session" | [ids],
+"fields": ["membrane", "spikes"]}` to receive one activity frame per `k`
+steps: membrane in mV as base64 little-endian float16 and the indices of the
+recorded roots that spiked since the previous frame, plus a baseline frame.
+Recording only observes state (results equal an unrecorded step); without
+`record` the response is unchanged. Limits `max_record_frames` (512) and
+`max_record_roots` (20,000) return `422 RECORDING_LIMIT_EXCEEDED`. Details in
+[brain-service-integration.md](brain-service-integration.md#optional-activity-recording).
+`POST /reset` resets dynamic state/counters/clock
 while retaining the immutable graph and resolved configuration.
 
 For a fixed ordered set of up to 256 neuron diagnostics at one simulation step,
@@ -66,7 +76,7 @@ Defaults are max four sessions, one whole-brain session, 1,000 steps/request,
 mutation returns `409 SESSION_BUSY`; resource limits return `429
 RESOURCE_LIMIT_EXCEEDED`. Other stable error codes include `GRAPH_NOT_READY`, `LAYOUT_NOT_READY`,
 `SESSION_NOT_FOUND`, `UNKNOWN_ROOT_ID`, `INVALID_CONFIGURATION`,
-`INVALID_STEP_COUNT`, `NUMERICAL_FAILURE`, `RUNAWAY_ACTIVITY`, and
+`INVALID_STEP_COUNT`, `RECORDING_LIMIT_EXCEEDED`, `NUMERICAL_FAILURE`, `RUNAWAY_ACTIVITY`, and
 `INTERNAL_ERROR`. Errors use `{"error":{"code", "message", "details"}}`
 and do not expose paths or tracebacks.
 

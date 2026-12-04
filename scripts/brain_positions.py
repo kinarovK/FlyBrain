@@ -41,7 +41,7 @@ VOXEL_SIZE_SOURCE = {
 # Plausibility window for the whole-brain bounding box of an adult fly brain
 # (central brain plus optic lobes) in FAFB space, in micrometres. A wrong voxel
 # size (for example nm read as voxels, or 4 nm on z) falls far outside it.
-PLAUSIBLE_EXTENT_UM = {"x": (500.0, 1000.0), "y": (200.0, 600.0), "z": (200.0, 400.0)}
+PLAUSIBLE_EXTENT_UM = {"x": (500.0, 1000.0), "y": (200.0, 450.0), "z": (200.0, 400.0)}
 CLASS_FIELDS = ("super_class", "cell_class", "cell_type", "side")
 POSITION_COLUMNS = ("pos_x", "pos_y", "pos_z")
 SOMA_COLUMNS = ("soma_x", "soma_y", "soma_z")

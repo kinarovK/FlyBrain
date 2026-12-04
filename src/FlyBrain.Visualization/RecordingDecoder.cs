@@ -5,7 +5,10 @@ namespace FlyBrain.Visualization;
 /// <summary>A decoded step recording: baseline plus frames, in the order of <see cref="RootIds"/>.</summary>
 public sealed record DecodedRecording(IReadOnlyList<long> RootIds, int BaselineStep, float[]? BaselineMembrane, IReadOnlyList<ActivityFrame> Frames);
 
-/// <summary>Turns API recordings (<see cref="BrainStepRecording"/>) into validated <see cref="ActivityFrame"/>s.</summary>
+/// <summary>
+/// Turns API recordings (<see cref="BrainStepRecording"/>) into validated <see cref="ActivityFrame"/>s with
+/// absolute membrane values (float32 baseline + float16 delta).
+/// </summary>
 public static class RecordingDecoder
 {
     /// <param name="sessionRootIds">
@@ -14,9 +17,14 @@ public static class RecordingDecoder
     public static DecodedRecording Decode(BrainStepRecording recording, IReadOnlyList<long>? sessionRootIds = null)
     {
         ArgumentNullException.ThrowIfNull(recording);
-        if (recording.MembraneEncoding != Float16Codec.Encoding)
+        if (recording.MembraneEncoding != BrainRecordingEncodings.MembraneDelta)
         {
             throw new FormatException($"Unsupported membrane encoding '{recording.MembraneEncoding}'.");
+        }
+
+        if (recording.MembraneBaselineEncoding != BrainRecordingEncodings.Baseline)
+        {
+            throw new FormatException($"Unsupported baseline encoding '{recording.MembraneBaselineEncoding}'.");
         }
 
         if (recording.MembraneUnit != "mV")
@@ -31,8 +39,8 @@ public static class RecordingDecoder
         float[]? baseline = null;
         if (hasMembrane)
         {
-            baseline = Float16Codec.DecodeBase64(
-                recording.BaselineMembraneF16Base64 ?? throw new FormatException("Recording lacks the baseline membrane."), count);
+            baseline = Float32Codec.DecodeBase64(
+                recording.BaselineMembraneF32Base64 ?? throw new FormatException("Recording lacks the baseline membrane."), count);
         }
 
         var frames = new List<ActivityFrame>(recording.Frames.Count);
@@ -46,7 +54,7 @@ public static class RecordingDecoder
 
             previousStep = frame.Step;
             var membrane = hasMembrane
-                ? Float16Codec.DecodeBase64(frame.MembraneF16Base64 ?? throw new FormatException($"Frame {frame.Step} lacks membrane data."), count)
+                ? BrainRecordingEncodings.ReconstructMembrane(baseline!, frame.MembraneDeltaF16Base64 ?? throw new FormatException($"Frame {frame.Step} lacks membrane data."))
                 : [];
             int[] spikes = [];
             if (hasSpikes)

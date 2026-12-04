@@ -53,6 +53,10 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "FlyBrain.Visualization", "s
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "FlyBrain.Visualization.Tests", "tests\dotnet\FlyBrain.Visualization.Tests\FlyBrain.Visualization.Tests.csproj", "{B9965313-A262-473D-932C-226A00E90373}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "FlyBrain.Visualization.Wpf", "src\FlyBrain.Visualization.Wpf\FlyBrain.Visualization.Wpf.csproj", "{77358658-6783-4785-8AAB-39AA9A534CE9}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "FlyBrain.Visualization.Wpf.Tests", "tests\dotnet\FlyBrain.Visualization.Wpf.Tests\FlyBrain.Visualization.Wpf.Tests.csproj", "{358DAD34-C884-4C3E-90EF-FEE5F0D5F550}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -151,6 +155,14 @@ Global
 		{B9965313-A262-473D-932C-226A00E90373}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{B9965313-A262-473D-932C-226A00E90373}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{B9965313-A262-473D-932C-226A00E90373}.Release|Any CPU.Build.0 = Release|Any CPU
+		{77358658-6783-4785-8AAB-39AA9A534CE9}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{77358658-6783-4785-8AAB-39AA9A534CE9}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{77358658-6783-4785-8AAB-39AA9A534CE9}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{77358658-6783-4785-8AAB-39AA9A534CE9}.Release|Any CPU.Build.0 = Release|Any CPU
+		{358DAD34-C884-4C3E-90EF-FEE5F0D5F550}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{358DAD34-C884-4C3E-90EF-FEE5F0D5F550}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{358DAD34-C884-4C3E-90EF-FEE5F0D5F550}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{358DAD34-C884-4C3E-90EF-FEE5F0D5F550}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -179,5 +191,7 @@ Global
 		{04D09AED-5078-5A87-9FEF-87855DA86ADD} = {C1CB73B0-7F2F-54F1-B6B0-263DB23BBD9F}
 		{8D71CFC6-5DF3-4D0B-A596-6619C99EF89C} = {13E02AC9-D88C-5965-9920-4B210300261C}
 		{B9965313-A262-473D-932C-226A00E90373} = {C1CB73B0-7F2F-54F1-B6B0-263DB23BBD9F}
+		{77358658-6783-4785-8AAB-39AA9A534CE9} = {13E02AC9-D88C-5965-9920-4B210300261C}
+		{358DAD34-C884-4C3E-90EF-FEE5F0D5F550} = {C1CB73B0-7F2F-54F1-B6B0-263DB23BBD9F}
 	EndGlobalSection
 EndGlobal

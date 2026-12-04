@@ -12,6 +12,7 @@ steps=(
   "build|dotnet build FlyBrain.sln -c Debug"
   "dotnet-test|dotnet test FlyBrain.sln --no-build"
   "pytest|$PYTHON -m pytest tests/python -q -p no:cacheprovider"
+  "js-test|node --test 'tests/js/**/*.test.mjs'"
 )
 
 if [[ "${1:-}" == "--dry-run" ]]; then
@@ -27,6 +28,9 @@ for s in "${steps[@]}"; do
   echo "== $name: $cmd"
   if [[ "$name" == "build" || "$name" == "dotnet-test" ]] && ! command -v dotnet >/dev/null; then
     echo "   dotnet not found - skipped"; continue
+  fi
+  if [[ "$name" == "js-test" ]] && ! command -v node >/dev/null; then
+    echo "   node not found - skipped"; continue
   fi
   eval "$cmd"
 done

@@ -8,6 +8,7 @@
   .\scripts\gate.ps1 -Sprint G0 -RecordGolden   # first run only: record tests/golden/*
   .\scripts\gate.ps1 -NoReal                     # fast part only
   .\scripts\gate.ps1 -DryRun                     # list the steps
+  .\scripts\gate.ps1 -Sprint V2 -NoUi            # skip the WebView2 UI smoke tests
 #>
 [CmdletBinding()]
 param(
@@ -16,6 +17,7 @@ param(
     [switch]$NoReal,
     [switch]$RecordGolden,
     [switch]$DryRun,
+    [switch]$NoUi,
     [int]$Port = 8765,
     [int]$ReadyTimeoutSeconds = 300
 )
@@ -30,20 +32,26 @@ $ReportDir = Join-Path $Root "docs\project\tasks\$Task\gates"
 $BaseUrl = "http://127.0.0.1:$Port"
 $RealAvailable = (Test-Path $GraphMetadata) -and (Test-Path $Python)
 $RunReal = -not $NoReal -and $RealAvailable
+$Node = Get-Command node -ErrorAction SilentlyContinue
+# UI smoke tests (WebView2 windows) need an interactive desktop session.
+$RunUi = [Environment]::UserInteractive -and -not $NoUi
 
 $Steps = @(
     [pscustomobject]@{ Name = "build";        Command = "dotnet build FlyBrain.sln -c Debug -warnaserror (NuGet audit warnings excluded)" },
     [pscustomobject]@{ Name = "dotnet-test";  Command = "dotnet test FlyBrain.sln --no-build" },
     [pscustomobject]@{ Name = "pytest";       Command = ".venv\Scripts\python.exe -m pytest tests\python -q -p no:cacheprovider" },
+    [pscustomobject]@{ Name = "js-test";      Command = "node --test tests/js/**/*.test.mjs (optional: skipped when Node is not on PATH)" },
     [pscustomobject]@{ Name = "brain-start";  Command = "python -m brain_service.server (port $Port), wait for /health/ready" },
-    [pscustomobject]@{ Name = "real-tests";   Command = "dotnet test FlyBrain.sln --no-build -m:1 (sequential) with FLYBRAIN_REAL=1" },
+    [pscustomobject]@{ Name = "real-tests";   Command = "dotnet test FlyBrain.sln --no-build -m:1 (sequential) with FLYBRAIN_REAL=1 (+ FLYBRAIN_UI=1 in an interactive session)" },
     [pscustomobject]@{ Name = "brain-stop";   Command = "stop the service, assert no brain_service process and port $Port free" }
 )
 
 if ($DryRun) {
     Write-Output "FlyBrain gate (dry run) - sprint $Sprint"
     foreach ($step in $Steps) {
-        $note = if ($step.Name -in @("brain-start", "real-tests", "brain-stop") -and -not $RunReal) { " [skipped: FlyWire data or .venv missing, or -NoReal]" } else { "" }
+        $note = if ($step.Name -in @("brain-start", "real-tests", "brain-stop") -and -not $RunReal) { " [skipped: FlyWire data or .venv missing, or -NoReal]" }
+                elseif ($step.Name -eq "js-test" -and -not $Node) { " [skipped: Node not on PATH]" }
+                else { "" }
         Write-Output ("STEP {0}: {1}{2}" -f $step.Name, $step.Command, $note)
     }
     exit 0
@@ -122,6 +130,16 @@ try {
         $allOk = $false
     }
 
+    if ($Node) {
+        $allOk = (Invoke-Step "js-test" { & $Node.Source --test "tests/js/**/*.test.mjs" } { param($t)
+            $pass = if ($t -match "(?m)^\S*\s*pass (\d+)") { $Matches[1] } else { "?" }
+            $fail = if ($t -match "(?m)^\S*\s*fail (\d+)") { $Matches[1] } else { "?" }
+            "passed $pass, failed $fail (node $(& $Node.Source --version))"
+        }) -and $allOk
+    } else {
+        Add-Result "js-test" $true 0 "skipped (Node not on PATH)"
+    }
+
     if ($RunReal -and $allOk) {
         $brain = $null
         $startWatch = [System.Diagnostics.Stopwatch]::StartNew()
@@ -146,6 +164,7 @@ try {
 
             if ($ready) {
                 $env:FLYBRAIN_REAL = "1"
+                if ($RunUi) { $env:FLYBRAIN_UI = "1" }
                 $env:FLYBRAIN_BRAIN_SERVICE_URL = $BaseUrl
                 if ($RecordGolden) { $env:FLYBRAIN_RECORD_GOLDEN = "1" }
                 try {
@@ -154,7 +173,7 @@ try {
                         dotnet test FlyBrain.sln --no-build -m:1 -- RunConfiguration.DisableParallelization=true xUnit.ParallelizeTestCollections=false
                     } { param($t) Get-DotnetTestSummary $t }) -and $allOk
                 } finally {
-                    Remove-Item Env:FLYBRAIN_REAL, Env:FLYBRAIN_RECORD_GOLDEN -ErrorAction SilentlyContinue
+                    Remove-Item Env:FLYBRAIN_REAL, Env:FLYBRAIN_RECORD_GOLDEN, Env:FLYBRAIN_UI -ErrorAction SilentlyContinue
                 }
             }
 
@@ -187,6 +206,7 @@ try {
         "- Date: $(Get-Date -Format 'yyyy-MM-dd HH:mm')",
         "- Branch / commit: $branch / $commit$dirty",
         "- Real-brain tests: $(if ($RunReal) { 'run' } else { 'skipped' })$(if ($RecordGolden) { ' (golden files recorded)' } else { '' })",
+        "- UI smoke tests: $(if ($RunReal -and $RunUi) { 'run (FLYBRAIN_UI=1)' } else { 'skipped (no interactive session, -NoUi or no real-brain run)' })",
         "- Logs: $LogDir",
         "",
         "| Step | Result | Seconds | Summary |",
@@ -203,6 +223,6 @@ try {
     exit 0
 }
 finally {
-    Remove-Item Env:FLYBRAIN_EAGER_WHOLE, Env:FLYBRAIN_BRAIN_SERVICE_URL, Env:FLYBRAIN_REAL, Env:FLYBRAIN_RECORD_GOLDEN -ErrorAction SilentlyContinue
+    Remove-Item Env:FLYBRAIN_EAGER_WHOLE, Env:FLYBRAIN_BRAIN_SERVICE_URL, Env:FLYBRAIN_REAL, Env:FLYBRAIN_RECORD_GOLDEN, Env:FLYBRAIN_UI -ErrorAction SilentlyContinue
     Pop-Location
 }

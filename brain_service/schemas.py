@@ -119,7 +119,7 @@ class StepEvent(PublicModel):
 
 class RecordingFrame(PublicModel):
     step: int = Field(description="Session simulation step after the chunk that produced this frame.")
-    membrane_f16_b64: str | None = Field(default=None, description="Membrane potential (mV) of the recorded roots as little-endian float16, base64; present when 'membrane' was recorded.")
+    membrane_delta_f16_b64: str | None = Field(default=None, description="Membrane minus the recording baseline (mV) of the recorded roots as little-endian float16, base64; present when 'membrane' was recorded. Membrane = baseline_membrane_f32 + delta.")
     spike_indices: list[int] | None = Field(default=None, description="Ascending indices into the recorded roots that spiked since the previous frame; present when 'spikes' was recorded.")
 
 
@@ -129,9 +129,10 @@ class StepRecording(PublicModel):
     recorded_root_count: int
     fields: list[RecordField]
     membrane_unit: Literal["mV"]
-    membrane_encoding: Literal["float16-le-base64"]
+    membrane_encoding: Literal["float16-delta-le-base64"] = Field(description="Frame membrane values are float16 differences from the baseline.")
+    membrane_baseline_encoding: Literal["float32-le-base64"]
     baseline_step: int = Field(description="Simulation step of the baseline (state before the first chunk).")
-    baseline_membrane_f16_b64: str | None = None
+    baseline_membrane_f32_b64: str | None = Field(default=None, description="Membrane (mV) before the first chunk as little-endian float32, base64; present when 'membrane' was recorded.")
     frames: list[RecordingFrame]
 
 

@@ -15,12 +15,27 @@ from brain_service.schemas import RecordingRequest
 from scripts.neural_dynamics import DynamicState, advance_dynamic_state, evaluate_safety, initialize_dynamic_state
 
 
-MEMBRANE_ENCODING = "float16-le-base64"
+MEMBRANE_ENCODING = "float16-delta-le-base64"
+MEMBRANE_BASELINE_ENCODING = "float32-le-base64"
 
 
-def encode_membrane(values: np.ndarray) -> str:
-    """Membrane potentials in mV as little-endian float16, base64 encoded."""
-    return base64.b64encode(np.ascontiguousarray(values, dtype="<f2").tobytes()).decode("ascii")
+def _b64(values: np.ndarray, dtype: str) -> str:
+    return base64.b64encode(np.ascontiguousarray(values, dtype=dtype).tobytes()).decode("ascii")
+
+
+def encode_baseline(values: np.ndarray) -> str:
+    """Baseline membrane (mV) as little-endian float32, base64 encoded."""
+    return _b64(values, "<f4")
+
+
+def encode_delta(values: np.ndarray, baseline: np.ndarray) -> str:
+    """Membrane minus baseline (mV) as little-endian float16, base64 encoded.
+
+    Sending the difference keeps sub-millivolt changes: float16 resolves a
+    0.01 mV delta to about 1e-5 mV, while an absolute -52 mV value would be
+    quantised to 0.03 mV.
+    """
+    return _b64(values - baseline, "<f2")
 
 
 @dataclass(frozen=True)
@@ -254,7 +269,12 @@ class SessionManager:
             if plan is None:
                 advance(steps)
             else:
-                recording = {"every_steps": plan.every_steps, "root_ids_order": plan.root_ids_order, "recorded_root_count": int(plan.locals.size), "fields": [name for name, wanted in (("membrane", plan.membrane), ("spikes", plan.spikes)) if wanted], "membrane_unit": "mV", "membrane_encoding": MEMBRANE_ENCODING, "baseline_step": start_step, "baseline_membrane_f16_b64": encode_membrane(session.state.membrane[plan.locals]) if plan.membrane else None, "frames": []}
+                recording = {"every_steps": plan.every_steps, "root_ids_order": plan.root_ids_order, "recorded_root_count": int(plan.locals.size), "fields": [name for name, wanted in (("membrane", plan.membrane), ("spikes", plan.spikes)) if wanted], "membrane_unit": "mV", "membrane_encoding": MEMBRANE_ENCODING, "membrane_baseline_encoding": MEMBRANE_BASELINE_ENCODING, "baseline_step": start_step, "baseline_membrane_f32_b64": None, "frames": []}
+                # The delta reference is the float32 baseline the client receives, so
+                # baseline + delta reconstructs the membrane without float32 offset error.
+                baseline = session.state.membrane[plan.locals].astype(np.float32).astype(np.float64) if plan.membrane else None
+                if baseline is not None:
+                    recording["baseline_membrane_f32_b64"] = encode_baseline(baseline)
                 done = 0
                 while done < steps:
                     chunk = min(plan.every_steps, steps - done)
@@ -262,7 +282,7 @@ class SessionManager:
                     advance(chunk); done += chunk
                     frame: dict = {"step": session.state.step}
                     if plan.membrane:
-                        frame["membrane_f16_b64"] = encode_membrane(session.state.membrane[plan.locals])
+                        frame["membrane_delta_f16_b64"] = encode_delta(session.state.membrane[plan.locals], baseline)
                     if plan.spikes:
                         frame["spike_indices"] = np.flatnonzero(request_counts[plan.locals] != before).tolist()
                     recording["frames"].append(frame)

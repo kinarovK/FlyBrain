@@ -7,5 +7,6 @@
 
   <ItemGroup>
     <ProjectReference Include="..\FlyBrain.BrainClient\FlyBrain.BrainClient.csproj" />
+    <ProjectReference Include="..\FlyBrain.Common\FlyBrain.Common.csproj" />
   </ItemGroup>
 </Project>

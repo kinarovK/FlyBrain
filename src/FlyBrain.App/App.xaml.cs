@@ -25,6 +25,14 @@ public partial class App : Application
             BaseAddress = clientOptions.BaseAddress,
             EagerWholeDomain = IsEnabled(Environment.GetEnvironmentVariable("FLYBRAIN_EAGER_WHOLE")),
         };
+        if (ViewerDemoRunner.IsRequested(e.Args))
+        {
+            var demo = new ViewerDemoRunner(hostOptions, clientOptions.BaseAddress, repositoryRoot);
+            MainWindow = demo.Window;
+            await demo.RunAsync();
+            return;
+        }
+
         var host = BrainProcessHost.Create(hostOptions);
 
         var httpClient = new HttpClient { BaseAddress = clientOptions.BaseAddress, Timeout = TimeSpan.FromMinutes(5) };

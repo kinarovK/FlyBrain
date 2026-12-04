@@ -9,3 +9,5 @@
 *.png binary
 *.zip binary
 *.npy binary
+# Vendored third-party files are checksummed (VERSION.md); never rewrite their line endings.
+src/FlyBrain.Visualization.Wpf/Assets/BrainViewer/vendor/** -text

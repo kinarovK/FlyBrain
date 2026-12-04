@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- Offline only: everything is served from brainviewer.local; no network requests are allowed. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-P4svCPI4QTzuvulP7WswTqWUuyRDIBXamkqfclFEyUc='; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'">
+<title>FlyBrain viewer</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #121a23; color: #e7edf5; font: 12px "Segoe UI", system-ui, sans-serif; overflow: hidden; }
+  #scene { position: absolute; inset: 0; }
+  #scene canvas { display: block; width: 100%; height: 100%; }
+  .panel { position: absolute; background: rgba(18, 26, 35, 0.82); border: 1px solid #22303e; border-radius: 6px; padding: 8px 10px; pointer-events: none; }
+  #hud { left: 10px; top: 10px; color: #aab7c5; }
+  #legend { right: 10px; top: 10px; min-width: 150px; }
+  #legend .row { display: flex; align-items: center; gap: 6px; margin: 2px 0; }
+  #legend .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+  #legend .ramp { height: 8px; border-radius: 4px; margin: 8px 0 2px; }
+  #legend .ramp-labels { display: flex; justify-content: space-between; color: #8ea1b6; font-size: 11px; }
+  #axes { left: 10px; bottom: 10px; color: #8ea1b6; font-size: 11px; }
+  #tooltip { position: absolute; background: rgba(10, 15, 20, 0.92); border: 1px solid #f2c14e; border-radius: 4px; padding: 6px 8px; pointer-events: none; white-space: nowrap; }
+  [hidden] { display: none !important; }
+  #nowebgl { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #aab7c5; }
+</style>
+<script type="importmap">{ "imports": { "three": "./vendor/three/three.module.js", "three/addons/": "./vendor/three/" } }</script>
+</head>
+<body>
+<div id="scene"></div>
+<div id="hud" class="panel">loading…</div>
+<div id="legend" class="panel"></div>
+<div id="axes" class="panel">x: fly left → right · y: ventral → dorsal · drag to rotate, wheel to zoom, right-drag to pan · click a neuron</div>
+<div id="tooltip" hidden></div>
+<div id="nowebgl" hidden>WebGL is not available, so the 3D view cannot be shown.</div>
+<script type="module" src="./viewer.js"></script>
+</body>
+</html>

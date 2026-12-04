@@ -64,6 +64,7 @@ Use these lifecycle routes:
 | `POST /api/v1/brain/sessions/{session_id}/reset` | Resets dynamic state, counters, events, and clock; retains session configuration. |
 | `GET /api/v1/brain/sessions/{session_id}/state` | Bounded current-state summary. |
 | `GET /api/v1/brain/sessions/{session_id}/roots?offset=0&limit=64` | Bounded page of valid session-domain root IDs. |
+| `GET /api/v1/brain/sessions/{session_id}/layout?offset=0&limit=1024` | Bounded page of neuron positions (µm) and classes, same order as `/roots`. |
 | `POST /api/v1/brain/sessions/{session_id}/readout` | Bounded, read-only batch diagnostic snapshot for requested roots. |
 | `GET /api/v1/brain/sessions/{session_id}/neurons/{root_id}` | Explicit single-neuron diagnostic. |
 | `DELETE /api/v1/brain/sessions/{session_id}` | Releases the session; returns `204`. |
@@ -82,6 +83,41 @@ Use zero-based `offset` (default `0`) and `limit` (default `64`, minimum `1`,
 maximum `256`). A page beyond the end returns an empty `root_ids` list with the
 same `total_root_count`; it is not an error. This endpoint returns IDs only,
 not neuron diagnostics, graph details, or annotations.
+
+## Session-domain layout (neuron positions)
+
+`GET /api/v1/brain/sessions/{session_id}/layout` returns, for the same roots and
+in the same order as `/roots` (ascending numeric root ID), the neuron position
+and annotation classes. It is read-only and never touches simulation state.
+
+Query: zero-based `offset` (default `0`) and `limit` (default `1024`, minimum
+`1`, maximum `max_layout_page` from the service configuration, default
+`4096`). A page beyond the end returns an empty `entries` list.
+
+```json
+{
+  "session_id": "...", "offset": 0, "limit": 1024, "returned_count": 912,
+  "total_root_count": 912, "coordinate_unit": "um",
+  "entries": [
+    {"root_id": 720575940603231916, "x": 448.152, "y": 225.884, "z": 48.64,
+     "has_position": true, "super_class": "central", "cell_class": "ALPN",
+     "cell_type": "DA1_lPN", "side": "left"}
+  ]
+}
+```
+
+- Coordinates are the FlyWire annotation anchor point (`pos_x/y/z`, on the
+  neuron backbone, not the soma) converted from 4 × 4 × 40 nm voxels to µm, in
+  FAFB space (the axes of the FlyWire volume; z is the section axis).
+- `has_position: false` marks a canonical root without an annotation row (14
+  in v783). Its `x/y/z` is a placeholder — the mean of its annotated graph
+  neighbours — and its classes are `null`. Never present it as a real position.
+- Classes are `null` where the annotation is empty.
+- Positions come from `data/flywire/derived/positions-v1/`, built by
+  `scripts/export_positions.py`. The service loads and validates them once, on
+  the first layout request. If they are missing or invalid, layout requests
+  return `503 LAYOUT_NOT_READY`; brain readiness and all other routes are
+  unaffected.
 
 ## Batch neural readout
 
@@ -127,6 +163,70 @@ completion.
 Reset then replay the same step sequence to obtain deterministic results for
 the same service/configuration/runtime.
 
+### Optional activity recording
+
+A step request may add `record` to receive activity frames for a viewer:
+
+```json
+{
+  "steps": 22,
+  "record": {"every_steps": 1, "roots": "session", "fields": ["membrane", "spikes"]}
+}
+```
+
+- `every_steps` (≥ 1): the service advances the requested steps in chunks of
+  this size through the same engine call as an unrecorded step and takes one
+  frame after each chunk (a final shorter chunk also gives a frame), so a
+  request yields `ceil(steps / every_steps)` frames. Recording only observes
+  state: final state, aggregate counters, events and safety status are
+  identical to the same request without `record`.
+- `roots`: `"session"` records every session root in `GET .../roots` order
+  (ascending root ID); a list records those unique roots in the given order.
+  Unknown roots return `404 UNKNOWN_ROOT_ID`.
+- `fields`: any of `membrane`, `spikes` (default both).
+
+Without `record` the response is unchanged (no `recording` key). With it the
+response adds:
+
+```json
+"recording": {
+  "every_steps": 1,
+  "root_ids_order": "session",
+  "recorded_root_count": 912,
+  "fields": ["membrane", "spikes"],
+  "membrane_unit": "mV",
+  "membrane_encoding": "float16-delta-le-base64",
+  "membrane_baseline_encoding": "float32-le-base64",
+  "baseline_step": 0,
+  "baseline_membrane_f32_b64": "...",
+  "frames": [{"step": 1, "membrane_delta_f16_b64": "...", "spike_indices": [400]}]
+}
+```
+
+- `baseline_membrane_f32_b64`: membrane (mV) of the recorded roots before the
+  first chunk of this request, little-endian IEEE float32, base64.
+- `membrane_delta_f16_b64`: membrane minus that baseline (mV) after the chunk,
+  little-endian IEEE float16, base64. The membrane of a frame is
+  `baseline_f32 + delta_f16`. Sending differences keeps small sub-threshold
+  changes: a 0.01 mV change is reproduced to about 1e-5 mV (absolute float16
+  values near −52 mV would be quantised to 0.03 mV). The error grows with the
+  size of the change (about 0.004 mV for a 7 mV change), so frames are for
+  display; use `/readout` for exact values.
+- `spike_indices`: ascending indices into the recorded roots that spiked at
+  least once since the previous frame (or since the baseline for frame 0).
+- `step`: session simulation step after the chunk.
+
+Frames are model state, not measured biological activity. To record several
+step requests (for example a Topo token: 1 stimulus step + 22 settle steps),
+send `record` with each request and concatenate the frames; `step` is
+continuous across requests. Each request has its own baseline, so reconstruct
+absolute membrane per request before comparing frames of different requests.
+
+Encoding history: the first V1 version (task 0011, sprint V1) sent absolute
+float16 membrane (`membrane_f16_b64`, `baseline_membrane_f16_b64`,
+`membrane_encoding = "float16-le-base64"`). Sprint V2 replaced it with the
+delta encoding above; check `membrane_encoding` before decoding.
+
 ## Limits
 
 Default limits are:
@@ -139,6 +239,14 @@ Default limits are:
 | Steps per request | 1,000 |
 | Stimulus entries per request | 256 |
 | Returned events per request | 10,000 |
+| Layout page size (`max_layout_page`) | 4,096 |
+| Recording frames per request (`max_record_frames`) | 512 |
+| Recorded roots per request (`max_record_roots`) | 20,000 |
+
+Recording limits are checked before any state changes and return
+`422 RECORDING_LIMIT_EXCEEDED` with the requested and maximum values in
+`details`. A `"session"` recording of the whole domain (139,255 roots) exceeds
+the default root limit; record an explicit root list instead.
 
 Same-session mutations are never concurrent. A competing mutation returns a
 conflict rather than racing. Consumers should keep step requests bounded and
@@ -162,10 +270,10 @@ Important stable codes include:
 
 | Code | Typical HTTP status |
 |---|---:|
-| `GRAPH_NOT_READY` | 503 |
+| `GRAPH_NOT_READY`, `LAYOUT_NOT_READY` | 503 |
 | `SESSION_NOT_FOUND`, `UNKNOWN_ROOT_ID` | 404 |
 | `SESSION_BUSY`, `RUNAWAY_ACTIVITY`, `NUMERICAL_FAILURE` | 409 |
-| `INVALID_CONFIGURATION`, `INVALID_STEP_COUNT` | 422 |
+| `INVALID_CONFIGURATION`, `INVALID_STEP_COUNT`, `RECORDING_LIMIT_EXCEEDED` | 422 |
 | `RESOURCE_LIMIT_EXCEEDED` | 429 |
 | `INTERNAL_ERROR` | 500 |
 

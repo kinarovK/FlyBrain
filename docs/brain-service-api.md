@@ -40,8 +40,9 @@ single-neuron diagnostics.
 
 A step request may add `"record": {"every_steps": k, "roots": "session" | [ids],
 "fields": ["membrane", "spikes"]}` to receive one activity frame per `k`
-steps: membrane in mV as base64 little-endian float16 and the indices of the
-recorded roots that spiked since the previous frame, plus a baseline frame.
+steps: a float32 baseline membrane (mV), per frame the float16 difference from
+that baseline (base64, little-endian; membrane = baseline + delta) and the
+indices of the recorded roots that spiked since the previous frame.
 Recording only observes state (results equal an unrecorded step); without
 `record` the response is unchanged. Limits `max_record_frames` (512) and
 `max_record_roots` (20,000) return `422 RECORDING_LIMIT_EXCEEDED`. Details in

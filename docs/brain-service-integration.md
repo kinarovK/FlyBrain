@@ -195,18 +195,23 @@ response adds:
   "recorded_root_count": 912,
   "fields": ["membrane", "spikes"],
   "membrane_unit": "mV",
-  "membrane_encoding": "float16-le-base64",
+  "membrane_encoding": "float16-delta-le-base64",
+  "membrane_baseline_encoding": "float32-le-base64",
   "baseline_step": 0,
-  "baseline_membrane_f16_b64": "...",
-  "frames": [{"step": 1, "membrane_f16_b64": "...", "spike_indices": [400]}]
+  "baseline_membrane_f32_b64": "...",
+  "frames": [{"step": 1, "membrane_delta_f16_b64": "...", "spike_indices": [400]}]
 }
 ```
 
-- `baseline_membrane_f16_b64`: membrane before the first chunk.
-- `membrane_f16_b64`: membrane in mV of the recorded roots after the chunk,
-  little-endian IEEE float16, base64. float16 has a resolution of about
-  0.03 mV near rest (−52 mV), so frames are for display, not for exact
-  numerical comparison; use `/readout` for exact values.
+- `baseline_membrane_f32_b64`: membrane (mV) of the recorded roots before the
+  first chunk of this request, little-endian IEEE float32, base64.
+- `membrane_delta_f16_b64`: membrane minus that baseline (mV) after the chunk,
+  little-endian IEEE float16, base64. The membrane of a frame is
+  `baseline_f32 + delta_f16`. Sending differences keeps small sub-threshold
+  changes: a 0.01 mV change is reproduced to about 1e-5 mV (absolute float16
+  values near −52 mV would be quantised to 0.03 mV). The error grows with the
+  size of the change (about 0.004 mV for a 7 mV change), so frames are for
+  display; use `/readout` for exact values.
 - `spike_indices`: ascending indices into the recorded roots that spiked at
   least once since the previous frame (or since the baseline for frame 0).
 - `step`: session simulation step after the chunk.
@@ -214,7 +219,13 @@ response adds:
 Frames are model state, not measured biological activity. To record several
 step requests (for example a Topo token: 1 stimulus step + 22 settle steps),
 send `record` with each request and concatenate the frames; `step` is
-continuous across requests.
+continuous across requests. Each request has its own baseline, so reconstruct
+absolute membrane per request before comparing frames of different requests.
+
+Encoding history: the first V1 version (task 0011, sprint V1) sent absolute
+float16 membrane (`membrane_f16_b64`, `baseline_membrane_f16_b64`,
+`membrane_encoding = "float16-le-base64"`). Sprint V2 replaced it with the
+delta encoding above; check `membrane_encoding` before decoding.
 
 ## Limits
 

@@ -14,7 +14,7 @@ public sealed class RecordingDecoderTests
         List<string>? fields = null,
         string? baseline = null,
         List<BrainRecordingFrame>? frames = null,
-        string encoding = Float16Codec.Encoding) => new()
+        string encoding = BrainRecordingEncodings.MembraneDelta) => new()
     {
         EverySteps = 1,
         RootIdsOrder = roots ?? BrainRecordRoots.Session,
@@ -22,12 +22,13 @@ public sealed class RecordingDecoderTests
         Fields = fields ?? [BrainRecordFields.Membrane, BrainRecordFields.Spikes],
         MembraneUnit = "mV",
         MembraneEncoding = encoding,
+        MembraneBaselineEncoding = BrainRecordingEncodings.Baseline,
         BaselineStep = 10,
-        BaselineMembraneF16Base64 = baseline ?? Float16Codec.EncodeBase64([-52f, -52f, -52f]),
+        BaselineMembraneF32Base64 = baseline ?? Float32Codec.EncodeBase64([-52f, -52f, -52f]),
         Frames = frames ??
         [
-            new BrainRecordingFrame { Step = 11, MembraneF16Base64 = Float16Codec.EncodeBase64([-52f, -50f, -52f]), SpikeIndices = [0] },
-            new BrainRecordingFrame { Step = 12, MembraneF16Base64 = Float16Codec.EncodeBase64([-52f, -51f, -51.5f]), SpikeIndices = [] },
+            new BrainRecordingFrame { Step = 11, MembraneDeltaF16Base64 = Float16Codec.EncodeBase64([0f, 2f, 0f]), SpikeIndices = [0] },
+            new BrainRecordingFrame { Step = 12, MembraneDeltaF16Base64 = Float16Codec.EncodeBase64([0f, 1f, 0.5f]), SpikeIndices = [] },
         ],
     };
 
@@ -56,7 +57,7 @@ public sealed class RecordingDecoderTests
         recording = new BrainStepRecording
         {
             EverySteps = recording.EverySteps, RootIdsOrder = recording.RootIdsOrder, RecordedRootCount = 2, Fields = recording.Fields,
-            MembraneUnit = "mV", MembraneEncoding = recording.MembraneEncoding, BaselineStep = 10, Frames = recording.Frames,
+            MembraneUnit = "mV", MembraneEncoding = recording.MembraneEncoding, MembraneBaselineEncoding = recording.MembraneBaselineEncoding, BaselineStep = 10, Frames = recording.Frames,
         };
 
         var decoded = RecordingDecoder.Decode(recording);
@@ -73,15 +74,31 @@ public sealed class RecordingDecoderTests
         Assert.Throws<ArgumentException>(() => RecordingDecoder.Decode(Recording()));
         Assert.Throws<FormatException>(() => RecordingDecoder.Decode(Recording(), [1, 2]));
         Assert.Throws<FormatException>(() => RecordingDecoder.Decode(Recording(encoding: "float32"), SessionRoots));
-        Assert.Throws<FormatException>(() => RecordingDecoder.Decode(Recording(baseline: Float16Codec.EncodeBase64([-52f])), SessionRoots));
+        Assert.Throws<FormatException>(() => RecordingDecoder.Decode(Recording(baseline: Float32Codec.EncodeBase64([-52f])), SessionRoots));
+        Assert.Throws<FormatException>(() => RecordingDecoder.Decode(Recording(encoding: "float16-le-base64"), SessionRoots));
         Assert.Throws<FormatException>(() => RecordingDecoder.Decode(
-            Recording(frames: [new BrainRecordingFrame { Step = 11, MembraneF16Base64 = Float16Codec.EncodeBase64([1f, 2f]), SpikeIndices = [] }]), SessionRoots));
+            Recording(frames: [new BrainRecordingFrame { Step = 11, MembraneDeltaF16Base64 = Float16Codec.EncodeBase64([1f, 2f]), SpikeIndices = [] }]), SessionRoots));
         Assert.Throws<FormatException>(() => RecordingDecoder.Decode(
-            Recording(frames: [new BrainRecordingFrame { Step = 11, MembraneF16Base64 = Float16Codec.EncodeBase64([1f, 2f, 3f]), SpikeIndices = [3] }]), SessionRoots));
+            Recording(frames: [new BrainRecordingFrame { Step = 11, MembraneDeltaF16Base64 = Float16Codec.EncodeBase64([1f, 2f, 3f]), SpikeIndices = [3] }]), SessionRoots));
         Assert.Throws<FormatException>(() => RecordingDecoder.Decode(
-            Recording(frames: [new BrainRecordingFrame { Step = 10, MembraneF16Base64 = Float16Codec.EncodeBase64([1f, 2f, 3f]), SpikeIndices = [] }]), SessionRoots));
+            Recording(frames: [new BrainRecordingFrame { Step = 10, MembraneDeltaF16Base64 = Float16Codec.EncodeBase64([1f, 2f, 3f]), SpikeIndices = [] }]), SessionRoots));
         Assert.Throws<FormatException>(() => RecordingDecoder.Decode(
             Recording(frames: [new BrainRecordingFrame { Step = 11, SpikeIndices = [] }]), SessionRoots));
+    }
+
+    [Fact]
+    public void SmallChangesAreReconstructedWithin1Microvolt()
+    {
+        var recording = Recording(
+            baseline: Float32Codec.EncodeBase64([-52f, -47.3f, -60f]),
+            frames: [new BrainRecordingFrame { Step = 11, MembraneDeltaF16Base64 = Float16Codec.EncodeBase64([0.01f, -0.01f, 0f]), SpikeIndices = [] }]);
+
+        var decoded = RecordingDecoder.Decode(recording, SessionRoots);
+
+        Assert.InRange(Math.Abs(decoded.Frames[0].Membrane[0] - (-51.99f)), 0f, 0.001f);
+        Assert.InRange(Math.Abs(decoded.Frames[0].Membrane[1] - (-47.31f)), 0f, 0.001f);
+        Assert.InRange(Math.Abs((decoded.Frames[0].Membrane[0] - decoded.BaselineMembrane![0]) - 0.01f), 0f, 0.001f);
+        Assert.Equal(-60f, decoded.Frames[0].Membrane[2]);
     }
 
     [Fact]
@@ -90,11 +107,12 @@ public sealed class RecordingDecoderTests
         var target = new ActivityRecording(SessionRoots);
         RecordingDecoder.AppendTo(target, Recording(), SessionRoots);
         var next = Recording(
-            baseline: Float16Codec.EncodeBase64([-51f, -51f, -51f]),
-            frames: [new BrainRecordingFrame { Step = 13, MembraneF16Base64 = Float16Codec.EncodeBase64([-52f, -52f, -52f]), SpikeIndices = [2] }]);
+            baseline: Float32Codec.EncodeBase64([-51f, -51f, -51f]),
+            frames: [new BrainRecordingFrame { Step = 13, MembraneDeltaF16Base64 = Float16Codec.EncodeBase64([-1f, -1f, -1f]), SpikeIndices = [2] }]);
         RecordingDecoder.AppendTo(target, next, SessionRoots);
 
         Assert.Equal(new[] { 11, 12, 13 }, target.Frames().Select(f => f.Step));
+        Assert.Equal(new[] { -52f, -52f, -52f }, target[2].Membrane); // second request: its own baseline -51 plus delta -1
         Assert.Equal(new[] { -52f, -52f, -52f }, target.BaselineMembrane);
         Assert.Throws<ArgumentException>(() => RecordingDecoder.AppendTo(new ActivityRecording([1, 2, 3]), Recording(), SessionRoots));
     }

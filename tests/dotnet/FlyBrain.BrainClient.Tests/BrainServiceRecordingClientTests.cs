@@ -39,17 +39,17 @@ public sealed class BrainServiceRecordingClientTests
     public async Task StepWithRecordingAsync_SendsSessionRecordAndDecodesFrames()
     {
         string? body = null;
-        var baseline = Float16Codec.EncodeBase64([-52f, -52f]);
-        var frame0 = Float16Codec.EncodeBase64([-52f, -51.75f]);
-        var frame1 = Float16Codec.EncodeBase64([-52f, -51.5f]);
+        var baseline = Float32Codec.EncodeBase64([-52f, -51.99f]);
+        var frame0 = Float16Codec.EncodeBase64([0f, 0.25f]);
+        var frame1 = Float16Codec.EncodeBase64([0f, 0.5f]);
         using var httpClient = CreateHttpClient(request =>
         {
             Assert.Equal("/api/v1/brain/sessions/s/step", request.RequestUri!.AbsolutePath);
             body = request.Content!.ReadAsStringAsync().Result;
             var recordingJson = """
                 ,"recording":{"every_steps":1,"root_ids_order":"session","recorded_root_count":2,"fields":["membrane","spikes"],
-                "membrane_unit":"mV","membrane_encoding":"float16-le-base64","baseline_step":0,"baseline_membrane_f16_b64":"BASELINE",
-                "frames":[{"step":1,"membrane_f16_b64":"FRAME0","spike_indices":[0]},{"step":2,"membrane_f16_b64":"FRAME1","spike_indices":[]}]}}
+                "membrane_unit":"mV","membrane_encoding":"float16-delta-le-base64","membrane_baseline_encoding":"float32-le-base64","baseline_step":0,"baseline_membrane_f32_b64":"BASELINE",
+                "frames":[{"step":1,"membrane_delta_f16_b64":"FRAME0","spike_indices":[0]},{"step":2,"membrane_delta_f16_b64":"FRAME1","spike_indices":[]}]}}
                 """.Replace("BASELINE", baseline).Replace("FRAME0", frame0).Replace("FRAME1", frame1);
             return JsonResponse(HttpStatusCode.OK, "{" + StepResultPrefix + recordingJson);
         });
@@ -67,8 +67,11 @@ public sealed class BrainServiceRecordingClientTests
         Assert.Equal(2, recording.RecordedRootCount);
         Assert.Equal(new[] { 1, 2 }, recording.Frames.Select(f => f.Step));
         Assert.Equal(new[] { 0 }, recording.Frames[0].SpikeIndices);
-        Assert.Equal(new[] { -52f, -51.5f }, Float16Codec.DecodeBase64(recording.Frames[1].MembraneF16Base64!, 2));
-        Assert.Equal(new[] { -52f, -52f }, Float16Codec.DecodeBase64(recording.BaselineMembraneF16Base64!, 2));
+        Assert.Equal(BrainRecordingEncodings.MembraneDelta, recording.MembraneEncoding);
+        Assert.Equal(BrainRecordingEncodings.Baseline, recording.MembraneBaselineEncoding);
+        var decodedBaseline = Float32Codec.DecodeBase64(recording.BaselineMembraneF32Base64!, 2);
+        Assert.Equal(new[] { -52f, -51.99f }, decodedBaseline);
+        Assert.Equal(new[] { -52f, -51.49f }, BrainRecordingEncodings.ReconstructMembrane(decodedBaseline, recording.Frames[1].MembraneDeltaF16Base64!));
     }
 
     [Fact]
@@ -80,7 +83,7 @@ public sealed class BrainServiceRecordingClientTests
             body = request.Content!.ReadAsStringAsync().Result;
             return JsonResponse(HttpStatusCode.OK, "{" + StepResultPrefix + """
                 ,"recording":{"every_steps":2,"root_ids_order":[720575940602977248,5],"recorded_root_count":2,"fields":["spikes"],
-                "membrane_unit":"mV","membrane_encoding":"float16-le-base64","baseline_step":0,"frames":[{"step":2,"spike_indices":[1]}]}}
+                "membrane_unit":"mV","membrane_encoding":"float16-delta-le-base64","membrane_baseline_encoding":"float32-le-base64","baseline_step":0,"frames":[{"step":2,"spike_indices":[1]}]}}
                 """);
         });
 
@@ -91,8 +94,8 @@ public sealed class BrainServiceRecordingClientTests
 
         Assert.Equal("""{"steps":2,"record":{"every_steps":2,"roots":[720575940602977248,5],"fields":["spikes"]}}""", body);
         Assert.Equal(new long[] { 720575940602977248, 5 }, recording.RootIdsOrder.RootIds);
-        Assert.Null(recording.BaselineMembraneF16Base64);
-        Assert.Null(recording.Frames[0].MembraneF16Base64);
+        Assert.Null(recording.BaselineMembraneF32Base64);
+        Assert.Null(recording.Frames[0].MembraneDeltaF16Base64);
         Assert.Equal(new[] { 1 }, recording.Frames[0].SpikeIndices);
     }
 
@@ -146,6 +149,34 @@ public sealed class BrainServiceRecordingClientTests
             Assert.Equal((float)(Half)values[index], decoded[index]);
             Assert.InRange(Math.Abs(decoded[index] - values[index]), 0f, 0.0313f);
         }
+    }
+
+    [Fact]
+    public void DeltaEncoding_ReproducesASmallChangeWithin1Microvolt()
+    {
+        // A 0.01 mV change on top of a -52 mV baseline (V2 precision fix; absolute float16 would quantise to 0.03 mV).
+        float[] baseline = [-52f, -48.123f];
+        float[] membrane = [-51.99f, -48.133f];
+        var delta = Float16Codec.EncodeBase64([membrane[0] - baseline[0], membrane[1] - baseline[1]]);
+
+        var decodedBaseline = Float32Codec.DecodeBase64(Float32Codec.EncodeBase64(baseline), 2);
+        var reconstructed = BrainRecordingEncodings.ReconstructMembrane(decodedBaseline, delta);
+
+        Assert.Equal(baseline, decodedBaseline);
+        for (var index = 0; index < membrane.Length; index++)
+        {
+            Assert.InRange(Math.Abs(reconstructed[index] - membrane[index]), 0f, 0.001f);
+            Assert.InRange(Math.Abs((reconstructed[index] - baseline[index]) - (membrane[index] - baseline[index])), 0f, 0.001f);
+        }
+
+        Assert.NotEqual((float)(Half)membrane[0], (float)(Half)baseline[0] + 0.01f); // absolute float16 would lose it
+    }
+
+    [Fact]
+    public void Float32Codec_RejectsMalformedData()
+    {
+        Assert.Throws<FormatException>(() => Float32Codec.DecodeBase64("not base64!", 1));
+        Assert.Throws<FormatException>(() => Float32Codec.DecodeBase64(Float32Codec.EncodeBase64([1f, 2f]), 3));
     }
 
     [Fact]

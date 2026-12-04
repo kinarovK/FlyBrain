@@ -30,6 +30,15 @@ def decode(text: str) -> np.ndarray:
     return np.frombuffer(base64.b64decode(text), dtype="<f2")
 
 
+def decode_baseline(text: str) -> np.ndarray:
+    return np.frombuffer(base64.b64decode(text), dtype="<f4")
+
+
+def reconstruct(recording: dict, frame: dict) -> np.ndarray:
+    """Membrane (mV) of a frame: float32 baseline + float16 delta."""
+    return decode_baseline(recording["baseline_membrane_f32_b64"]).astype(np.float64) + decode(frame["membrane_delta_f16_b64"]).astype(np.float64)
+
+
 def new_session(api) -> str:
     return api.post("/api/v1/brain/sessions", json={}).json()["session_id"]
 
@@ -100,43 +109,68 @@ def test_separate_chunk_calls_reach_the_same_state_and_counters_as_one_call():
         assert all(part["safety_status"] == single["safety_status"] for part in parts)
 
 
-def direct_run(every_steps: int) -> tuple[np.ndarray, list[np.ndarray], list[set[int]]]:
-    """Reference recording computed with the shared engine, outside the service."""
+def direct_run(every_steps: int) -> tuple[list[np.ndarray], list[list[np.ndarray]], list[list[set[int]]]]:
+    """Reference recording computed with the shared engine, outside the service (per request)."""
     config = load_config(); matrix = fixture_matrix()
     state = initialize_dynamic_state(ROOT_IDS.size, config)
-    baseline = state.membrane[LOCAL_OF_SORTED].copy(); frames, spikes = [], []
+    baselines, frames, spikes = [], [], []
     for request in SEQUENCE:
         external = np.zeros(ROOT_IDS.size)
         for entry in request.get("stimulus", []):
             external[int(np.flatnonzero(ROOT_IDS == entry["root_id"])[0])] = entry["amplitude"]
+        baselines.append(state.membrane[LOCAL_OF_SORTED].copy()); frames.append([]); spikes.append([])
         chunk_spikes: set[int] = set()
         for index in range(request["steps"]):
             fired, _ = advance_dynamic_state(state, matrix, external, config)
             chunk_spikes |= {int(np.flatnonzero(LOCAL_OF_SORTED == local)[0]) for local in np.flatnonzero(fired)}
             if (index + 1) % every_steps == 0 or index + 1 == request["steps"]:
-                frames.append(state.membrane[LOCAL_OF_SORTED].copy()); spikes.append(chunk_spikes); chunk_spikes = set()
-    return baseline, frames, spikes
+                frames[-1].append(state.membrane[LOCAL_OF_SORTED].copy()); spikes[-1].append(chunk_spikes); chunk_spikes = set()
+    return baselines, frames, spikes
 
 
 @pytest.mark.parametrize("every_steps", [1, 4])
 def test_frames_match_direct_engine_membrane_and_spikes(every_steps: int):
-    baseline, direct_frames, direct_spikes = direct_run(every_steps)
+    baselines, direct_frames, direct_spikes = direct_run(every_steps)
     with client() as api:
         session_id = new_session(api); recordings = [step(api, session_id, {**request, "record": {"every_steps": every_steps, "roots": "session"}})["recording"] for request in SEQUENCE]
     first = recordings[0]
     assert first["root_ids_order"] == "session" and first["recorded_root_count"] == ROOT_IDS.size
-    assert first["membrane_unit"] == "mV" and first["membrane_encoding"] == "float16-le-base64" and first["baseline_step"] == 0
-    assert np.array_equal(decode(first["baseline_membrane_f16_b64"]), baseline.astype(np.float16))
-    frames = [frame for recording in recordings for frame in recording["frames"]]
-    assert len(frames) == len(direct_frames)
-    for frame, expected, expected_spikes in zip(frames, direct_frames, direct_spikes):
-        membrane = decode(frame["membrane_f16_b64"])
-        assert membrane.size == ROOT_IDS.size
-        assert np.array_equal(membrane, expected.astype(np.float16))
-        assert np.all(np.abs(membrane.astype(np.float64) - expected) <= np.spacing(np.abs(expected).astype(np.float16)).astype(np.float64))
-        assert frame["spike_indices"] == sorted(expected_spikes)
-    assert [frame["step"] for frame in frames] == sorted({frame["step"] for frame in frames})
-    assert any(frame["spike_indices"] for frame in frames)
+    assert first["membrane_unit"] == "mV" and first["baseline_step"] == 0
+    assert first["membrane_encoding"] == "float16-delta-le-base64" and first["membrane_baseline_encoding"] == "float32-le-base64"
+    seen_spikes = False
+    for recording, baseline, expected_frames, expected_spikes in zip(recordings, baselines, direct_frames, direct_spikes, strict=True):
+        baseline32 = decode_baseline(recording["baseline_membrane_f32_b64"])
+        assert np.array_equal(baseline32, baseline.astype(np.float32))
+        assert len(recording["frames"]) == len(expected_frames)
+        for frame, expected, spikes in zip(recording["frames"], expected_frames, expected_spikes):
+            delta = decode(frame["membrane_delta_f16_b64"])
+            assert delta.size == ROOT_IDS.size
+            assert np.array_equal(delta, (expected - baseline32.astype(np.float64)).astype(np.float16))
+            error = np.abs(reconstruct(recording, frame) - expected)
+            assert np.all(error <= np.spacing(np.abs(delta)).astype(np.float64) + 1e-5)
+            assert frame["spike_indices"] == sorted(spikes)
+            seen_spikes |= bool(frame["spike_indices"])
+    steps = [frame["step"] for recording in recordings for frame in recording["frames"]]
+    assert steps == sorted(set(steps)) and seen_spikes
+
+
+def test_small_membrane_changes_survive_the_delta_encoding():
+    # Drive the isolated root 3003 with 0.1 mV/ms for one step (dt 0.1 ms): a 0.01 mV change.
+    config = load_config(); state = initialize_dynamic_state(ROOT_IDS.size, config)
+    external = np.zeros(ROOT_IDS.size); external[int(np.flatnonzero(ROOT_IDS == 3003)[0])] = 0.1
+    advance_dynamic_state(state, fixture_matrix(), external, config)
+    expected = state.membrane[LOCAL_OF_SORTED]
+    with client() as api:
+        session_id = new_session(api)
+        recording = step(api, session_id, {"steps": 1, "stimulus": [{"root_id": 3003, "amplitude": 0.1}], "record": {"every_steps": 1}})["recording"]
+    index = int(np.flatnonzero(SORTED == 3003)[0])
+    baseline = decode_baseline(recording["baseline_membrane_f32_b64"]).astype(np.float64)
+    membrane = reconstruct(recording, recording["frames"][0])
+    change = membrane[index] - baseline[index]
+    assert abs(expected[index] - baseline[index] - 0.01) < 1e-6  # the engine really moved 0.01 mV
+    assert abs(change - 0.01) <= 0.001
+    assert abs(membrane[index] - expected[index]) <= 0.001
+    assert np.allclose(np.delete(membrane, index), np.delete(baseline, index))  # untouched roots stay at baseline
 
 
 def test_explicit_root_list_order_and_field_selection():
@@ -145,11 +179,12 @@ def test_explicit_root_list_order_and_field_selection():
         session_id = new_session(api)
         recording = step(api, session_id, {**SEQUENCE[0], "record": {"every_steps": 1, "roots": roots, "fields": ["spikes"]}})["recording"]
         assert recording["root_ids_order"] == roots and recording["fields"] == ["spikes"]
-        assert "baseline_membrane_f16_b64" not in recording
+        assert "baseline_membrane_f32_b64" not in recording
         assert recording["frames"] == [{"step": 1, "spike_indices": [1]}]  # INPUT_ROOT is index 1 of the list
         membrane_only = step(api, session_id, {"steps": 2, "record": {"every_steps": 1, "roots": roots, "fields": ["membrane"]}})["recording"]
-        assert all(set(frame) == {"step", "membrane_f16_b64"} for frame in membrane_only["frames"])
-        assert decode(membrane_only["frames"][0]["membrane_f16_b64"]).size == 3
+        assert all(set(frame) == {"step", "membrane_delta_f16_b64"} for frame in membrane_only["frames"])
+        assert decode(membrane_only["frames"][0]["membrane_delta_f16_b64"]).size == 3
+        assert decode_baseline(membrane_only["baseline_membrane_f32_b64"]).size == 3
 
 
 def test_recording_limits_and_errors_leave_the_session_untouched():
@@ -187,8 +222,8 @@ def test_openapi_describes_record_request_and_recording_response():
     assert "record" in components["StepRequest"]["properties"]
     assert "recording" in components["StepResponse"]["properties"]
     assert {"every_steps", "roots", "fields"} <= set(components["RecordingRequest"]["properties"])
-    assert {"every_steps", "root_ids_order", "frames", "baseline_membrane_f16_b64"} <= set(components["StepRecording"]["properties"])
-    assert {"step", "membrane_f16_b64", "spike_indices"} <= set(components["RecordingFrame"]["properties"])
+    assert {"every_steps", "root_ids_order", "frames", "baseline_membrane_f32_b64", "membrane_encoding", "membrane_baseline_encoding"} <= set(components["StepRecording"]["properties"])
+    assert {"step", "membrane_delta_f16_b64", "spike_indices"} <= set(components["RecordingFrame"]["properties"])
     assert "422" in schema["paths"]["/api/v1/brain/sessions/{session_id}/step"]["post"]["responses"]
 
 

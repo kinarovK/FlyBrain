@@ -105,15 +105,20 @@ public sealed class BrainStepRecording
     [JsonPropertyName("membrane_unit")]
     public required string MembraneUnit { get; init; }
 
+    /// <summary>Encoding of frame membrane data: <see cref="BrainRecordingEncodings.MembraneDelta"/>.</summary>
     [JsonPropertyName("membrane_encoding")]
     public required string MembraneEncoding { get; init; }
+
+    /// <summary>Encoding of the baseline: <see cref="BrainRecordingEncodings.Baseline"/>.</summary>
+    [JsonPropertyName("membrane_baseline_encoding")]
+    public required string MembraneBaselineEncoding { get; init; }
 
     [JsonPropertyName("baseline_step")]
     public required int BaselineStep { get; init; }
 
-    /// <summary>Membrane (mV) before the first chunk, base64 little-endian float16; null when membrane was not recorded.</summary>
-    [JsonPropertyName("baseline_membrane_f16_b64")]
-    public string? BaselineMembraneF16Base64 { get; init; }
+    /// <summary>Membrane (mV) before the first chunk, base64 little-endian float32; null when membrane was not recorded.</summary>
+    [JsonPropertyName("baseline_membrane_f32_b64")]
+    public string? BaselineMembraneF32Base64 { get; init; }
 
     [JsonPropertyName("frames")]
     public required List<BrainRecordingFrame> Frames { get; init; }
@@ -125,8 +130,9 @@ public sealed class BrainRecordingFrame
     [JsonPropertyName("step")]
     public required int Step { get; init; }
 
-    [JsonPropertyName("membrane_f16_b64")]
-    public string? MembraneF16Base64 { get; init; }
+    /// <summary>Membrane minus the baseline (mV), base64 little-endian float16; null when membrane was not recorded.</summary>
+    [JsonPropertyName("membrane_delta_f16_b64")]
+    public string? MembraneDeltaF16Base64 { get; init; }
 
     /// <summary>Indices into the recorded roots that spiked since the previous frame.</summary>
     [JsonPropertyName("spike_indices")]

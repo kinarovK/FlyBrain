@@ -92,11 +92,18 @@ public sealed class RecordingRealBrainTests
             Assert.Equal(plainResults.Select(Describe), recordedResults.Select(Describe));
             Assert.Equal(plainState, recordedState);
 
-            // The last frame matches the exact final membrane within float16 precision.
+            // The last frame matches the exact final membrane within the precision of the float16 delta
+            // (plus float32 rounding), and small sub-threshold changes are not lost.
             for (var index = 0; index < roots.Count; index++)
             {
-                Assert.Equal((float)(Half)recordedState[index].Membrane, frames[22].Membrane[index]);
+                var exact = recordedState[index].Membrane;
+                var change = Math.Abs(exact - baseline[index]);
+                var halfStep = (double)Half.BitIncrement((Half)change) - (double)(Half)change;
+                Assert.InRange(Math.Abs(frames[22].Membrane[index] - exact), 0.0, halfStep + 1e-4);
             }
+
+            Assert.All(changed, index => Assert.InRange(
+                Math.Abs((frames[22].Membrane[index] - baseline[index]) - (recordedState[index].Membrane - baseline[index])), 0.0, 0.001));
         }
         finally
         {

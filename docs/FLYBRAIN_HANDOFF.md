@@ -70,6 +70,7 @@ dotnet build FlyBrain.sln
 dotnet test FlyBrain.sln
 .\.venv\Scripts\python.exe -m pytest tests\python -q -p no:cacheprovider
 dotnet run --project src\FlyBrain.App          # GUI
+dotnet run --project src\FlyBrain.App -- --viewer-demo   # 3D brain view of a recorded Topo token (docs/brain-viewer.md)
 dotnet run --project src\Topo.Experiments      # long Topo Phase 9 benchmark (brain must be running)
 ```
 
@@ -95,6 +96,8 @@ and the FlyTrader real-data scripts in `docs/PROJECT_HANDOFF.md`.
 | `FLYBRAIN_REAL` | `1` enables every real-brain test (set by the gate). Long experiments keep their own `TOPO_RUN_*_EXPERIMENT` variables. |
 | `FLYBRAIN_RECORD_GOLDEN` | `1` re-records `tests/golden/*` instead of comparing. |
 | `FLYBRAIN_AUTOSTART` | `1` starts the brain when the app opens (same as `--start-brain`). |
+| `FLYBRAIN_UI` | `1` enables the WebView2 UI smoke tests (set by the gate in an interactive session; also needs `FLYBRAIN_REAL=1`). |
+| `FLYBRAIN_UI_BENCH` | `1` (with `FLYBRAIN_UI=1`) runs the 3D viewer frame-rate benchmark. |
 
 ## Superseded rules
 

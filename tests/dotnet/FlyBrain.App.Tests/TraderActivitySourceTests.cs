@@ -12,7 +12,9 @@ namespace FlyBrain.App.Tests;
 public sealed class TraderActivitySourceTests
 {
     [Fact]
-    public async Task Replay_PublishesOneRecordingPerHourOnlyWhileEnabled()
+    public void Replay_PublishesOneRecordingPerHourOnlyWhileEnabled() => SingleThreadContext.Run(Replay_PublishesOneRecordingPerHourOnlyWhileEnabledAsync);
+
+    private static async Task Replay_PublishesOneRecordingPerHourOnlyWhileEnabledAsync()
     {
         var (client, brain, viewModel) = await CreateAsync();
         var runs = new List<RecordedRun>();
@@ -34,7 +36,9 @@ public sealed class TraderActivitySourceTests
     }
 
     [Fact]
-    public async Task Backtest_RecordsOnlyStatesThatAreNewToTheCache()
+    public void Backtest_RecordsOnlyStatesThatAreNewToTheCache() => SingleThreadContext.Run(Backtest_RecordsOnlyStatesThatAreNewToTheCacheAsync);
+
+    private static async Task Backtest_RecordsOnlyStatesThatAreNewToTheCacheAsync()
     {
         var (client, brain, viewModel) = await CreateAsync();
         var runs = new List<RecordedRun>();
@@ -56,7 +60,9 @@ public sealed class TraderActivitySourceTests
     }
 
     [Fact]
-    public async Task TraderModule_ExposesSessionRolesAndForwardsRecordings()
+    public void TraderModule_ExposesSessionRolesAndForwardsRecordings() => SingleThreadContext.Run(TraderModule_ExposesSessionRolesAndForwardsRecordingsAsync);
+
+    private static async Task TraderModule_ExposesSessionRolesAndForwardsRecordingsAsync()
     {
         var client = new FakeRecordingBrainClient(60);
         await using var module = new Trader.Module.TraderModule(client, repositoryRoot: null);

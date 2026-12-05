@@ -13,7 +13,9 @@ namespace Topo.Module.Tests;
 public sealed class TopoActivitySourceTests
 {
     [Fact]
-    public async Task Decode_IsRecordedOnlyWhileRecordingIsEnabled()
+    public void Decode_IsRecordedOnlyWhileRecordingIsEnabled() => SingleThreadContext.Run(Decode_IsRecordedOnlyWhileRecordingIsEnabledAsync);
+
+    private static async Task Decode_IsRecordedOnlyWhileRecordingIsEnabledAsync()
     {
         var client = FakeClientWithTopoRoots();
         await using var module = new TopoModule(client);
@@ -57,7 +59,9 @@ public sealed class TopoActivitySourceTests
     }
 
     [Fact]
-    public async Task SearchEvaluations_AreRecordedOneRunEachAndOnlyTheLatestAreKept()
+    public void SearchEvaluations_AreRecordedOneRunEachAndOnlyTheLatestAreKept() => SingleThreadContext.Run(SearchEvaluations_AreRecordedOneRunEachAndOnlyTheLatestAreKeptAsync);
+
+    private static async Task SearchEvaluations_AreRecordedOneRunEachAndOnlyTheLatestAreKeptAsync()
     {
         var client = FakeClientWithTopoRoots();
         await using var module = new TopoModule(client);

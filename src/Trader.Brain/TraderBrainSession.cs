@@ -1,5 +1,7 @@
 using System.Diagnostics;
+using System.Globalization;
 using FlyBrain.BrainClient;
+using FlyBrain.Visualization.Recording;
 using Trader.Core;
 
 namespace Trader.Brain;
@@ -11,7 +13,8 @@ public sealed record BrainMarketEvaluation(
     int TotalSpikes,
     double MaximumMembraneDelta,
     bool FromCache,
-    TimeSpan Elapsed);
+    TimeSpan Elapsed,
+    RecordedRun? Recording = null);
 
 public sealed record TraderBrainStatus(bool IsConnected, string Detail, TraderBrainLayout? Layout);
 
@@ -29,6 +32,7 @@ public sealed class TraderBrainSession(IBrainServiceClient client, TraderBrainCo
     private string? _sessionId;
     private TraderBrainLayout? _layout;
     private Dictionary<long, (double Membrane, int Spikes)>? _baseline;
+    private IReadOnlyList<long>? _sessionRootIds;
 
     public TraderBrainConfiguration Configuration => configuration;
 
@@ -100,70 +104,53 @@ public sealed class TraderBrainSession(IBrainServiceClient client, TraderBrainCo
         }
     }
 
-    public async Task<BrainMarketEvaluation> EvaluateAsync(IReadOnlyList<MarketToken> tokens, CancellationToken cancellationToken = default)
+    public Task<BrainMarketEvaluation> EvaluateAsync(IReadOnlyList<MarketToken> tokens, CancellationToken cancellationToken = default) =>
+        EvaluateAsync(tokens, null, cancellationToken);
+
+    /// <summary>
+    /// Evaluates a market state. With a <paramref name="recorder"/>, every stimulus and settle step carries the step
+    /// <c>record</c> option and the recorder gets one segment per market token; the result is identical to an
+    /// evaluation without recorder. The cache keeps the recording of the first recorded evaluation of each state:
+    /// a cached state replays it into the recorder, and a cached state without one is evaluated once more with
+    /// recording to obtain it (the cached answer is kept).
+    /// </summary>
+    public async Task<BrainMarketEvaluation> EvaluateAsync(IReadOnlyList<MarketToken> tokens, IActivityRecorder? recorder, CancellationToken cancellationToken = default)
     {
         var key = MarketTokenText.Sequence(tokens);
+        BrainMarketEvaluation? cached;
         lock (_cache)
         {
-            if (_cache.TryGetValue(key, out var cached))
-            {
-                return cached with { FromCache = true, Elapsed = TimeSpan.Zero };
-            }
+            _cache.TryGetValue(key, out cached);
+        }
+
+        if (cached is not null && (recorder is null || cached.Recording is not null))
+        {
+            Replay(cached.Recording, recorder);
+            return cached with { FromCache = true, Elapsed = TimeSpan.Zero };
         }
 
         await _gate.WaitAsync(cancellationToken);
         try
         {
-            if (_sessionId is null || _layout is null || _baseline is null)
+            var evaluation = await EvaluateUncachedAsync(tokens, recorder is not null, cancellationToken);
+            lock (_cache)
             {
-                throw new InvalidOperationException("The trader brain session is not connected. Start the brain first.");
-            }
-
-            var stopwatch = Stopwatch.StartNew();
-            await client.ResetSessionAsync(_sessionId, cancellationToken);
-            var spikes = 0;
-            foreach (var token in tokens)
-            {
-                var stimulus = await client.StepAsync(_sessionId, new BrainStepRequest
+                if (_cache.TryGetValue(key, out var existing))
                 {
-                    Steps = configuration.StimulusSteps,
-                    Stimulus = [new BrainStimulus(_layout.InputRoots[token], configuration.StimulusAmplitude)],
-                    MaxReturnedEvents = 1,
-                }, cancellationToken);
-                EnsureSafe(stimulus);
-                spikes += stimulus.TotalSpikes;
-                if (configuration.SettleSteps > 0)
+                    // Keep the first answer; only add the recording it lacked.
+                    evaluation = existing.Recording is null && evaluation.Recording is not null
+                        ? existing with { Recording = evaluation.Recording }
+                        : existing;
+                    _cache[key] = evaluation;
+                    evaluation = evaluation with { FromCache = true, Elapsed = TimeSpan.Zero };
+                }
+                else
                 {
-                    var settle = await client.StepAsync(_sessionId, new BrainStepRequest
-                    {
-                        Steps = configuration.SettleSteps,
-                        Stimulus = [],
-                        MaxReturnedEvents = 1,
-                    }, cancellationToken);
-                    EnsureSafe(settle);
-                    spikes += settle.TotalSpikes;
+                    _cache[key] = evaluation;
                 }
             }
 
-            var observed = await ReadAsync(_sessionId, _layout.ReadoutRoots, cancellationToken);
-            var deltas = new Dictionary<long, (double MembraneDelta, int SpikeDelta)>(observed.Count);
-            var maxDelta = 0.0;
-            foreach (var (root, value) in observed)
-            {
-                var baseline = _baseline[root];
-                var delta = (value.Membrane - baseline.Membrane, value.Spikes - baseline.Spikes);
-                deltas[root] = delta;
-                maxDelta = Math.Max(maxDelta, Math.Abs(delta.Item1));
-            }
-
-            var response = TraderDecisionRule.Score(_layout.BuyPool, _layout.SellPool, deltas, configuration.Decision.SpikeWeightMillivolts);
-            var action = TraderDecisionRule.Decide(response, configuration.Decision.DeadZoneFraction);
-            var evaluation = new BrainMarketEvaluation(tokens.ToArray(), action, response, spikes, maxDelta, false, stopwatch.Elapsed);
-            lock (_cache)
-            {
-                _cache[key] = evaluation;
-            }
-
+            Replay(evaluation.Recording, recorder);
             return evaluation;
         }
         finally
@@ -171,6 +158,96 @@ public sealed class TraderBrainSession(IBrainServiceClient client, TraderBrainCo
             _gate.Release();
         }
     }
+
+    /// <summary>The session's neuron groups: input roots, and the readout split into the BUY and SELL pools.</summary>
+    public BrainRoleSets Roles => _layout is null
+        ? BrainRoleSets.None
+        : new BrainRoleSets(_layout.InputRoots.Values.ToArray(), [], _layout.BuyPool, _layout.SellPool);
+
+    /// <summary>The current session, or null when not connected.</summary>
+    public string? SessionId => _sessionId;
+
+    private static void Replay(RecordedRun? run, IActivityRecorder? recorder)
+    {
+        if (run is null || recorder is null)
+        {
+            return;
+        }
+
+        foreach (var segment in run.ToSegments())
+        {
+            recorder.AddSegment(segment);
+        }
+    }
+
+    private async Task<BrainMarketEvaluation> EvaluateUncachedAsync(IReadOnlyList<MarketToken> tokens, bool record, CancellationToken cancellationToken)
+    {
+        if (_sessionId is null || _layout is null || _baseline is null)
+        {
+            throw new InvalidOperationException("The trader brain session is not connected. Start the brain first.");
+        }
+
+        var stopwatch = Stopwatch.StartNew();
+        ActivitySegmentCapture? capture = null;
+        RecordedRunBuilder? builder = null;
+        if (record)
+        {
+            _sessionRootIds ??= await client.GetAllSessionRootsAsync(_sessionId, cancellationToken);
+            capture = new ActivitySegmentCapture(client, _sessionId, _sessionRootIds);
+            builder = new RecordedRunBuilder();
+        }
+
+        await client.ResetSessionAsync(_sessionId, cancellationToken);
+        var spikes = 0;
+        foreach (var token in tokens)
+        {
+            var stimulus = await StepAsync(_sessionId, new BrainStepRequest
+            {
+                Steps = configuration.StimulusSteps,
+                Stimulus = [new BrainStimulus(_layout.InputRoots[token], configuration.StimulusAmplitude)],
+                MaxReturnedEvents = 1,
+            }, capture, cancellationToken);
+            EnsureSafe(stimulus);
+            spikes += stimulus.TotalSpikes;
+            if (configuration.SettleSteps > 0)
+            {
+                var settle = await StepAsync(_sessionId, new BrainStepRequest
+                {
+                    Steps = configuration.SettleSteps,
+                    Stimulus = [],
+                    MaxReturnedEvents = 1,
+                }, capture, cancellationToken);
+                EnsureSafe(settle);
+                spikes += settle.TotalSpikes;
+            }
+
+            builder?.AddSegment(capture!.Complete(MarketTokenText.Short(token)));
+        }
+
+        var observed = await ReadAsync(_sessionId, _layout.ReadoutRoots, cancellationToken);
+        var deltas = new Dictionary<long, (double MembraneDelta, int SpikeDelta)>(observed.Count);
+        var maxDelta = 0.0;
+        foreach (var (root, value) in observed)
+        {
+            var baseline = _baseline[root];
+            var delta = (value.Membrane - baseline.Membrane, value.Spikes - baseline.Spikes);
+            deltas[root] = delta;
+            maxDelta = Math.Max(maxDelta, Math.Abs(delta.Item1));
+        }
+
+        var response = TraderDecisionRule.Score(_layout.BuyPool, _layout.SellPool, deltas, configuration.Decision.SpikeWeightMillivolts);
+        var action = TraderDecisionRule.Decide(response, configuration.Decision.DeadZoneFraction);
+        var recording = builder?.Build(
+            $"Trader {MarketTokenText.Sequence(tokens)}",
+            _sessionId,
+            configuration.ExecutionMode,
+            Roles,
+            string.Create(CultureInfo.InvariantCulture, $"{action.ToString().ToUpperInvariant()} · BUY pool {response.BuyScore:+0.0000;-0.0000;0} vs SELL pool {response.SellScore:+0.0000;-0.0000;0} (pool mean score, dead zone ±{configuration.Decision.DeadZoneFraction * response.Scale:0.0000})"));
+        return new BrainMarketEvaluation(tokens.ToArray(), action, response, spikes, maxDelta, false, stopwatch.Elapsed, recording);
+    }
+
+    private Task<BrainStepResult> StepAsync(string sessionId, BrainStepRequest request, ActivitySegmentCapture? capture, CancellationToken cancellationToken) =>
+        capture is null ? client.StepAsync(sessionId, request, cancellationToken) : capture.StepAsync(request, cancellationToken);
 
     /// <summary>Deletes the brain session; the next connect creates a new one. The answer cache is kept.</summary>
     public async Task ReleaseAsync()
@@ -206,6 +283,7 @@ public sealed class TraderBrainSession(IBrainServiceClient client, TraderBrainCo
         _sessionId = null;
         _layout = null;
         _baseline = null;
+        _sessionRootIds = null;
         if (sessionId is null)
         {
             return;

@@ -122,6 +122,27 @@ public sealed class RecordedRun
         return -1;
     }
 
+    /// <summary>
+    /// The run split back into its segments (for replaying a stored run into another recorder). A segment's
+    /// baseline is the membrane before its first frame: the run baseline, then the previous segment's last frame.
+    /// </summary>
+    public IReadOnlyList<ActivitySegment> ToSegments()
+    {
+        var segments = new List<ActivitySegment>(Segments.Count);
+        var baseline = BaselineMembrane;
+        foreach (var segment in Segments)
+        {
+            var frames = Frames.Skip(segment.FirstFrame).Take(segment.FrameCount).ToArray();
+            segments.Add(new ActivitySegment(segment.Label, RootIds, baseline, frames));
+            if (frames.Length > 0 && frames[^1].HasMembrane)
+            {
+                baseline = frames[^1].Membrane;
+            }
+        }
+
+        return segments;
+    }
+
     /// <summary>The frames as an <see cref="ActivityRecording"/> (for the viewer), baseline = membrane before the run.</summary>
     public ActivityRecording ToActivityRecording()
     {

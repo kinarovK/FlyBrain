@@ -8,5 +8,6 @@
   <ItemGroup>
     <ProjectReference Include="..\Trader.Core\Trader.Core.csproj" />
     <ProjectReference Include="..\FlyBrain.BrainClient\FlyBrain.BrainClient.csproj" />
+    <ProjectReference Include="..\FlyBrain.Visualization\FlyBrain.Visualization.csproj" />
   </ItemGroup>
 </Project>

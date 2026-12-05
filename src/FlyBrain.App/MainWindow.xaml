@@ -35,6 +35,8 @@
           </Border>
           <Button Style="{StaticResource BrainButton}" Background="{Binding BrainButtonColor}"
                   Command="{Binding ToggleBrainCommand}" Content="{Binding BrainButtonText}"/>
+          <ToggleButton x:Name="BrainViewToggle" Margin="8,0,0,0" Padding="10,8" IsChecked="{Binding BrainView.IsOpen}" Content="BRAIN VIEW"
+                        ToolTip="3D view of the active module's brain session; records evaluations while open"/>
           <ToggleButton Margin="8,0,0,0" Padding="10,8" IsChecked="{Binding IsLogVisible}" Content="LOG"/>
         </StackPanel>
       </DockPanel>
@@ -106,6 +108,29 @@
       </StackPanel>
     </Border>
 
-    <ContentControl Content="{Binding CurrentView}"/>
+    <Grid>
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="*" MinWidth="480"/>
+        <ColumnDefinition x:Name="SplitterColumn" Width="0"/>
+        <ColumnDefinition x:Name="BrainViewColumn" Width="0"/>
+      </Grid.ColumnDefinitions>
+      <ContentControl Content="{Binding CurrentView}"/>
+      <GridSplitter x:Name="BrainViewSplitter" Grid.Column="1" Width="5" HorizontalAlignment="Stretch" Background="#1F2B38"
+                    ResizeBehavior="PreviousAndNext" Visibility="Collapsed" ToolTip="Drag to resize the brain view"/>
+      <DockPanel x:Name="BrainViewDock" Grid.Column="2" Visibility="Collapsed" DataContext="{Binding BrainView}" Background="#121A23">
+        <Border DockPanel.Dock="Top" Background="#151E28" Padding="10,8">
+          <StackPanel>
+            <DockPanel>
+              <TextBlock Text="BRAIN VIEW" FontWeight="SemiBold" Foreground="#E7EDF5"/>
+              <TextBlock x:Name="BrainViewStatus" Margin="10,0,0,0" Foreground="#AAB7C5" TextTrimming="CharacterEllipsis"
+                         Text="{Binding Status}" ToolTip="{Binding Status}"/>
+            </DockPanel>
+            <TextBlock x:Name="BrainViewRun" Margin="0,4,0,0" Foreground="#8EA1B6" FontSize="11" TextWrapping="Wrap"
+                       Text="{Binding RunDescription, TargetNullValue='Recording is on while this panel is open (it slows evaluations).'}"/>
+          </StackPanel>
+        </Border>
+        <ContentControl x:Name="BrainViewHost"/>
+      </DockPanel>
+    </Grid>
   </DockPanel>
 </Window>

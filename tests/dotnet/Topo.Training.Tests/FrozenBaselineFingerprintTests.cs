@@ -44,7 +44,7 @@ public sealed class FrozenBaselineFingerprintTests
         GoldenFile.AssertMatches("topo-n35w54-v1.json", actual, Compare);
     }
 
-    private static string? Compare(TopoDecodeFingerprint expected, TopoDecodeFingerprint actual)
+    internal static string? Compare(TopoDecodeFingerprint expected, TopoDecodeFingerprint actual)
     {
         if (expected.Source != actual.Source || expected.Decoded != actual.Decoded)
         {

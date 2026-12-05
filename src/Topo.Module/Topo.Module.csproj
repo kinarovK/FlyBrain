@@ -16,6 +16,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="Topo.Module.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\Topo.Core\Topo.Core.csproj" />
     <ProjectReference Include="..\FlyBrain.BrainClient\FlyBrain.BrainClient.csproj" />
     <ProjectReference Include="..\Topo.Training\Topo.Training.csproj" />

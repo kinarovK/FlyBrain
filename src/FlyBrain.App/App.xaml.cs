@@ -45,7 +45,8 @@ public partial class App : Application
             modules,
             action => Dispatcher.BeginInvoke(action),
             setup,
-            question => MessageBox.Show(question, "FlyBrain setup", MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes);
+            question => MessageBox.Show(question, "FlyBrain setup", MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes,
+            new BrainViewViewModel(client, action => Dispatcher.BeginInvoke(action)));
         var window = new MainWindow(shell);
         MainWindow = window;
         window.Show();

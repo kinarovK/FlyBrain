@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using System.Globalization;
 using FlyBrain.Modules.Mvvm;
+using FlyBrain.Visualization.Recording;
 using Trader.Brain;
 using Trader.Core;
 using Trader.Market;
@@ -36,6 +37,7 @@ public sealed class TraderViewModel : ObservableObject, IAsyncDisposable
     private readonly BacktestSettings _settings;
     private readonly MarketFeatureExtractor _extractor = new();
     private readonly Backtester _backtester = new();
+    private readonly RecordedRunHistory _history = new();
     private IReadOnlyList<Candle> _candles = [];
     private IReadOnlyList<MarketSnapshot> _snapshots = [];
     private CancellationTokenSource? _cancellation;
@@ -67,6 +69,16 @@ public sealed class TraderViewModel : ObservableObject, IAsyncDisposable
     public ObservableCollection<StrategyResultRow> Results { get; } = [];
 
     public ObservableCollection<string> Log { get; } = [];
+
+    /// <summary>Set by the shell's BRAIN VIEW: record brain evaluations (replay: every hour; backtest: new states only).</summary>
+    public bool IsRecordingEnabled { get; set; }
+
+    /// <summary>Raised for each published recording of a market hour.</summary>
+    public event EventHandler<RecordedRun>? RecordedRunAvailable;
+
+    public RecordedRun? LatestRun => _history.Latest;
+
+    internal void ClearRecordings() => _history.Clear();
 
     public AsyncCommand LoadDataCommand { get; }
 
@@ -204,7 +216,7 @@ public sealed class TraderViewModel : ObservableObject, IAsyncDisposable
             if (IsBrainConnected)
             {
                 StatusText = "Backtesting the fly brain (new market states are sent to the brain)...";
-                var brain = CreateBrainStrategy();
+                var brain = CreateBrainStrategy(publishCachedRecordings: false);
                 var result = await _backtester.RunAsync(_candles, _snapshots, brain, _settings, onStep: ReportBacktestStepAsync, cancellationToken: cancellation.Token);
                 results.Insert(0, result);
                 Results.Insert(0, ToRow(result));
@@ -245,7 +257,7 @@ public sealed class TraderViewModel : ObservableObject, IAsyncDisposable
             var buyAndHold = await Task.Run(() => _backtester.RunAsync(_candles, _snapshots, new BuyAndHoldStrategy(), _settings));
             var reference = Downsample(buyAndHold.Equity.Select(p => (double)p.Equity).ToArray());
             var brainValues = new List<double>(_snapshots.Count);
-            var brain = CreateBrainStrategy();
+            var brain = CreateBrainStrategy(publishCachedRecordings: true);
             var result = await _backtester.RunAsync(
                 _candles,
                 _snapshots,
@@ -325,13 +337,28 @@ public sealed class TraderViewModel : ObservableObject, IAsyncDisposable
         return result.ToArray();
     }
 
-    private BrainTradingStrategy CreateBrainStrategy()
+    /// <param name="publishCachedRecordings">
+    /// Replay: every hour publishes its recording (a cached state replays the stored one). Backtest: only states
+    /// that are new to the cache are recorded and published.
+    /// </param>
+    private BrainTradingStrategy CreateBrainStrategy(bool publishCachedRecordings)
     {
-        var strategy = new BrainTradingStrategy(_brain);
+        var strategy = new BrainTradingStrategy(_brain)
+        {
+            RecordActivity = publishCachedRecordings
+                ? _ => IsRecordingEnabled
+                : tokens => IsRecordingEnabled && !_brain.IsCached(tokens),
+        };
         strategy.Evaluated += (_, evaluation) =>
         {
             BuyScore = evaluation.Response.BuyScore;
             SellScore = evaluation.Response.SellScore;
+            if (IsRecordingEnabled && evaluation.Recording is { } run && (publishCachedRecordings || !evaluation.FromCache))
+            {
+                _history.Add(run);
+                RecordedRunAvailable?.Invoke(this, run);
+            }
+
             if (!evaluation.FromCache)
             {
                 CacheSize = _brain.CacheSize;

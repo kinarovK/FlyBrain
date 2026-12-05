@@ -181,7 +181,7 @@ public sealed class ShellViewModelTests
         }
     }
 
-    private sealed class FakeHost : IBrainHost
+    internal sealed class FakeHost : IBrainHost
     {
         public bool FailStart { get; init; }
 

@@ -1,3 +1,4 @@
+using FlyBrain.Visualization.Recording;
 using Trader.Core;
 
 namespace Trader.Brain;
@@ -9,13 +10,17 @@ public sealed class BrainTradingStrategy(ITraderBrain session) : ITradingStrateg
 
     public event EventHandler<BrainMarketEvaluation>? Evaluated;
 
+    /// <summary>Asked with the market tokens before every evaluation; true records it (see <see cref="BrainMarketEvaluation.Recording"/>).</summary>
+    public Func<IReadOnlyList<MarketToken>, bool>? RecordActivity { get; set; }
+
     public void Reset()
     {
     }
 
     public async ValueTask<TradeDecision> DecideAsync(MarketSnapshot snapshot, bool hasPosition, CancellationToken cancellationToken)
     {
-        var evaluation = await session.EvaluateAsync(snapshot.Tokens, cancellationToken);
+        var recorder = RecordActivity?.Invoke(snapshot.Tokens) == true ? new RecordedRunBuilder() : null;
+        var evaluation = await session.EvaluateAsync(snapshot.Tokens, recorder, cancellationToken);
         Evaluated?.Invoke(this, evaluation);
         return new TradeDecision(
             evaluation.Action,

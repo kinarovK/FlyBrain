@@ -39,6 +39,16 @@ public static class GoldenFile
             return;
         }
 
+        AssertMatchesStored(name, actual, compare);
+    }
+
+    /// <summary>
+    /// Compares <paramref name="actual"/> with the stored file and never records it, even with
+    /// <see cref="RecordVariable"/> set (for tests that must reproduce a golden file owned by another test).
+    /// </summary>
+    public static void AssertMatchesStored<T>(string name, T actual, Func<T, T, string?> compare)
+    {
+        var path = PathFor(name);
         if (!File.Exists(path))
         {
             throw new InvalidOperationException(

@@ -72,7 +72,7 @@ public sealed class FrozenTraderFingerprintTests
         }
     }
 
-    private static string? Compare(TraderFingerprint expected, TraderFingerprint actual)
+    internal static string? Compare(TraderFingerprint expected, TraderFingerprint actual)
     {
         if (expected.BuyPool != actual.BuyPool || expected.SellPool != actual.SellPool)
         {

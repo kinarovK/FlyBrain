@@ -4,4 +4,9 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
   </PropertyGroup>
+
+  <ItemGroup>
+    <!-- RecordedRun and BrainRoleSets for IBrainActivitySource (no WPF types). -->
+    <ProjectReference Include="..\FlyBrain.Visualization\FlyBrain.Visualization.csproj" />
+  </ItemGroup>
 </Project>

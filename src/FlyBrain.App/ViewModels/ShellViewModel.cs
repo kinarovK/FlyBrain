@@ -33,12 +33,14 @@ public sealed class ShellViewModel : ObservableObject, IAsyncDisposable
         IReadOnlyList<IBrainModule> modules,
         Action<Action>? dispatch = null,
         IBrainSetup? setup = null,
-        Func<string, bool>? confirm = null)
+        Func<string, bool>? confirm = null,
+        BrainViewViewModel? brainView = null)
     {
         _host = host;
         _setup = setup;
         _confirm = confirm ?? (_ => true);
         _dispatch = dispatch ?? (action => action());
+        BrainView = brainView;
         RecheckCommand = new AsyncCommand(() => { RefreshSetupChecks(); return Task.CompletedTask; }, () => !_isSetupRunning);
         CreatePythonCommand = new AsyncCommand(CreatePythonEnvironmentAsync, CanRunSetup);
         PrepareDataCommand = new AsyncCommand(PrepareBrainDataAsync, CanRunSetup);
@@ -54,6 +56,9 @@ public sealed class ShellViewModel : ObservableObject, IAsyncDisposable
         _host.StatusChanged += OnHostStatusChanged;
         _host.LogReceived += OnHostLogReceived;
     }
+
+    /// <summary>The BRAIN VIEW panel (null when the shell runs without it, e.g. in older tests).</summary>
+    public BrainViewViewModel? BrainView { get; }
 
     public ObservableCollection<IBrainModule> Modules { get; }
 
@@ -205,6 +210,7 @@ public sealed class ShellViewModel : ObservableObject, IAsyncDisposable
             }
 
             _selectedModule = module;
+            BrainView?.SetActiveSource(module as IBrainActivitySource, module.DisplayName);
             _moduleKnowsBrainReady = false;
             Raise(nameof(SelectedModule));
             Raise(nameof(CurrentView));
@@ -323,6 +329,7 @@ public sealed class ShellViewModel : ObservableObject, IAsyncDisposable
         try
         {
             _disposed = true;
+            BrainView?.SetActiveSource(null);
             if (_selectedModule is not null)
             {
                 var module = _selectedModule;
@@ -388,7 +395,13 @@ public sealed class ShellViewModel : ObservableObject, IAsyncDisposable
 
     private void ApplyStatus(BrainHostStatus status)
     {
+        var wasReady = _brainStatus.State == BrainHostState.Ready;
         _brainStatus = status;
+        if (wasReady && status.State != BrainHostState.Ready)
+        {
+            BrainView?.OnBrainStopped();
+        }
+
         Raise(nameof(BrainStatus));
         Raise(nameof(BrainStateText));
         Raise(nameof(BrainMessage));

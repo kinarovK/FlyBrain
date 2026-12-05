@@ -1,4 +1,5 @@
 using FlyBrain.BrainClient;
+using FlyBrain.Visualization.Recording;
 using Topo.Core;
 
 namespace Topo.Training;
@@ -168,9 +169,29 @@ public sealed record CoordinateNeuralDecode(
     public IReadOnlyList<GeoCoordinateToken> PredictedTokens => Predictions.Select(prediction => prediction.PredictedToken).ToArray();
 }
 
+/// <summary>Short display text of a coordinate token: N, S, E, W, | or the digit.</summary>
+public static class CoordinateTokenText
+{
+    public static string Short(GeoCoordinateToken token) => token switch
+    {
+        GeoCoordinateToken.North => "N",
+        GeoCoordinateToken.South => "S",
+        GeoCoordinateToken.East => "E",
+        GeoCoordinateToken.West => "W",
+        GeoCoordinateToken.Separator => "|",
+        _ => ((int)token - (int)GeoCoordinateToken.Digit0).ToString(System.Globalization.CultureInfo.InvariantCulture),
+    };
+}
+
 /// <summary>Serial session orchestration. Classifier input is only the extracted neural vector.</summary>
 public sealed class CoordinateNeuralDecodePipeline(IBrainServiceClient client, LogicalReadoutSnapshotReader reader)
 {
+    /// <param name="recorder">
+    /// Optional observer. When set, each token's stimulus and settle steps carry the step <c>record</c> option
+    /// (every step, all session roots) and the frames go to the recorder as one segment labelled with the token.
+    /// Everything else (requests, readouts, features, predictions) is identical to a decode without recorder.
+    /// </param>
+    /// <param name="sessionRootIds">Session roots in <c>/roots</c> order; read from the service when null and a recorder is set.</param>
     public async Task<CoordinateNeuralDecode> DecodeAsync(
         string sessionId,
         GeoCoordinate source,
@@ -179,12 +200,21 @@ public sealed class CoordinateNeuralDecodePipeline(IBrainServiceClient client, L
         TokenSoftmaxClassifier classifier,
         TokenReadoutPreprocessor preprocessor,
         IProgress<CoordinateDecodeProgress>? progress = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        IActivityRecorder? recorder = null,
+        IReadOnlyList<long>? sessionRootIds = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(sessionId);
         TokenReadoutCompatibility.Validate(
             new TokenReadoutModelArtifact(1, "runtime", 0, 0, 0, 0, 0, classifier.ClassOrdering.Select(token => token.ToString()).ToArray(), preprocessor.OriginalFeatureDimension, preprocessor.RetainedFeatureIndices, preprocessor.Means, preprocessor.StandardDeviations, classifier.Weights, classifier.Biases, population.Version, population.ObservationOffsetSteps, population.RootIds, population.Features),
             classifier, preprocessor, population, channels);
+
+        ActivitySegmentCapture? capture = null;
+        if (recorder is not null)
+        {
+            sessionRootIds ??= await client.GetAllSessionRootsAsync(sessionId, cancellationToken);
+            capture = new ActivitySegmentCapture(client, sessionId, sessionRootIds);
+        }
 
         await client.ResetSessionAsync(sessionId, cancellationToken);
         var expected = source.ToTokens();
@@ -199,8 +229,13 @@ public sealed class CoordinateNeuralDecodePipeline(IBrainServiceClient client, L
             {
                 Steps = channels.StimulusSteps,
                 Stimulus = channels.GetChannel(token).Select(rootId => new BrainStimulus(rootId, channels.StimulusAmplitude)).ToArray(),
-            }, cancellationToken);
-            var settled = await StepCompletedAsync(sessionId, new BrainStepRequest { Steps = channels.SettleSteps, Stimulus = Array.Empty<BrainStimulus>() }, cancellationToken);
+            }, capture, cancellationToken);
+            var settled = await StepCompletedAsync(sessionId, new BrainStepRequest { Steps = channels.SettleSteps, Stimulus = Array.Empty<BrainStimulus>() }, capture, cancellationToken);
+            if (capture is not null)
+            {
+                recorder!.AddSegment(capture.Complete(CoordinateTokenText.Short(token)));
+            }
+
             var after = await reader.ReadAsync(sessionId, population.RootIds, cancellationToken);
             var vector = NeuralFeatureExtractor.Extract(before, after, population.RootIds, population.ObservationOffsetSteps);
             var metrics = ReadoutResponseAnalysis.Metrics(before, after);
@@ -216,9 +251,11 @@ public sealed class CoordinateNeuralDecodePipeline(IBrainServiceClient client, L
         return new CoordinateNeuralDecode(source, expected, predictions, CoordinateSequenceDecoder.Decode(predictions.Select(prediction => prediction.PredictedToken).ToArray()));
     }
 
-    private async Task<BrainStepResult> StepCompletedAsync(string sessionId, BrainStepRequest request, CancellationToken cancellationToken)
+    private async Task<BrainStepResult> StepCompletedAsync(string sessionId, BrainStepRequest request, ActivitySegmentCapture? capture, CancellationToken cancellationToken)
     {
-        var response = await client.StepAsync(sessionId, request, cancellationToken);
+        var response = capture is null
+            ? await client.StepAsync(sessionId, request, cancellationToken)
+            : await capture.StepAsync(request, cancellationToken);
         if (!string.Equals(response.SafetyStatus, "completed", StringComparison.OrdinalIgnoreCase))
         {
             throw new InvalidOperationException($"Brain Service reported unsafe status '{response.SafetyStatus}'.");

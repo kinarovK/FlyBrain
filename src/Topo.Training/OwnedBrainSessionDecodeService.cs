@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using FlyBrain.BrainClient;
+using FlyBrain.Visualization.Recording;
 using Topo.Core;
 
 namespace Topo.Training;
@@ -20,6 +21,18 @@ public sealed class OwnedBrainSessionDecodeService(IBrainServiceClient client, s
     private ReadoutPopulationConfiguration? _population;
     private TokenSoftmaxClassifier? _classifier;
     private TokenReadoutPreprocessor? _preprocessor;
+    private IReadOnlyList<long>? _sessionRootIds;
+
+    /// <summary>The owned session, or null before connect and after dispose.</summary>
+    public string? SessionId => _sessionId;
+
+    /// <summary>Execution mode of the frozen channel configuration ("reference").</summary>
+    public string? ExecutionMode => _channels?.ExecutionMode;
+
+    /// <summary>Topo's neuron groups: every channel's input roots and the frozen readout population.</summary>
+    public BrainRoleSets Roles => _channels is null || _population is null
+        ? BrainRoleSets.None
+        : new BrainRoleSets(_channels.Channels.Values.SelectMany(roots => roots).Distinct().ToArray(), _population.RootIds, [], []);
 
     public async Task<OwnedBrainSessionStatus> ConnectAsync(CancellationToken cancellationToken = default)
     {
@@ -52,10 +65,12 @@ public sealed class OwnedBrainSessionDecodeService(IBrainServiceClient client, s
         }
     }
 
+    /// <param name="recorder">Optional observer: one segment per token (see <see cref="CoordinateNeuralDecodePipeline"/>).</param>
     public async Task<CoordinateNeuralDecode> DecodeAsync(
         GeoCoordinate source,
         IProgress<CoordinateDecodeProgress>? progress = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        IActivityRecorder? recorder = null)
     {
         await _gate.WaitAsync(cancellationToken);
         try
@@ -65,8 +80,13 @@ public sealed class OwnedBrainSessionDecodeService(IBrainServiceClient client, s
                 throw new InvalidOperationException("Brain Service is not connected or the frozen model is unavailable.");
             }
 
+            if (recorder is not null)
+            {
+                _sessionRootIds ??= await client.GetAllSessionRootsAsync(_sessionId, cancellationToken);
+            }
+
             return await new CoordinateNeuralDecodePipeline(client, new LogicalReadoutSnapshotReader(client)).DecodeAsync(
-                _sessionId, source, _channels, _population, _classifier, _preprocessor, progress, cancellationToken);
+                _sessionId, source, _channels, _population, _classifier, _preprocessor, progress, cancellationToken, recorder, _sessionRootIds);
         }
         finally
         {
@@ -74,13 +94,19 @@ public sealed class OwnedBrainSessionDecodeService(IBrainServiceClient client, s
         }
     }
 
+    public Task<CandidateEvaluation> EvaluateAsync(
+        GeoCoordinate proposal,
+        IProgress<CoordinateDecodeProgress>? neuralProgress,
+        CancellationToken cancellationToken) => EvaluateAsync(proposal, neuralProgress, null, cancellationToken);
+
     public async Task<CandidateEvaluation> EvaluateAsync(
         GeoCoordinate proposal,
         IProgress<CoordinateDecodeProgress>? neuralProgress,
+        IActivityRecorder? recorder,
         CancellationToken cancellationToken)
     {
         var stopwatch = Stopwatch.StartNew();
-        var decode = await DecodeAsync(proposal, neuralProgress, cancellationToken);
+        var decode = await DecodeAsync(proposal, neuralProgress, cancellationToken, recorder);
         return new CandidateEvaluation(proposal, decode, stopwatch.Elapsed);
     }
 
@@ -101,6 +127,7 @@ public sealed class OwnedBrainSessionDecodeService(IBrainServiceClient client, s
         finally
         {
             _sessionId = null;
+            _sessionRootIds = null;
             _gate.Release();
             _gate.Dispose();
         }

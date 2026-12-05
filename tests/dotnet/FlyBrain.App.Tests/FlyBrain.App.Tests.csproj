@@ -22,6 +22,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- STA thread + dispatcher pumping for the UI smoke test (shared with the viewer control tests). -->
+    <Compile Include="..\FlyBrain.Visualization.Wpf.Tests\StaRunner.cs" Link="StaRunner.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
     <Using Include="Xunit" />
   </ItemGroup>
 </Project>

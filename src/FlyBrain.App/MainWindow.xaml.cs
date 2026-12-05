@@ -53,7 +53,9 @@ public partial class MainWindow : Window
         finally
         {
             _shutdownComplete = true;
-            Close();
+            // Deferred: when the shell was already disposed the await completes synchronously, and WPF
+            // rejects Close() while the window is still inside Closing.
+            _ = Dispatcher.BeginInvoke(Close);
         }
     }
 

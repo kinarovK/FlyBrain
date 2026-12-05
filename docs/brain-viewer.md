@@ -1,4 +1,4 @@
-# 3D brain viewer (task 0011, sprint V2)
+# 3D brain viewer (task 0011, sprints V2 and V3)
 
 The viewer shows the neurons of a brain session as points at their FlyWire
 positions, coloured by role and by membrane change, and replays recorded
@@ -23,6 +23,55 @@ started it. Needs `data/flywire/derived/positions-v1` (`scripts\export_positions
 Controls: drag to rotate, wheel to zoom, right-drag to pan, click a neuron for
 root id, cell type, side, membrane change and spike flag. The toolbar has
 play/pause, previous/next frame, loop, speed, colour range and a frame slider.
+
+## BRAIN VIEW in the app (sprint V3)
+
+1. Start the app and the brain (`START BRAIN`).
+2. Click **BRAIN VIEW** in the top bar. A panel opens on the right; drag the
+   splitter to resize it. Recording is on only while the panel is open (it
+   slows evaluations a little), and only for the visible module.
+3. **Topo**: decode a coordinate (for example `N35 W54`). The panel replays the
+   decode: one segment per token on the timeline (`N 3 5 | W 5 4`, 23 frames
+   each: 1 stimulus step + 22 settle steps), channel roots as *input*, the
+   128-root readout population as *readout*. In search mode every evaluation
+   is recorded; the module keeps the latest 8 runs and the panel shows the newest.
+4. **Trader**: replay or backtest. One market hour = 3 segments (`R+ T- Vlo`,
+   69 frames). Input roots are green, the BUY pool cyan and the SELL pool pink;
+   the line under the title shows the action and both pool scores with the dead
+   zone, i.e. why BUY or SELL won. The replay shows every hour (cached states
+   replay the recording of their first evaluation); the backtest only records
+   states that are new to the cache.
+5. Click a segment label to jump to its first frame; the slider, play/pause,
+   speed, loop and colour range work as in the demo. While runs arrive faster
+   than every 1.5 s (Trader replay) the panel shows the latest one and skips
+   the rest.
+
+Switching modules or stopping the brain clears the view. The layout of a
+session is loaded once and cached until the module changes or the brain stops.
+
+How it is wired:
+
+- `FlyBrain.Visualization.Recording`: `IActivityRecorder` (gets one decoded
+  `ActivitySegment` per labelled part), `ActivitySegmentCapture` (adds the step
+  `record` option, every step, roots `"session"`, and decodes the answer),
+  `RecordedRunBuilder` → `RecordedRun` (segments, frames, root order, baseline,
+  session id and domain, `BrainRoleSets`, summary).
+- Producers take an optional recorder: `CoordinateNeuralDecodePipeline` /
+  `OwnedBrainSessionDecodeService.DecodeAsync(..., recorder)` and
+  `TraderBrainSession.EvaluateAsync(tokens, recorder)`. Without a recorder the
+  requests are exactly as before. With one, the only difference is the
+  `record` field of the step requests; results are identical (real-brain tests
+  compare against the golden fingerprints and against unrecorded runs).
+- Modules implement `IBrainActivitySource` (`FlyBrain.Modules.Abstractions`):
+  session id and domain, role sets, `IsRecordingEnabled` (set by the shell),
+  `LatestRun`, `RecordedRunAvailable`.
+- Shell: `BrainViewViewModel` follows the active module and drives the
+  `BrainViewPanel` (`FlyBrain.Visualization.Wpf`), which the `--viewer-demo`
+  window also uses.
+
+Size: a Topo decode recording (161 frames × 912 roots) is about 0.56 MiB in
+memory (float32 membrane + spike indices); one Trader hour (69 frames) about
+0.24 MiB. On the wire each frame is 912 float16 deltas (~2.4 KB base64).
 
 ## Coordinates
 
@@ -84,3 +133,12 @@ page owns the clock and reports each `frameShown`.
   window, 1,000 points, 3 frames, waits for `ready` and `frameShown(2)`.
 - Benchmark (`FLYBRAIN_UI_BENCH=1` with `FLYBRAIN_UI=1`): frame rate for 912 and
   139,255 synthetic points; result in `%TEMP%\flybrain-viewer-benchmark.txt`.
+- V3 (.NET, fake brain): recorder plumbing in the Topo pipeline and Trader
+  session (segments, labels, no `record` without a recorder, cache keeps
+  recordings), `IBrainActivitySource` in both modules, `BrainViewViewModel`
+  (closed panel → no recording, module switch / brain stop clear the view,
+  layout cache, coalescing), timeline segments in `BrainViewerViewModel`.
+- V3 real brain: Topo N35 W54 with recording = golden fingerprint, 7 × 23
+  frames; all 30 Trader states with recording = golden actions and pool scores.
+- V3 UI smoke: the shell with BRAIN VIEW open decodes N35 W54; the panel
+  reports `ready`, gets the 7-segment run and shows its last frame.

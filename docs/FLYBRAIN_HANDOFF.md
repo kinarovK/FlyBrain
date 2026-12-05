@@ -69,7 +69,7 @@ FlyBrain.App (WPF shell)
 dotnet build FlyBrain.sln
 dotnet test FlyBrain.sln
 .\.venv\Scripts\python.exe -m pytest tests\python -q -p no:cacheprovider
-dotnet run --project src\FlyBrain.App          # GUI
+dotnet run --project src\FlyBrain.App          # GUI; BRAIN VIEW button = 3D replay of Topo/Trader evaluations (docs/brain-viewer.md)
 dotnet run --project src\FlyBrain.App -- --viewer-demo   # 3D brain view of a recorded Topo token (docs/brain-viewer.md)
 dotnet run --project src\Topo.Experiments      # long Topo Phase 9 benchmark (brain must be running)
 ```

@@ -1,5 +1,6 @@
 using System.Text.Json;
 using FlyBrain.BrainClient;
+using FlyBrain.Visualization.Recording;
 using FlyBrain.Visualization.Viewer;
 using Xunit;
 
@@ -203,5 +204,69 @@ public sealed class BrainViewerViewModelTests
 
         Assert.Equal("Viewer error: bad frame", viewModel.Status);
         Assert.Equal("error", received!.Type);
+    }
+
+    private static RecordedRun Run(params (string Label, int Frames)[] segments)
+    {
+        var builder = new RecordedRunBuilder();
+        var step = 1;
+        foreach (var (label, count) in segments)
+        {
+            var frames = Enumerable.Range(step, count).Select(s => new ActivityFrame(s, [-52f + (0.01f * s), -52f], [])).ToArray();
+            builder.AddSegment(new ActivitySegment(label, [30L, 10L], [-52f, -52f], frames));
+            step += count;
+        }
+
+        return builder.Build("Topo decode N3", "s1", "reference", BrainRoleSets.None, "decoded N3");
+    }
+
+    [Fact]
+    public void ShowRun_ShowsAllFramesWithSegmentLabelsOnTheTimeline()
+    {
+        var (viewModel, bridge) = Ready();
+        var run = Run(("N", 2), ("3", 3), ("|", 1));
+
+        viewModel.ShowRun(run);
+
+        Assert.Same(run, viewModel.Run);
+        Assert.Equal(6, viewModel.FrameCount);
+        Assert.Equal(["clear", "pushFrames", "seek"], bridge.Types);
+        Assert.Equal(["N", "3", "|"], viewModel.Segments.Select(segment => segment.Label));
+        Assert.Equal([0, 2, 5], viewModel.Segments.Select(segment => segment.FirstFrame));
+        Assert.Equal(2.0 / 6, viewModel.Segments[1].Start, 9);
+        Assert.Equal(3.0 / 6, viewModel.Segments[1].Width, 9);
+        Assert.Equal("N", viewModel.CurrentSegmentLabel);
+
+        viewModel.Seek(4);
+        Assert.Equal(1, viewModel.CurrentSegmentIndex);
+        Assert.Equal("3", viewModel.CurrentSegmentLabel);
+
+        // Page playback reports frames; the segment label follows.
+        viewModel.HandlePageMessage("""{"v":1,"type":"frameShown","index":5,"step":6}""");
+        Assert.Equal("|", viewModel.CurrentSegmentLabel);
+
+        viewModel.Play();
+        viewModel.SeekSegment(1);
+        Assert.False(viewModel.IsPlaying);
+        Assert.Equal(2, viewModel.CurrentIndex);
+        viewModel.SeekSegment(7); // ignored
+        Assert.Equal(2, viewModel.CurrentIndex);
+    }
+
+    [Fact]
+    public void ClearAndShowRecording_DropTheRunAndItsSegments()
+    {
+        var (viewModel, _) = Ready();
+        viewModel.ShowRun(Run(("R+", 2), ("T-", 2)));
+        viewModel.Clear();
+        Assert.Null(viewModel.Run);
+        Assert.Empty(viewModel.Segments);
+        Assert.Equal(string.Empty, viewModel.CurrentSegmentLabel);
+
+        viewModel.ShowRun(Run(("R+", 2)));
+        viewModel.ShowRecording(Recording(3));
+        Assert.Null(viewModel.Run);
+        Assert.Empty(viewModel.Segments);
+        Assert.Equal(-1, viewModel.CurrentSegmentIndex);
     }
 }

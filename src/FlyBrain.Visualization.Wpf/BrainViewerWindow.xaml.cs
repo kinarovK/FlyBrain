@@ -3,24 +3,20 @@ using FlyBrain.Visualization.Viewer;
 
 namespace FlyBrain.Visualization.Wpf;
 
-/// <summary>A window with the 3D brain view and replay controls (play/pause, step, seek, speed, colour range).</summary>
+/// <summary>A window with the 3D brain view and replay controls (the <see cref="BrainViewPanel"/>) and a status line.</summary>
 public partial class BrainViewerWindow : Window
 {
     public BrainViewerWindow(double stepMilliseconds = 0.1)
     {
         InitializeComponent();
-        ViewModel = new BrainViewerViewModel(Viewer, stepMilliseconds);
-        Viewer.Attach(ViewModel);
-        DataContext = ViewModel;
+        Panel = new BrainViewPanel(stepMilliseconds);
+        PanelHost.Content = Panel;
+        DataContext = Panel.ViewModel;
     }
 
-    public BrainViewerViewModel ViewModel { get; }
+    public BrainViewPanel Panel { get; }
 
-    public BrainViewerControl ViewerControl => Viewer;
+    public BrainViewerViewModel ViewModel => Panel.ViewModel;
 
-    private void OnPlayPause(object sender, RoutedEventArgs e) => ViewModel.TogglePlay();
-
-    private void OnPrevious(object sender, RoutedEventArgs e) => ViewModel.StepBy(-1);
-
-    private void OnNext(object sender, RoutedEventArgs e) => ViewModel.StepBy(1);
+    public BrainViewerControl ViewerControl => Panel.ViewerControl;
 }

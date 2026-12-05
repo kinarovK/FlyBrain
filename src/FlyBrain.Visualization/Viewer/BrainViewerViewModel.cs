@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Globalization;
 using System.Runtime.CompilerServices;
 using FlyBrain.BrainClient;
+using FlyBrain.Visualization.Recording;
 
 namespace FlyBrain.Visualization.Viewer;
 
@@ -31,6 +32,8 @@ public sealed class BrainViewerViewModel : INotifyPropertyChanged
     private double _colourRangeMv = DefaultColourRangeMv;
     private string _status = "Waiting for the viewer page...";
     private string? _selectedNeuron;
+    private IReadOnlyList<ViewerTimelineSegment> _segments = [];
+    private RecordedRun? _run;
 
     public BrainViewerViewModel(IBrainViewerBridge bridge, double stepMilliseconds = 0.1)
     {
@@ -158,6 +161,44 @@ public sealed class BrainViewerViewModel : INotifyPropertyChanged
         Send(ViewerProtocol.SetRoles(roles));
     }
 
+    /// <summary>Labelled parts of the shown run (empty for a plain recording).</summary>
+    public IReadOnlyList<ViewerTimelineSegment> Segments { get => _segments; private set => Set(ref _segments, value); }
+
+    /// <summary>Index into <see cref="Segments"/> of the shown frame, or -1.</summary>
+    public int CurrentSegmentIndex => FindSegment(_currentIndex);
+
+    /// <summary>Label of the segment of the shown frame ("N", "3", "R+"...), or empty.</summary>
+    public string CurrentSegmentLabel => CurrentSegmentIndex is var index and >= 0 ? _segments[index].Label : string.Empty;
+
+    /// <summary>Title and result line of the shown run, or null.</summary>
+    public RecordedRun? Run { get => _run; private set => Set(ref _run, value); }
+
+    /// <summary>
+    /// Shows a recorded run (roots in layout order): its frames, with the membrane before the run as colour baseline,
+    /// and its segments on the timeline. Replaces any previous recording and seeks to frame 0.
+    /// </summary>
+    public void ShowRun(RecordedRun run)
+    {
+        ArgumentNullException.ThrowIfNull(run);
+        ShowRecording(run.ToActivityRecording());
+        Run = run;
+        var total = Math.Max(1, run.Frames.Count);
+        Segments = run.Segments
+            .Select((segment, index) => new ViewerTimelineSegment(index, segment.Label, segment.FirstFrame, segment.FrameCount, (double)segment.FirstFrame / total, (double)segment.FrameCount / total))
+            .ToArray();
+        RaiseFrameProperties();
+    }
+
+    /// <summary>Seeks to the first frame of segment <paramref name="segmentIndex"/>.</summary>
+    public void SeekSegment(int segmentIndex)
+    {
+        if (segmentIndex >= 0 && segmentIndex < _segments.Count)
+        {
+            Pause();
+            Seek(_segments[segmentIndex].FirstFrame);
+        }
+    }
+
     /// <summary>Shows a recording whose roots are in layout order; replaces any previous frames and seeks to frame 0.</summary>
     public void ShowRecording(ActivityRecording recording)
     {
@@ -173,6 +214,8 @@ public sealed class BrainViewerViewModel : INotifyPropertyChanged
         }
 
         _recording = recording;
+        Run = null;
+        Segments = [];
         Send(ViewerProtocol.Clear());
         if (recording.Count > 0)
         {
@@ -250,6 +293,8 @@ public sealed class BrainViewerViewModel : INotifyPropertyChanged
     {
         Pause();
         _recording = null;
+        Run = null;
+        Segments = [];
         _currentIndex = 0;
         Send(ViewerProtocol.Clear());
         RaiseFrameProperties();
@@ -344,6 +389,27 @@ public sealed class BrainViewerViewModel : INotifyPropertyChanged
         OnPropertyChanged(nameof(FrameCount));
         OnPropertyChanged(nameof(MaxFrameIndex));
         OnPropertyChanged(nameof(FrameLabel));
+        OnPropertyChanged(nameof(CurrentSegmentIndex));
+        OnPropertyChanged(nameof(CurrentSegmentLabel));
+    }
+
+    private int FindSegment(int frameIndex)
+    {
+        if (FrameCount == 0)
+        {
+            return -1;
+        }
+
+        for (var index = 0; index < _segments.Count; index++)
+        {
+            var segment = _segments[index];
+            if (frameIndex >= segment.FirstFrame && frameIndex < segment.FirstFrame + segment.FrameCount)
+            {
+                return index;
+            }
+        }
+
+        return -1;
     }
 
     private bool Set<T>(ref T field, T value, [CallerMemberName] string? name = null)
@@ -360,3 +426,6 @@ public sealed class BrainViewerViewModel : INotifyPropertyChanged
 
     private void OnPropertyChanged(string? name) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
 }
+
+/// <summary>A run segment on the viewer timeline: frames [FirstFrame, FirstFrame + FrameCount), and its share of the timeline (0..1).</summary>
+public sealed record ViewerTimelineSegment(int Index, string Label, int FirstFrame, int FrameCount, double Start, double Width);

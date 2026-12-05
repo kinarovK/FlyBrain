@@ -249,7 +249,9 @@ public sealed class BrainViewViewModel : ObservableObject
             viewer.ShowRun(run);
             viewer.Play();
             RunDescription = Describe(run);
-            Status = $"{(_sourceName.Length > 0 ? _sourceName + ": " : string.Empty)}{run.Title}";
+            Status = _sourceName.Length == 0 || run.Title.StartsWith(_sourceName, StringComparison.OrdinalIgnoreCase)
+                ? run.Title
+                : $"{_sourceName}: {run.Title}";
         }
         catch (Exception exception) when (exception is BrainServiceException or HttpRequestException or InvalidOperationException or ArgumentException)
         {

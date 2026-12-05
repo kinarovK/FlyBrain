@@ -50,7 +50,7 @@ public sealed class BrainViewViewModelTests
         Assert.True(viewer.IsPlaying);
         Assert.Equal(new[] { 1, 2, 0, 0 }, bridge.LastRoles()); // input 11, readout 22
         Assert.Contains("N 3 |", brainView.RunDescription);
-        Assert.Contains("Topo", brainView.Status);
+        Assert.Equal("Topo: run N 3 |", brainView.Status);
 
         // A second run of the same session reuses the cached layout.
         source.Publish(Run("s1", ("W", 2)));

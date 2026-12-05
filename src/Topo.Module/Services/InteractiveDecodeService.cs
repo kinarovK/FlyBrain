@@ -1,4 +1,5 @@
 using FlyBrain.BrainClient;
+using FlyBrain.Visualization.Recording;
 using Topo.Core;
 using Topo.Training;
 
@@ -12,11 +13,38 @@ public interface IInteractiveDecodeService : IAsyncDisposable
     Task<CoordinateNeuralDecode> DecodeAsync(GeoCoordinate source, IProgress<CoordinateDecodeProgress> progress, CancellationToken cancellationToken = default);
 }
 
-/// <summary>Owns at most one interactive reference session for the running desktop application.</summary>
+/// <summary>
+/// Owns at most one interactive reference session for the running desktop application. When
+/// <see cref="IsRecordingEnabled"/> is set, every decode (and every search evaluation) is recorded, one segment
+/// per token, and published through <see cref="RunRecorded"/>; results are identical either way.
+/// </summary>
 public sealed class InteractiveDecodeService(IBrainServiceClient client) : IInteractiveDecodeService, ICoordinateCandidateEvaluator
 {
     private readonly object _sync = new();
     private OwnedBrainSessionDecodeService? _owned;
+
+    /// <summary>Record the next decodes and search evaluations.</summary>
+    public bool IsRecordingEnabled { get; set; }
+
+    /// <summary>Raised after a recorded decode or search evaluation completed.</summary>
+    public event EventHandler<RecordedRun>? RunRecorded;
+
+    public string? SessionId => CurrentOwned?.SessionId;
+
+    public string? Domain => CurrentOwned?.ExecutionMode;
+
+    public BrainRoleSets Roles => CurrentOwned?.Roles ?? BrainRoleSets.None;
+
+    private OwnedBrainSessionDecodeService? CurrentOwned
+    {
+        get
+        {
+            lock (_sync)
+            {
+                return _owned;
+            }
+        }
+    }
 
     private OwnedBrainSessionDecodeService Owned
     {
@@ -53,16 +81,36 @@ public sealed class InteractiveDecodeService(IBrainServiceClient client) : IInte
 
     public async Task<CoordinateNeuralDecode> DecodeAsync(GeoCoordinate source, IProgress<CoordinateDecodeProgress> progress, CancellationToken cancellationToken = default)
     {
-        return await Owned.DecodeAsync(source, progress, cancellationToken);
+        var owned = Owned;
+        var recorder = IsRecordingEnabled ? new RecordedRunBuilder() : null;
+        var result = await owned.DecodeAsync(source, progress, cancellationToken, recorder);
+        Publish(owned, recorder, $"Topo decode {source}", result);
+        return result;
     }
 
     public async Task<CandidateEvaluation> EvaluateAsync(GeoCoordinate proposal, IProgress<CoordinateDecodeProgress>? neuralProgress, CancellationToken cancellationToken)
     {
-        return await Owned.EvaluateAsync(proposal, neuralProgress, cancellationToken);
+        var owned = Owned;
+        var recorder = IsRecordingEnabled ? new RecordedRunBuilder() : null;
+        var evaluation = await owned.EvaluateAsync(proposal, neuralProgress, recorder, cancellationToken);
+        Publish(owned, recorder, $"Topo search evaluation {proposal}", evaluation.NeuralDecode);
+        return evaluation;
     }
 
     public async ValueTask DisposeAsync()
     {
         await ReleaseSessionAsync();
+    }
+
+    private void Publish(OwnedBrainSessionDecodeService owned, RecordedRunBuilder? recorder, string title, CoordinateNeuralDecode result)
+    {
+        if (recorder is null || recorder.Segments.Count == 0 || owned.SessionId is not { } sessionId)
+        {
+            return;
+        }
+
+        var decoded = result.Decoding.Coordinate?.ToString() ?? $"invalid ({string.Join(' ', result.PredictedTokens.Select(CoordinateTokenText.Short))})";
+        var summary = $"decoded {decoded} · min confidence {result.Predictions.Min(p => p.ConfidenceScore):0.000}";
+        RunRecorded?.Invoke(this, recorder.Build(title, sessionId, owned.ExecutionMode ?? "reference", owned.Roles, summary));
     }
 }

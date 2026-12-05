@@ -1,6 +1,7 @@
 using System.IO;
 using FlyBrain.BrainClient;
 using FlyBrain.Modules;
+using FlyBrain.Visualization.Recording;
 using Trader.Brain;
 using Trader.Market;
 using Trader.Module.ViewModels;
@@ -8,7 +9,7 @@ using Trader.Module.ViewModels;
 namespace Trader.Module;
 
 /// <summary>Trader: the fly paper-trades an offline BTC/USDT replay.</summary>
-public sealed class TraderModule : IBrainModule
+public sealed class TraderModule : IBrainModule, IBrainActivitySource
 {
     private readonly TraderBrainSession _brain;
     private readonly TraderViewModel _viewModel;
@@ -40,7 +41,10 @@ public sealed class TraderModule : IBrainModule
             : Path.Combine(AppContext.BaseDirectory, "data", "market", "binance");
         _brain = new TraderBrainSession(client, configuration);
         _viewModel = new TraderViewModel(_brain, () => new BinanceKlineLoader().LoadDirectory(dataDirectory), dataDirectory);
+        _viewModel.RecordedRunAvailable += (_, run) => RecordedRunAvailable?.Invoke(this, run);
     }
+
+    public event EventHandler<RecordedRun>? RecordedRunAvailable;
 
     public string Id => "trader";
 
@@ -51,6 +55,20 @@ public sealed class TraderModule : IBrainModule
     public object View => _view ??= new TraderView(_viewModel);
 
     public TraderViewModel ViewModel => _viewModel;
+
+    public string? SessionId => _brain.SessionId;
+
+    public string? Domain => _brain.IsConnected ? _brain.Configuration.ExecutionMode : null;
+
+    public BrainRoleSets Roles => _brain.Roles;
+
+    public bool IsRecordingEnabled
+    {
+        get => _viewModel.IsRecordingEnabled;
+        set => _viewModel.IsRecordingEnabled = value;
+    }
+
+    public RecordedRun? LatestRun => _viewModel.LatestRun;
 
     public async Task ActivateAsync(CancellationToken cancellationToken = default)
     {
@@ -68,11 +86,23 @@ public sealed class TraderModule : IBrainModule
         await _viewModel.LoadDataAsync();
     }
 
-    public Task DeactivateAsync(CancellationToken cancellationToken = default) =>
-        _viewModel.ReleaseBrainAsync("Module inactive; brain session released.");
+    public async Task DeactivateAsync(CancellationToken cancellationToken = default)
+    {
+        await _viewModel.ReleaseBrainAsync("Module inactive; brain session released.");
+        _viewModel.ClearRecordings();
+    }
 
-    public Task OnBrainAvailabilityChangedAsync(bool isReady, CancellationToken cancellationToken = default) =>
-        isReady ? _viewModel.ConnectBrainAsync() : _viewModel.ReleaseBrainAsync("Brain is off.");
+    public async Task OnBrainAvailabilityChangedAsync(bool isReady, CancellationToken cancellationToken = default)
+    {
+        if (isReady)
+        {
+            await _viewModel.ConnectBrainAsync();
+            return;
+        }
+
+        await _viewModel.ReleaseBrainAsync("Brain is off.");
+        _viewModel.ClearRecordings();
+    }
 
     public async ValueTask DisposeAsync()
     {

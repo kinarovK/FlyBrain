@@ -22,5 +22,8 @@ public interface ITraderBrain
     Task<BrainMarketEvaluation> EvaluateAsync(IReadOnlyList<MarketToken> tokens, IActivityRecorder? recorder, CancellationToken cancellationToken = default) =>
         EvaluateAsync(tokens, cancellationToken);
 
+    /// <summary>True when the answer for these tokens is cached (evaluating it again needs no brain call).</summary>
+    bool IsCached(IReadOnlyList<MarketToken> tokens) => false;
+
     Task ReleaseAsync();
 }

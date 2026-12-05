@@ -104,3 +104,30 @@ public sealed class RecordedRunTests
             baseline ?? roots.Select(_ => -52f).ToArray(),
             Enumerable.Range(firstStep, count).Select(step => new ActivityFrame(step, roots.Select((_, i) => -52f + (step * 0.01f * (i + 1))).ToArray(), [0])).ToArray());
 }
+
+public sealed class RecordedRunHistoryTests
+{
+    [Fact]
+    public void History_KeepsTheLatestRunsUpToItsCapacity()
+    {
+        var history = new RecordedRunHistory(capacity: 2);
+        Assert.Null(history.Latest);
+        var runs = Enumerable.Range(0, 3).Select(i =>
+        {
+            var builder = new RecordedRunBuilder();
+            builder.AddSegment(RecordedRunTests.Segment("N", [1], 1, 1));
+            return builder.Build($"run {i}", "s", "reference", BrainRoleSets.None);
+        }).ToArray();
+
+        foreach (var run in runs)
+        {
+            history.Add(run);
+        }
+
+        Assert.Equal([runs[1], runs[2]], history.Runs);
+        Assert.Same(runs[2], history.Latest);
+        history.Clear();
+        Assert.Empty(history.Runs);
+        Assert.Null(history.Latest);
+    }
+}

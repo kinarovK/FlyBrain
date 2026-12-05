@@ -164,6 +164,14 @@ public sealed class TraderBrainSession(IBrainServiceClient client, TraderBrainCo
         ? BrainRoleSets.None
         : new BrainRoleSets(_layout.InputRoots.Values.ToArray(), [], _layout.BuyPool, _layout.SellPool);
 
+    public bool IsCached(IReadOnlyList<MarketToken> tokens)
+    {
+        lock (_cache)
+        {
+            return _cache.ContainsKey(MarketTokenText.Sequence(tokens));
+        }
+    }
+
     /// <summary>The current session, or null when not connected.</summary>
     public string? SessionId => _sessionId;
 

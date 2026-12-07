@@ -30,14 +30,28 @@ public sealed class BrainRecordRoots
 {
     public const string SessionValue = "session";
 
-    private BrainRecordRoots(IReadOnlyList<long>? rootIds) => RootIds = rootIds;
+    private BrainRecordRoots(IReadOnlyList<long>? rootIds, int? topChanged = null)
+    {
+        RootIds = rootIds;
+        TopChanged = topChanged;
+    }
 
     public static BrainRecordRoots Session { get; } = new(null);
 
-    /// <summary>The explicit root list, or null for <see cref="Session"/>.</summary>
+    /// <summary>The explicit root list, or null for <see cref="Session"/> and <see cref="TopChanged"/>.</summary>
     public IReadOnlyList<long>? RootIds { get; }
 
-    public bool IsSession => RootIds is null;
+    /// <summary>Level of detail: record only the k most changed roots (sprint V4); null otherwise.</summary>
+    public int? TopChanged { get; }
+
+    public bool IsSession => RootIds is null && TopChanged is null;
+
+    /// <summary>Record the <paramref name="k"/> roots that changed most over the request (spiked first, then largest |Δ membrane|).</summary>
+    public static BrainRecordRoots TopChangedRoots(int k)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(k, 1);
+        return new BrainRecordRoots(null, k);
+    }
 
     public static BrainRecordRoots FromRootIds(IEnumerable<long> rootIds)
     {
@@ -56,6 +70,14 @@ public sealed class BrainRecordRootsJsonConverter : JsonConverter<BrainRecordRoo
 {
     public override BrainRecordRoots Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
     {
+        if (reader.TokenType == JsonTokenType.StartObject)
+        {
+            using var document = JsonDocument.ParseValue(ref reader);
+            return document.RootElement.TryGetProperty("top_changed", out var k)
+                ? BrainRecordRoots.TopChangedRoots(k.GetInt32())
+                : throw new JsonException("Unknown root selection object.");
+        }
+
         if (reader.TokenType == JsonTokenType.String)
         {
             var value = reader.GetString();
@@ -77,6 +99,14 @@ public sealed class BrainRecordRootsJsonConverter : JsonConverter<BrainRecordRoo
             return;
         }
 
+        if (value.TopChanged is { } k)
+        {
+            writer.WriteStartObject();
+            writer.WriteNumber("top_changed", k);
+            writer.WriteEndObject();
+            return;
+        }
+
         writer.WriteStartArray();
         foreach (var rootId in value.RootIds!)
         {
@@ -95,6 +125,10 @@ public sealed class BrainStepRecording
 
     [JsonPropertyName("root_ids_order")]
     public required BrainRecordRoots RootIdsOrder { get; init; }
+
+    /// <summary>"session", "list" or "top_changed" (how the recorded roots were chosen).</summary>
+    [JsonPropertyName("roots_selection")]
+    public string RootsSelection { get; init; } = "session";
 
     [JsonPropertyName("recorded_root_count")]
     public required int RecordedRootCount { get; init; }
@@ -137,4 +171,8 @@ public sealed class BrainRecordingFrame
     /// <summary>Indices into the recorded roots that spiked since the previous frame.</summary>
     [JsonPropertyName("spike_indices")]
     public List<int>? SpikeIndices { get; init; }
+
+    /// <summary>Spikes of each root in <see cref="SpikeIndices"/> during the chunk; present when every_steps &gt; 1.</summary>
+    [JsonPropertyName("spike_counts")]
+    public List<int>? SpikeCounts { get; init; }
 }

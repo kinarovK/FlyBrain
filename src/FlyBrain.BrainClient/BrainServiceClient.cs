@@ -87,6 +87,14 @@ public sealed class BrainServiceClient : IBrainServiceClient
                 $"api/v1/brain/sessions/{EscapeSessionId(sessionId)}/neurons/{rootId.ToString(CultureInfo.InvariantCulture)}"),
             cancellationToken);
 
+    public Task<BrainHops> GetHopsAsync(string sessionId, BrainHopsRequest request, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        return SendForJsonAsync<BrainHops>(
+            CreateJsonRequest(HttpMethod.Post, $"api/v1/brain/sessions/{EscapeSessionId(sessionId)}/hops", request),
+            cancellationToken);
+    }
+
     public Task<BrainReadoutSnapshot> ReadoutAsync(
         string sessionId,
         IReadOnlyList<long> rootIds,

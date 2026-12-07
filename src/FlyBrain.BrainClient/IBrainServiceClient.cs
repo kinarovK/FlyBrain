@@ -47,4 +47,8 @@ public interface IBrainServiceClient
         CancellationToken cancellationToken = default);
 
     Task DeleteSessionAsync(string sessionId, CancellationToken cancellationToken = default);
+
+    /// <summary>Directed graph distance from source roots (read-only, sprint V4). Clients without support throw.</summary>
+    Task<BrainHops> GetHopsAsync(string sessionId, BrainHopsRequest request, CancellationToken cancellationToken = default) =>
+        throw new NotSupportedException("This brain client does not support hop queries.");
 }

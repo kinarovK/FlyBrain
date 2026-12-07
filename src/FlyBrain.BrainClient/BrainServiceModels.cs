@@ -56,6 +56,60 @@ public sealed class BrainInfo
 
     [JsonPropertyName("model_configuration")]
     public required BrainModelConfiguration ModelConfiguration { get; init; }
+
+    /// <summary>Configured resource limits (null for services older than sprint V4).</summary>
+    [JsonPropertyName("service_limits")]
+    public BrainServiceLimits? ServiceLimits { get; init; }
+}
+
+/// <summary>Resource limits of the brain service, for validating requests before sending them.</summary>
+public sealed record BrainServiceLimits
+{
+    [JsonPropertyName("max_sessions")] public int MaxSessions { get; init; }
+    [JsonPropertyName("max_whole_brain_sessions")] public int MaxWholeBrainSessions { get; init; }
+    [JsonPropertyName("max_steps_per_request")] public int MaxStepsPerRequest { get; init; }
+    [JsonPropertyName("max_stimulus_entries")] public int MaxStimulusEntries { get; init; }
+    [JsonPropertyName("max_returned_events")] public int MaxReturnedEvents { get; init; }
+    [JsonPropertyName("max_abs_external_current_mV_per_ms")] public double MaxAbsExternalCurrent { get; init; }
+    [JsonPropertyName("max_layout_page")] public int MaxLayoutPage { get; init; }
+    [JsonPropertyName("max_record_frames")] public int MaxRecordFrames { get; init; }
+    [JsonPropertyName("max_record_roots")] public int MaxRecordRoots { get; init; }
+    [JsonPropertyName("max_record_snapshot_mb")] public int MaxRecordSnapshotMegabytes { get; init; }
+
+    /// <summary>The shipped defaults (brain/configs/brain-service-v1.default.json), for services that do not report limits.</summary>
+    public static BrainServiceLimits Defaults { get; } = new()
+    {
+        MaxSessions = 4, MaxWholeBrainSessions = 1, MaxStepsPerRequest = 1000, MaxStimulusEntries = 256, MaxReturnedEvents = 10000,
+        MaxAbsExternalCurrent = 100.0, MaxLayoutPage = 4096, MaxRecordFrames = 512, MaxRecordRoots = 20000, MaxRecordSnapshotMegabytes = 512,
+    };
+}
+
+public sealed class BrainHopsRequest
+{
+    [JsonPropertyName("source_root_ids")]
+    public required IReadOnlyList<long> SourceRootIds { get; init; }
+
+    [JsonPropertyName("max_hops")]
+    public int MaxHops { get; init; } = 6;
+}
+
+/// <summary>Directed synaptic distance of every session root (in /roots order) from the source roots.</summary>
+public sealed class BrainHops
+{
+    [JsonPropertyName("session_id")] public required string SessionId { get; init; }
+    [JsonPropertyName("root_ids_order")] public required string RootIdsOrder { get; init; }
+    [JsonPropertyName("max_hops")] public required int MaxHops { get; init; }
+    [JsonPropertyName("graph_hops_i8_b64")] public required string GraphHopsBase64 { get; init; }
+    [JsonPropertyName("hop_counts")] public required List<int> HopCounts { get; init; }
+    [JsonPropertyName("domain_hops_i8_b64")] public string? DomainHopsBase64 { get; init; }
+
+    /// <summary>Graph distance per root (-1 = not reached within MaxHops).</summary>
+    public sbyte[] GraphHops() => Decode(GraphHopsBase64);
+
+    /// <summary>The domain's own hop labels (reference: distance from the ORN_DA1 inputs), or null.</summary>
+    public sbyte[]? DomainHops() => DomainHopsBase64 is null ? null : Decode(DomainHopsBase64);
+
+    private static sbyte[] Decode(string base64) => (sbyte[])(Array)Convert.FromBase64String(base64);
 }
 
 public sealed class BrainSourceBiology
@@ -296,6 +350,10 @@ public sealed class SessionLayoutPage
     /// <summary>Same order as <see cref="SessionRootsPage.RootIds"/>: ascending numeric root ID.</summary>
     [JsonPropertyName("entries")]
     public required List<NeuronLayoutEntry> Entries { get; init; }
+
+    /// <summary>SHA-256 identifying the positions artifacts (null for services older than sprint V4).</summary>
+    [JsonPropertyName("positions_checksum")]
+    public string? PositionsChecksum { get; init; }
 }
 
 public sealed class NeuronLayoutEntry

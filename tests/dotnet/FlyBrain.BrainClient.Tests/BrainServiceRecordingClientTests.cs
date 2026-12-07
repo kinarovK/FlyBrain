@@ -187,6 +187,66 @@ public sealed class BrainServiceRecordingClientTests
         Assert.Throws<FormatException>(() => Float16Codec.DecodeBase64("gNI=", expectedCount: 2));
     }
 
+    [Fact]
+    public async Task StepWithRecordingAsync_SerializesTopChangedAndReadsSpikeCountsAndTheSelectedRoots()
+    {
+        string? body = null;
+        var baseline = Float32Codec.EncodeBase64([-52f, -52f]);
+        var delta = Float16Codec.EncodeBase64([1.5f, 0.25f]);
+        using var httpClient = CreateHttpClient(request =>
+        {
+            body = request.Content!.ReadAsStringAsync().Result;
+            return JsonResponse(HttpStatusCode.OK, "{" + StepResultPrefix + """
+                ,"recording":{"every_steps":5,"root_ids_order":[7,11],"roots_selection":"top_changed","recorded_root_count":2,"fields":["membrane","spikes"],
+                "membrane_unit":"mV","membrane_encoding":"float16-delta-le-base64","membrane_baseline_encoding":"float32-le-base64","baseline_step":0,"baseline_membrane_f32_b64":"BASE",
+                "frames":[{"step":5,"membrane_delta_f16_b64":"DELTA","spike_indices":[1],"spike_counts":[3]}]}}
+                """.Replace("BASE", baseline).Replace("DELTA", delta));
+        });
+
+        var (_, recording) = await new BrainServiceClient(httpClient).StepWithRecordingAsync(
+            "s", new BrainStepRequest { Steps = 5 }, new BrainRecordRequest { EverySteps = 5, Roots = BrainRecordRoots.TopChangedRoots(2) });
+
+        Assert.Equal("""{"steps":5,"record":{"every_steps":5,"roots":{"top_changed":2},"fields":["membrane","spikes"]}}""", body);
+        Assert.Equal("top_changed", recording.RootsSelection);
+        Assert.Equal(new long[] { 7, 11 }, recording.RootIdsOrder.RootIds);
+        Assert.Equal(new[] { 3 }, recording.Frames[0].SpikeCounts);
+        var roundTrip = JsonSerializer.Deserialize<BrainRecordRoots>("""{"top_changed":9}""")!;
+        Assert.Equal(9, roundTrip.TopChanged);
+        Assert.False(roundTrip.IsSession);
+        Assert.Throws<ArgumentOutOfRangeException>(() => BrainRecordRoots.TopChangedRoots(0));
+    }
+
+    [Fact]
+    public async Task GetHopsAsync_PostsSourcesAndDecodesInt8Hops()
+    {
+        string? body = null;
+        using var httpClient = CreateHttpClient(request =>
+        {
+            Assert.Equal("/api/v1/brain/sessions/s/hops", request.RequestUri!.AbsolutePath);
+            body = request.Content!.ReadAsStringAsync().Result;
+            var hops = Convert.ToBase64String([1, 0xFF, 0, 2]);
+            return JsonResponse(HttpStatusCode.OK, $$"""{"session_id":"s","root_ids_order":"session","max_hops":3,"graph_hops_i8_b64":"{{hops}}","hop_counts":[1,1,1,0],"domain_hops_i8_b64":null}""");
+        });
+
+        var result = await new BrainServiceClient(httpClient).GetHopsAsync("s", new BrainHopsRequest { SourceRootIds = [5], MaxHops = 3 });
+
+        Assert.Equal("""{"source_root_ids":[5],"max_hops":3}""", body);
+        Assert.Equal(new sbyte[] { 1, -1, 0, 2 }, result.GraphHops());
+        Assert.Null(result.DomainHops());
+        Assert.Equal(new[] { 1, 1, 1, 0 }, result.HopCounts);
+    }
+
+    [Fact]
+    public void BrainInfo_ReadsServiceLimits()
+    {
+        var info = JsonSerializer.Deserialize<BrainInfo>("""
+            {"api_version":"v1","service_version":"x","source_biology":{"dataset":"d","canonical_neuron_count":1,"source_edge_rows":1,"represented_synapses":1,"csr_pair_count":1,"graph_format":"f"},
+             "model_configuration":{"model":"m","dt_ms":0.1,"weight_transform":"w","available_transmitter_modes":[],"supported_execution_modes":[],"external_stimulus_note":"n"},
+             "service_limits":{"max_sessions":4,"max_whole_brain_sessions":1,"max_steps_per_request":1000,"max_stimulus_entries":256,"max_returned_events":10000,"max_abs_external_current_mV_per_ms":100.0,"max_layout_page":4096,"max_record_frames":512,"max_record_roots":20000,"max_record_snapshot_mb":512}}
+            """)!;
+        Assert.Equal(BrainServiceLimits.Defaults, info.ServiceLimits);
+    }
+
     private static HttpClient CreateHttpClient(Func<HttpRequestMessage, HttpResponseMessage> handler) =>
         new(new StubHandler(handler)) { BaseAddress = new Uri("http://127.0.0.1:8765/") };
 

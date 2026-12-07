@@ -1,0 +1,61 @@
+{
+  "format": "flybrain-exploration-presets",
+  "version": 1,
+  "modelling_note": "Exploration stimuli are modelling choices for looking at propagation in the BRAIN VIEW sandbox only. They are never applied to Topo or Trader runs, whose frozen contracts (amplitude 100, 1 stimulus step, 22 settle steps) stay unchanged. External current is an experimental model input (mV/ms), not a measured sensory signal.",
+  "defaults": {
+    "record_every_steps": 1,
+    "whole_record_every_steps": 5,
+    "whole_top_changed": 20000,
+    "max_hops": 6
+  },
+  "presets": [
+    {
+      "id": "single-root",
+      "name": "Single root pulse",
+      "kind": "single_root",
+      "description": "One root (enter its id or click it in the 3D view), one pulse, then settle.",
+      "root_id": 720575940602977248,
+      "amplitude": 100.0,
+      "pulse_steps": 1,
+      "repetitions": 1,
+      "gap_steps": 0,
+      "settle_steps": 40
+    },
+    {
+      "id": "topo-token",
+      "name": "Topo token",
+      "kind": "topo_token",
+      "description": "The channel roots of a Topo token (modules/topo/config/brain-channels.json, read-only) with your own amplitude and duration. Topo itself always uses 100 / 1 step / 22 settle.",
+      "token": "North",
+      "amplitude": 100.0,
+      "pulse_steps": 5,
+      "repetitions": 1,
+      "gap_steps": 0,
+      "settle_steps": 40
+    },
+    {
+      "id": "cell-type-burst",
+      "name": "Cell-type burst",
+      "kind": "cell_type",
+      "description": "Every root of a cell type in the session domain (from the layout annotations), pulsed repeatedly with gaps.",
+      "cell_type": "ORN_DA1",
+      "amplitude": 100.0,
+      "pulse_steps": 5,
+      "repetitions": 3,
+      "gap_steps": 20,
+      "settle_steps": 40
+    },
+    {
+      "id": "strong-propagation",
+      "name": "Strong propagation",
+      "kind": "cell_type",
+      "description": "Tuned on the reference domain (2026-12-07): all ORN_DA1 roots at 100 mV/ms for 50 steps (5 ms), then 50 settle steps. Spikes reach domain hops 0-3 (about 346 of 912 neurons) without a safety stop; the 1-step Topo pulse only reaches hop 1.",
+      "cell_type": "ORN_DA1",
+      "amplitude": 100.0,
+      "pulse_steps": 50,
+      "repetitions": 1,
+      "gap_steps": 0,
+      "settle_steps": 50
+    }
+  ]
+}

@@ -57,6 +57,10 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "FlyBrain.Visualization.Wpf"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "FlyBrain.Visualization.Wpf.Tests", "tests\dotnet\FlyBrain.Visualization.Wpf.Tests\FlyBrain.Visualization.Wpf.Tests.csproj", "{358DAD34-C884-4C3E-90EF-FEE5F0D5F550}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "FlyBrain.Exploration", "src\FlyBrain.Exploration\FlyBrain.Exploration.csproj", "{5EF0F27B-2A82-4A80-B374-7E0363EEE4C2}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "FlyBrain.Exploration.Tests", "tests\dotnet\FlyBrain.Exploration.Tests\FlyBrain.Exploration.Tests.csproj", "{90E24AF1-186F-4B67-8439-B14891E9DA63}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -163,6 +167,14 @@ Global
 		{358DAD34-C884-4C3E-90EF-FEE5F0D5F550}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{358DAD34-C884-4C3E-90EF-FEE5F0D5F550}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{358DAD34-C884-4C3E-90EF-FEE5F0D5F550}.Release|Any CPU.Build.0 = Release|Any CPU
+		{5EF0F27B-2A82-4A80-B374-7E0363EEE4C2}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{5EF0F27B-2A82-4A80-B374-7E0363EEE4C2}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{5EF0F27B-2A82-4A80-B374-7E0363EEE4C2}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{5EF0F27B-2A82-4A80-B374-7E0363EEE4C2}.Release|Any CPU.Build.0 = Release|Any CPU
+		{90E24AF1-186F-4B67-8439-B14891E9DA63}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{90E24AF1-186F-4B67-8439-B14891E9DA63}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{90E24AF1-186F-4B67-8439-B14891E9DA63}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{90E24AF1-186F-4B67-8439-B14891E9DA63}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -193,5 +205,7 @@ Global
 		{B9965313-A262-473D-932C-226A00E90373} = {C1CB73B0-7F2F-54F1-B6B0-263DB23BBD9F}
 		{77358658-6783-4785-8AAB-39AA9A534CE9} = {13E02AC9-D88C-5965-9920-4B210300261C}
 		{358DAD34-C884-4C3E-90EF-FEE5F0D5F550} = {C1CB73B0-7F2F-54F1-B6B0-263DB23BBD9F}
+		{5EF0F27B-2A82-4A80-B374-7E0363EEE4C2} = {13E02AC9-D88C-5965-9920-4B210300261C}
+		{90E24AF1-186F-4B67-8439-B14891E9DA63} = {C1CB73B0-7F2F-54F1-B6B0-263DB23BBD9F}
 	EndGlobalSection
 EndGlobal

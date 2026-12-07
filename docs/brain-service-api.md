@@ -47,6 +47,26 @@ Recording only observes state (results equal an unrecorded step); without
 `record` the response is unchanged. Limits `max_record_frames` (512) and
 `max_record_roots` (20,000) return `422 RECORDING_LIMIT_EXCEEDED`. Details in
 [brain-service-integration.md](brain-service-integration.md#optional-activity-recording).
+
+Level of detail (sprint V4): `"roots": {"top_changed": k}` records only the `k`
+roots that changed most over the request — every root that spiked first, then
+the largest absolute membrane change from the baseline at any frame, ties by
+ascending root ID — and returns them with an explicit `root_ids_order`
+(ascending root ID) and `"roots_selection": "top_changed"`. The adapter keeps
+float32 membrane and uint16 spike-count snapshots of the whole domain per frame
+while the request runs; `frames × domain size × 6 bytes` must stay below
+`max_record_snapshot_mb` (512) and `k <= max_record_roots`, otherwise `422
+RECORDING_LIMIT_EXCEEDED` before any state changes. When `every_steps > 1`, frames
+also carry `spike_counts` (spikes per root in `spike_indices` during the chunk).
+
+`POST /api/v1/brain/sessions/{session_id}/hops` with `{"source_root_ids": [...],
+"max_hops": 6}` is a read-only graph query: the directed synaptic distance of every
+session root from the sources (`graph_hops_i8_b64`, int8 in `/roots` order, -1 =
+not reached), counts per hop, and the domain's own hop labels when it has them
+(`domain_hops_i8_b64`; reference: distance from the ORN_DA1 input roots that
+define the domain). `GET /api/v1/brain/info` now includes `service_limits` so
+clients can validate requests before sending them, and layout pages include
+`positions_checksum` (a key for client-side layout caches).
 `POST /reset` resets dynamic state/counters/clock
 while retaining the immutable graph and resolved configuration.
 

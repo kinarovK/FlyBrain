@@ -37,7 +37,8 @@ public sealed class RecordedRun
         IReadOnlyList<ActivityFrame> frames,
         IReadOnlyList<RecordedRunSegment> segments,
         BrainRoleSets roles,
-        string? summary = null)
+        string? summary = null,
+        double? poolSpikeWeightMillivolts = null)
     {
         ArgumentNullException.ThrowIfNull(title);
         ArgumentException.ThrowIfNullOrWhiteSpace(sessionId);
@@ -76,7 +77,14 @@ public sealed class RecordedRun
         Segments = segments;
         Roles = roles;
         Summary = summary;
+        PoolSpikeWeightMillivolts = poolSpikeWeightMillivolts;
     }
+
+    /// <summary>
+    /// Set for runs whose decision reads BUY/SELL pools (Trader): the spike weight of the pool score. The viewer then
+    /// shows the pool overlay (<see cref="Viewer.PoolOverlay"/>). Null: no overlay.
+    /// </summary>
+    public double? PoolSpikeWeightMillivolts { get; }
 
     /// <summary>What was evaluated, for example "Topo decode N35 W54" or "Trader R+ T- Vlo".</summary>
     public string Title { get; }

@@ -1,4 +1,4 @@
-# 3D brain viewer (task 0011, sprints V2 and V3)
+# 3D brain viewer (task 0011, sprints V2-V4)
 
 The viewer shows the neurons of a brain session as points at their FlyWire
 positions, coloured by role and by membrane change, and replays recorded
@@ -73,6 +73,76 @@ Size: a Topo decode recording (161 frames × 912 roots) is about 0.56 MiB in
 memory (float32 membrane + spike indices); one Trader hour (69 frames) about
 0.24 MiB. On the wire each frame is 912 float16 deltas (~2.4 KB base64).
 
+## Sprint V4: explore, whole brain, overlays, export
+
+### EXPLORE (sandbox)
+
+Open BRAIN VIEW and choose the **EXPLORE** tab. The view now follows the sandbox,
+which has its own brain session (the module's recording is off); the session is
+deleted when you leave the tab, close the panel, stop the brain or close the app.
+
+1. Pick a preset (`modules/explore/config/exploration-presets-v1.json`, see
+   `modules/explore/README.md`): *single root pulse* (type a root id, or click a
+   neuron in the 3D view and press *Use clicked neuron*), *Topo token* (Topo's
+   channel roots with your own amplitude/duration), *cell-type burst* (all roots of
+   a cell type, e.g. `ORN_DA1`, with repetitions and gaps) or *strong propagation*.
+2. Edit amplitude (mV/ms), pulse steps, repetitions, gap and settle steps, and
+   choose the domain: `reference` (912 neurons, every step of every neuron) or
+   `whole` (139,255 neurons; the first whole session prepares the whole domain;
+   the 20,000 most changed neurons are recorded every 5 steps).
+3. The red line lists anything a request would violate (amplitude, stimulus
+   entries, steps, frames, recorded roots, snapshot memory, whole-session limit)
+   with the limit; such a preset is **not sent**. Unsafe dynamics
+   (`RUNAWAY_ACTIVITY`, `NUMERICAL_FAILURE`) stop the run and are shown with the
+   frames recorded until then.
+4. **RUN**. The timeline shows `pulse 1 / gap 1 / ... / settle`; the table lists,
+   per hop from the stimulus, domain roots, recorded roots, spiking roots, spikes,
+   the first spike step and the largest |Δ membrane|. Hops are the domain's own
+   labels when the stimulus is the domain's input set, otherwise the directed graph
+   distance from the stimulated roots (`POST .../hops`).
+
+Strong propagation (reference, ORN_DA1 at 100 mV/ms for 50 steps, 50 settle
+steps): spiking neurons per domain hop 16/16, 116/128, 203/256, 11/512 — the
+signal reaches hop 3. The 1-step Topo pulse only reaches hop 1.
+
+### Whole-brain viewing and level of detail
+
+The layout of a session is cached under `data/viewer-cache/` (gzip JSON, not
+committed), keyed by the service's `positions_checksum` and the root count; a
+different checksum or an unreadable file reloads it. For 139,255 roots: 4.0 s
+from the service, 0.7 s from the cache (dev machine). When a run covers only
+some roots (`top_changed`), the page draws every neuron dimmed and the recorded
+subset bright (`setSubset` message); the tooltip says when a neuron is outside the
+subset. 60 fps with 139,255 real positions and a 20,000-root subset (dev machine,
+vsync-capped).
+
+### BRAIN VIEW options
+
+- *New runs*: **Follow latest** (default; the newest run, at most one every
+  1.5 s, intermediate runs dropped) or **Hold** (play the shown run to its last
+  frame before the next).
+- *Search* (Topo): record **only improvements** of the best result (default),
+  **every evaluation**, or **off** (no record option is sent).
+- Trader **pool overlay**: BUY and SELL pool neurons are tinted by their pool's
+  mean response and the legend shows both means as bars. The mean per frame is
+  the Trader decision score (Δ membrane + spike weight × spikes since the
+  baseline), so the last frame shows the scores that decided BUY/SELL/HOLD.
+
+### Export
+
+*PNG SNAPSHOT* saves the 3D view (WebView2 capture); *EXPORT RUN (JSON)* saves the
+shown run (`flybrain-recorded-run` v1: root ids as strings, roles, segment
+labels, float32 baseline and frames, spikes, provenance including dataset,
+domain, session and, for explorations, the preset and hop table). Folder:
+*FOLDER...*, default `Documents\FlyBrain\exports`. `RecordedRunExport.Read`
+restores a run exactly.
+
+### Not included
+
+Neuropil surface meshes: FlyWire publishes neuropil meshes, but fetching them
+needs network access and their licence and provenance could not be confirmed
+offline, so they were skipped; the viewer works without them.
+
 ## Coordinates
 
 Positions arrive in µm (FlyWire/FAFB space, `GET .../layout`). The page (and
@@ -107,7 +177,8 @@ exceed JavaScript's exact integer range). Builders and parser:
 |---|---|---|
 | C# → page | `setLayout` | `count`, `ids`, `positionsF32` (base64 float32 x,y,z µm), `hasPositionU8`, `cellTypes`, `sides`, `superClasses` |
 | C# → page | `setRoles` | `roles`: one code per root (0 other, 1 input, 2 readout, 3 BUY, 4 SELL) |
-| C# → page | `pushFrames` | `startIndex`, `rootCount`, `frames[{index, step, deltaF32, spikes}]` (membrane change vs the recording baseline) |
+| C# → page | `pushFrames` | `startIndex`, `rootCount`, `frames[{index, step, deltaF32, spikes, pool?}]` (membrane change vs the recording baseline; `pool` = [BUY mean, SELL mean] for the Trader overlay) |
+| C# → page | `setSubset` | `count`, `indicesI32` (layout indices the following frames cover, or null for all roots); clears the frames |
 | C# → page | `seek`, `play` (`fps`, `loop`), `pause`, `clear`, `setColourRange`, `benchmark` | playback and display |
 | page → C# | `ready` (`webgl`), `layoutLoaded` (`count`), `frameShown` (`index`, `step`), `neuronClicked` (`rootId`), `error` (`message`), `benchmarkResult` (`fps`) | |
 

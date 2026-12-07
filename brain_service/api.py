@@ -13,7 +13,7 @@ from brain_service import API_VERSION, SERVICE_VERSION
 from brain_service.config import ServiceConfig, load_service_config
 from brain_service.errors import ServiceError
 from brain_service.runtime import BrainRuntime
-from brain_service.schemas import BatchReadoutRequest, BatchReadoutResponse, BrainInfoResponse, CreateSessionRequest, CreateSessionResponse, ErrorEnvelope, LiveResponse, NeuronDiagnosticResponse, ReadyResponse, ResetResponse, SessionResponse, SessionLayoutResponse, SessionRootsResponse, StateResponse, StepRequest, StepResponse
+from brain_service.schemas import BatchReadoutRequest, BatchReadoutResponse, BrainInfoResponse, CreateSessionRequest, HopsRequest, HopsResponse, ServiceLimitsInfo, CreateSessionResponse, ErrorEnvelope, LiveResponse, NeuronDiagnosticResponse, ReadyResponse, ResetResponse, SessionResponse, SessionLayoutResponse, SessionRootsResponse, StateResponse, StepRequest, StepResponse
 from brain_service.sessions import SessionManager
 
 
@@ -59,7 +59,7 @@ def create_app(*, config: ServiceConfig | None = None, runtime: BrainRuntime | N
     @app.get("/api/v1/brain/info", response_model=BrainInfoResponse, responses={503: {"model": ErrorEnvelope}})
     def info() -> BrainInfoResponse:
         active_runtime.require_ready(); metadata = active_runtime.graph_metadata or {}; phase4 = active_runtime.phase4_config or {}
-        return {"api_version": API_VERSION, "service_version": SERVICE_VERSION, "source_biology": {"dataset": metadata.get("dataset"), "canonical_neuron_count": 139255, "source_edge_rows": metadata["source_statistics"]["retained_edges"], "represented_synapses": metadata["source_statistics"]["retained_synapses"], "csr_pair_count": metadata["csr_pair_count"], "graph_format": metadata.get("format")}, "model_configuration": {"model": phase4.get("format"), "dt_ms": phase4.get("lif", {}).get("dt_ms"), "weight_transform": phase4.get("weights", {}).get("transform"), "available_transmitter_modes": ["unsigned", "transmitter"], "supported_execution_modes": ["reference", "whole"], "external_stimulus_note": "External current is an experimental model input, not a measured biological sensory signal."}}
+        return {"api_version": API_VERSION, "service_version": SERVICE_VERSION, "source_biology": {"dataset": metadata.get("dataset"), "canonical_neuron_count": 139255, "source_edge_rows": metadata["source_statistics"]["retained_edges"], "represented_synapses": metadata["source_statistics"]["retained_synapses"], "csr_pair_count": metadata["csr_pair_count"], "graph_format": metadata.get("format")}, "model_configuration": {"model": phase4.get("format"), "dt_ms": phase4.get("lif", {}).get("dt_ms"), "weight_transform": phase4.get("weights", {}).get("transform"), "available_transmitter_modes": ["unsigned", "transmitter"], "supported_execution_modes": ["reference", "whole"], "external_stimulus_note": "External current is an experimental model input, not a measured biological sensory signal."}, "service_limits": {key: getattr(service_config, key) for key in ServiceLimitsInfo.model_fields}}
 
     @app.post("/api/v1/brain/sessions", status_code=201, response_model=CreateSessionResponse, responses={404: {"model": ErrorEnvelope}, 422: {"model": ErrorEnvelope}, 429: {"model": ErrorEnvelope}, 503: {"model": ErrorEnvelope}})
     def create_session(request: CreateSessionRequest) -> CreateSessionResponse:
@@ -113,6 +113,10 @@ def create_app(*, config: ServiceConfig | None = None, runtime: BrainRuntime | N
     @app.post("/api/v1/brain/sessions/{session_id}/readout", response_model=BatchReadoutResponse, responses={404: {"model": ErrorEnvelope}, 409: {"model": ErrorEnvelope}, 422: {"model": ErrorEnvelope}, 429: {"model": ErrorEnvelope}})
     def readout(session_id: str, request: BatchReadoutRequest) -> BatchReadoutResponse:
         return manager.read_batch_readout(session_id, request.root_ids)
+
+    @app.post("/api/v1/brain/sessions/{session_id}/hops", response_model=HopsResponse, responses={404: {"model": ErrorEnvelope}, 422: {"model": ErrorEnvelope}, 429: {"model": ErrorEnvelope}})
+    def hops(session_id: str, request: HopsRequest) -> HopsResponse:
+        return manager.read_hops(session_id, request.source_root_ids, request.max_hops)
 
     @app.get("/api/v1/brain/sessions/{session_id}/neurons/{root_id}", response_model=NeuronDiagnosticResponse, responses={404: {"model": ErrorEnvelope}, 422: {"model": ErrorEnvelope}})
     def neuron(session_id: str, root_id: int = ApiPath(ge=0, le=9_223_372_036_854_775_807)) -> NeuronDiagnosticResponse:

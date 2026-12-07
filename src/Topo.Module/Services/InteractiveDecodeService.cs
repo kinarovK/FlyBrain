@@ -26,8 +26,11 @@ public sealed class InteractiveDecodeService(IBrainServiceClient client) : IInte
     /// <summary>Record the next decodes and search evaluations.</summary>
     public bool IsRecordingEnabled { get; set; }
 
+    /// <summary>Also record search evaluations (when recording is enabled).</summary>
+    public bool RecordSearchEvaluations { get; set; } = true;
+
     /// <summary>Raised after a recorded decode or search evaluation completed.</summary>
-    public event EventHandler<RecordedRun>? RunRecorded;
+    public event EventHandler<RecordedDecodeEventArgs>? RunRecorded;
 
     public string? SessionId => CurrentOwned?.SessionId;
 
@@ -84,16 +87,16 @@ public sealed class InteractiveDecodeService(IBrainServiceClient client) : IInte
         var owned = Owned;
         var recorder = IsRecordingEnabled ? new RecordedRunBuilder() : null;
         var result = await owned.DecodeAsync(source, progress, cancellationToken, recorder);
-        Publish(owned, recorder, $"Topo decode {source}", result);
+        Publish(owned, recorder, $"Topo decode {source}", result, null);
         return result;
     }
 
     public async Task<CandidateEvaluation> EvaluateAsync(GeoCoordinate proposal, IProgress<CoordinateDecodeProgress>? neuralProgress, CancellationToken cancellationToken)
     {
         var owned = Owned;
-        var recorder = IsRecordingEnabled ? new RecordedRunBuilder() : null;
+        var recorder = IsRecordingEnabled && RecordSearchEvaluations ? new RecordedRunBuilder() : null;
         var evaluation = await owned.EvaluateAsync(proposal, neuralProgress, recorder, cancellationToken);
-        Publish(owned, recorder, $"Topo search evaluation {proposal}", evaluation.NeuralDecode);
+        Publish(owned, recorder, $"Topo search evaluation {proposal}", evaluation.NeuralDecode, proposal);
         return evaluation;
     }
 
@@ -102,7 +105,7 @@ public sealed class InteractiveDecodeService(IBrainServiceClient client) : IInte
         await ReleaseSessionAsync();
     }
 
-    private void Publish(OwnedBrainSessionDecodeService owned, RecordedRunBuilder? recorder, string title, CoordinateNeuralDecode result)
+    private void Publish(OwnedBrainSessionDecodeService owned, RecordedRunBuilder? recorder, string title, CoordinateNeuralDecode result, GeoCoordinate? searchProposal)
     {
         if (recorder is null || recorder.Segments.Count == 0 || owned.SessionId is not { } sessionId)
         {
@@ -111,6 +114,14 @@ public sealed class InteractiveDecodeService(IBrainServiceClient client) : IInte
 
         var decoded = result.Decoding.Coordinate?.ToString() ?? $"invalid ({string.Join(' ', result.PredictedTokens.Select(CoordinateTokenText.Short))})";
         var summary = $"decoded {decoded} · min confidence {result.Predictions.Min(p => p.ConfidenceScore):0.000}";
-        RunRecorded?.Invoke(this, recorder.Build(title, sessionId, owned.ExecutionMode ?? "reference", owned.Roles, summary));
+        RunRecorded?.Invoke(this, new RecordedDecodeEventArgs(recorder.Build(title, sessionId, owned.ExecutionMode ?? "reference", owned.Roles, summary), searchProposal));
     }
+}
+
+/// <summary>A recorded decode; <see cref="SearchProposal"/> is set for search evaluations.</summary>
+public sealed class RecordedDecodeEventArgs(RecordedRun run, GeoCoordinate? searchProposal) : EventArgs
+{
+    public RecordedRun Run { get; } = run;
+
+    public GeoCoordinate? SearchProposal { get; } = searchProposal;
 }

@@ -69,7 +69,17 @@ public static class RecordingDecoder
                 }
             }
 
-            frames.Add(new ActivityFrame(frame.Step, membrane, spikes));
+            int[]? counts = null;
+            if (hasSpikes && frame.SpikeCounts is { } spikeCounts)
+            {
+                counts = spikeCounts.ToArray();
+                if (counts.Length != spikes.Length || counts.Any(count => count < 1))
+                {
+                    throw new FormatException($"Frame {frame.Step} has invalid spike counts.");
+                }
+            }
+
+            frames.Add(new ActivityFrame(frame.Step, membrane, spikes, counts));
         }
 
         return new DecodedRecording(rootIds, recording.BaselineStep, baseline, frames);

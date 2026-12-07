@@ -45,6 +45,20 @@ public partial class BrainViewerControl : UserControl, IBrainViewerBridge
         View.CoreWebView2?.PostWebMessageAsJson(json);
     }
 
+    /// <summary>Writes a PNG of the 3D view as currently shown; false when WebView2 is not running.</summary>
+    public async Task<bool> CaptureSnapshotAsync(Stream destination)
+    {
+        ArgumentNullException.ThrowIfNull(destination);
+        var core = View.CoreWebView2;
+        if (core is null)
+        {
+            return false;
+        }
+
+        await core.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png, destination);
+        return true;
+    }
+
     public async Task InitializeAsync()
     {
         if (_initializing)

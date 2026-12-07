@@ -152,6 +152,60 @@ public sealed class BrainViewViewModelTests
     }
 
     [Fact]
+    public void HoldMode_PlaysTheCurrentRunToItsEndBeforeTakingTheNewestWaitingRun() => FlyBrain.TestSupport.SingleThreadContext.Run(HoldModeAsync);
+
+    private static async Task HoldModeAsync()
+    {
+        var (brainView, _, _) = Create(TimeSpan.FromSeconds(1), _ => new TaskCompletionSource().Task); // follow delay never ends
+        var source = new FakeSourceModule("trader");
+        brainView.SetActiveSource(source, "Trader");
+        brainView.IsOpen = true;
+        Assert.Equal(RunPresentationMode.FollowLatest, brainView.PresentationMode); // default
+        brainView.PresentationMode = RunPresentationMode.Hold;
+        var viewer = brainView.Viewer!;
+
+        source.Publish(Run("s1", ("R+", 3)));
+        source.Publish(Run("s1", ("R-", 3)));
+        source.Publish(Run("s1", ("R0", 3)));
+        Assert.Equal("R+", viewer.Run!.Labels);
+
+        viewer.HandlePageMessage("""{"v":1,"type":"frameShown","index":1,"step":2}""");
+        Assert.Equal("R+", viewer.Run!.Labels); // still holding
+        viewer.HandlePageMessage("""{"v":1,"type":"frameShown","index":2,"step":3}""");
+        await WaitUntil(() => viewer.Run?.Labels == "R0");
+        Assert.Equal("R0", viewer.Run!.Labels); // R- was dropped
+
+        // Switching back to follow-latest releases a held run at once.
+        source.Publish(Run("s1", ("R++", 3)));
+        brainView.PresentationMode = RunPresentationMode.FollowLatest;
+        await WaitUntil(() => viewer.Run?.Labels == "R++");
+    }
+
+    [Fact]
+    public void SearchRecordingOption_IsOfferedOnlyForModulesThatSupportIt()
+    {
+        var (brainView, _, _) = Create();
+        var plain = new FakeSourceModule("trader");
+        var search = new FakeSearchModule("topo");
+        brainView.SetActiveSource(plain, "Trader");
+        Assert.False(brainView.SupportsSearchRecording);
+        brainView.SearchRecording = SearchRecordingMode.Off; // ignored
+        brainView.SetActiveSource(search, "Topo");
+        Assert.True(brainView.SupportsSearchRecording);
+        Assert.Equal(SearchRecordingMode.OnlyImprovements, brainView.SearchRecording);
+        brainView.SearchRecording = SearchRecordingMode.EveryEvaluation;
+        Assert.Equal(SearchRecordingMode.EveryEvaluation, search.SearchRecording);
+    }
+
+    private static async Task WaitUntil(Func<bool> condition)
+    {
+        for (var i = 0; i < 200 && !condition(); i++)
+        {
+            await Task.Delay(10);
+        }
+    }
+
+    [Fact]
     public async Task RunsBeforeTheViewerExists_AreShownWhenItIsAttached()
     {
         var bridge = new FakeBridge();
@@ -178,10 +232,23 @@ public sealed class BrainViewViewModelTests
         var source = new FakeSourceModule("topo");
         brainView.SetActiveSource(source, "Topo");
         brainView.IsOpen = true;
-        source.Publish(Run("s1", [11, 22], ("N", 1)));
+        source.Publish(Run("s1", [11, 99], ("N", 1)));
         await brainView.WhenIdleAsync();
         Assert.Null(brainView.Viewer!.Run);
         Assert.Contains("do not match", brainView.Status);
+    }
+
+    [Fact]
+    public async Task ASubsetRun_IsShownAsLevelOfDetailWithLayoutRoles()
+    {
+        var (brainView, bridge, _) = Create();
+        var source = new FakeSourceModule("explore");
+        brainView.SetActiveSource(source, "Explore");
+        brainView.IsOpen = true;
+        source.Publish(Run("s1", [11, 33], ("pulse", 2)));
+        await brainView.WhenIdleAsync();
+        Assert.True(brainView.Viewer!.IsLevelOfDetail);
+        Assert.Equal(new[] { 1, 2, 0, 0 }, bridge.LastRoles()); // roles stay in layout order
     }
 
     private static (BrainViewViewModel BrainView, FakeBridge Bridge, List<string> Loads) Create(TimeSpan? interval = null, Func<TimeSpan, Task>? delay = null)
@@ -234,6 +301,39 @@ public sealed class BrainViewViewModelTests
         }
 
         public void Post(string json) => Sent.Add(json);
+    }
+
+    private sealed class FakeSearchModule(string id) : IBrainModule, IBrainActivitySource, ISearchRecordingOptions
+    {
+        public event EventHandler<RecordedRun>? RecordedRunAvailable { add { } remove { } }
+
+        public SearchRecordingMode SearchRecording { get; set; } = SearchRecordingMode.OnlyImprovements;
+
+        public string Id => id;
+
+        public string DisplayName => id;
+
+        public string Description => id;
+
+        public object View { get; } = new object();
+
+        public string? SessionId => "s1";
+
+        public string? Domain => "reference";
+
+        public BrainRoleSets Roles => BrainRoleSets.None;
+
+        public bool IsRecordingEnabled { get; set; }
+
+        public RecordedRun? LatestRun => null;
+
+        public Task ActivateAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
+
+        public Task DeactivateAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
+
+        public Task OnBrainAvailabilityChangedAsync(bool isReady, CancellationToken cancellationToken = default) => Task.CompletedTask;
+
+        public ValueTask DisposeAsync() => ValueTask.CompletedTask;
     }
 
     private sealed class FakeSourceModule(string id) : IBrainModule, IBrainActivitySource

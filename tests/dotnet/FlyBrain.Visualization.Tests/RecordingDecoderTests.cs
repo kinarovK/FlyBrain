@@ -116,4 +116,24 @@ public sealed class RecordingDecoderTests
         Assert.Equal(new[] { -52f, -52f, -52f }, target.BaselineMembrane);
         Assert.Throws<ArgumentException>(() => RecordingDecoder.AppendTo(new ActivityRecording([1, 2, 3]), Recording(), SessionRoots));
     }
+
+    [Fact]
+    public void DecodesATopChangedRecordingWithItsRootsAndSpikeCounts()
+    {
+        var recording = Recording(
+            roots: BrainRecordRoots.FromRootIds([4, 9, 20]),
+            frames:
+            [
+                new BrainRecordingFrame { Step = 15, MembraneDeltaF16Base64 = Float16Codec.EncodeBase64([0f, 2f, 0f]), SpikeIndices = [0, 2], SpikeCounts = [1, 3] },
+            ]);
+
+        var decoded = RecordingDecoder.Decode(recording);
+
+        Assert.Equal(new long[] { 4, 9, 20 }, decoded.RootIds);
+        Assert.Equal(new[] { 1, 3 }, decoded.Frames[0].SpikeCounts);
+        Assert.Equal(3, decoded.Frames[0].SpikeCountOf(2));
+        Assert.Equal(0, decoded.Frames[0].SpikeCountOf(1));
+        var mismatched = Recording(frames: [new BrainRecordingFrame { Step = 11, MembraneDeltaF16Base64 = Float16Codec.EncodeBase64([0f, 0f, 0f]), SpikeIndices = [0], SpikeCounts = [1, 2] }]);
+        Assert.Throws<FormatException>(() => RecordingDecoder.Decode(mismatched, [1, 2, 3]));
+    }
 }

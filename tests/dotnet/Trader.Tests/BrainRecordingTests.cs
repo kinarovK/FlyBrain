@@ -118,3 +118,23 @@ public sealed class BrainRecordingTests
         return (client, session);
     }
 }
+
+public sealed class PoolOverlayDecisionTests
+{
+    [Fact]
+    public async Task PoolOverlay_LastFrameEqualsTheDecisionPoolScores()
+    {
+        var client = new FakeRecordingBrainClient(60);
+        var session = new TraderBrainSession(client, new TraderBrainConfiguration());
+        Assert.True((await session.ConnectAsync()).IsConnected);
+
+        var evaluation = await session.EvaluateAsync([MarketToken.ReturnStrongUp, MarketToken.TrendUp, MarketToken.VolatilityHigh], new RecordedRunBuilder());
+        var run = evaluation.Recording!;
+        Assert.Equal(1.0, run.PoolSpikeWeightMillivolts);
+        var recording = run.ToActivityRecording();
+        var means = FlyBrain.Visualization.Viewer.PoolOverlay.Compute(recording, run.Roles.Assign(run.RootIds), run.PoolSpikeWeightMillivolts!.Value);
+
+        Assert.InRange(Math.Abs(means[^1].Buy - evaluation.Response.BuyScore), 0, 1e-3);
+        Assert.InRange(Math.Abs(means[^1].Sell - evaluation.Response.SellScore), 0, 1e-3);
+    }
+}

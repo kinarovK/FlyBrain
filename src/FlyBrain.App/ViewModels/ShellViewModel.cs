@@ -210,7 +210,7 @@ public sealed class ShellViewModel : ObservableObject, IAsyncDisposable
             }
 
             _selectedModule = module;
-            BrainView?.SetActiveSource(module as IBrainActivitySource, module.DisplayName);
+            BrainView?.SetModuleSource(module as IBrainActivitySource, module.DisplayName);
             _moduleKnowsBrainReady = false;
             Raise(nameof(SelectedModule));
             Raise(nameof(CurrentView));
@@ -329,7 +329,11 @@ public sealed class ShellViewModel : ObservableObject, IAsyncDisposable
         try
         {
             _disposed = true;
-            BrainView?.SetActiveSource(null);
+            BrainView?.SetModuleSource(null);
+            if (BrainView?.Explore is { } explore)
+            {
+                await explore.DisposeAsync(); // deletes the sandbox session
+            }
             if (_selectedModule is not null)
             {
                 var module = _selectedModule;

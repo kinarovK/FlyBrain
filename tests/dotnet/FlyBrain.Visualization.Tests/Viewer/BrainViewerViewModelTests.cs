@@ -62,7 +62,7 @@ public sealed class BrainViewerViewModelTests
         viewModel.HandlePageMessage("""{"v":1,"type":"ready","webgl":true}""");
 
         Assert.True(viewModel.IsReady);
-        Assert.Equal(new[] { "setLayout", "setColourRange", "setRoles", "clear", "pushFrames", "seek" }, bridge.Types);
+        Assert.Equal(new[] { "setLayout", "setColourRange", "setRoles", "clear", "setSubset", "pushFrames", "seek" }, bridge.Types);
         Assert.Equal(3, bridge.Last("pushFrames").GetProperty("frames").GetArrayLength());
         Assert.Equal(0, bridge.Last("seek").GetProperty("index").GetInt32());
     }
@@ -177,7 +177,7 @@ public sealed class BrainViewerViewModelTests
         Assert.Equal(0, viewModel.FrameCount);
         Assert.Contains("clear", bridge.Types);
         Assert.Throws<InvalidOperationException>(() => viewModel.SetRoles([ViewerRole.Input]));
-        Assert.Throws<ArgumentException>(() => viewModel.ShowRecording(new ActivityRecording([10, 30])));
+        Assert.Throws<ArgumentException>(() => viewModel.ShowRecording(new ActivityRecording([10, 99]))); // 99 is not in the layout
         Assert.Throws<ArgumentOutOfRangeException>(() => viewModel.ColourRangeMv = 0);
         Assert.Throws<InvalidOperationException>(() => new BrainViewerViewModel(new FakeBridge()).ShowRecording(Recording(1)));
     }
@@ -230,7 +230,7 @@ public sealed class BrainViewerViewModelTests
 
         Assert.Same(run, viewModel.Run);
         Assert.Equal(6, viewModel.FrameCount);
-        Assert.Equal(["clear", "pushFrames", "seek"], bridge.Types);
+        Assert.Equal(["clear", "setSubset", "pushFrames", "seek"], bridge.Types);
         Assert.Equal(["N", "3", "|"], viewModel.Segments.Select(segment => segment.Label));
         Assert.Equal([0, 2, 5], viewModel.Segments.Select(segment => segment.FirstFrame));
         Assert.Equal(2.0 / 6, viewModel.Segments[1].Start, 9);

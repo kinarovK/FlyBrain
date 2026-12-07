@@ -32,7 +32,7 @@ public sealed class RecordedRunBuilder : IActivityRecorder
     }
 
     /// <summary>Builds the run; the baseline is the first segment's baseline (membrane before the run).</summary>
-    public RecordedRun Build(string title, string sessionId, string domain, BrainRoleSets roles, string? summary = null)
+    public RecordedRun Build(string title, string sessionId, string domain, BrainRoleSets roles, string? summary = null, double? poolSpikeWeightMillivolts = null)
     {
         if (_segments.Count == 0)
         {
@@ -47,6 +47,6 @@ public sealed class RecordedRunBuilder : IActivityRecorder
             frames.AddRange(segment.Frames);
         }
 
-        return new RecordedRun(title, sessionId, domain, _segments[0].RootIds, _segments[0].BaselineMembrane, frames, segments, roles, summary);
+        return new RecordedRun(title, sessionId, domain, _segments[0].RootIds, _segments[0].BaselineMembrane, frames, segments, roles, summary, poolSpikeWeightMillivolts);
     }
 }

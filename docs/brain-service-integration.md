@@ -222,6 +222,34 @@ send `record` with each request and concatenate the frames; `step` is
 continuous across requests. Each request has its own baseline, so reconstruct
 absolute membrane per request before comparing frames of different requests.
 
+#### Level of detail and spike counts (sprint V4)
+
+`"roots": {"top_changed": k}` records only the `k` roots that changed most over
+the request. While the request runs, the adapter keeps a float32 membrane and a
+uint16 spike-count snapshot of the whole domain per frame (memory bound:
+`frames × domain roots × 6 bytes ≤ max_record_snapshot_mb`, default 512 MiB);
+afterwards it ranks roots by (spiked in the request, largest absolute membrane
+change from the baseline at any frame, ascending root ID) and returns frames for
+the first `k`, with `root_ids_order` = the selected IDs in ascending order and
+`roots_selection = "top_changed"`. `k ≤ max_record_roots`; larger `k` than the
+domain records every root. Results and final state are identical to an
+unrecorded request (tested against a brute-force selection).
+
+Each request selects its own roots. To view several requests with one fixed root
+set (the EXPLORE sandbox does this for the whole brain), run them once with
+`top_changed` and one frame per request, choose the roots, reset, and run them
+again recording that explicit list; the dynamics are deterministic.
+
+When `every_steps > 1`, every frame also has `spike_counts`: the spikes of each
+root in `spike_indices` during that chunk (same order), since one frame may
+cover several spikes of the same neuron.
+
+`POST .../hops` (`{"source_root_ids": [...], "max_hops": 6}`) returns the
+directed synaptic distance of every session root from the sources (int8 base64
+in `/roots` order, -1 not reached) and the domain's own hop labels if it has
+them (reference: distance from the 16 ORN_DA1 inputs that define the domain). It
+is read-only and uses the session's domain matrix.
+
 Encoding history: the first V1 version (task 0011, sprint V1) sent absolute
 float16 membrane (`membrane_f16_b64`, `baseline_membrane_f16_b64`,
 `membrane_encoding = "float16-le-base64"`). Sprint V2 replaced it with the
@@ -242,11 +270,13 @@ Default limits are:
 | Layout page size (`max_layout_page`) | 4,096 |
 | Recording frames per request (`max_record_frames`) | 512 |
 | Recorded roots per request (`max_record_roots`) | 20,000 |
+| Top-changed snapshot memory per request (`max_record_snapshot_mb`) | 512 MiB |
 
 Recording limits are checked before any state changes and return
 `422 RECORDING_LIMIT_EXCEEDED` with the requested and maximum values in
 `details`. A `"session"` recording of the whole domain (139,255 roots) exceeds
-the default root limit; record an explicit root list instead.
+the default root limit; record an explicit root list or `{"top_changed": k}`
+instead. `GET /api/v1/brain/info` reports all limits as `service_limits`.
 
 Same-session mutations are never concurrent. A competing mutation returns a
 conflict rather than racing. Consumers should keep step requests bounded and

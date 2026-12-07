@@ -19,6 +19,9 @@ __pycache__/
 *.part
 *.partial
 
+# 3D viewer layout cache (regenerated from the brain service)
+/data/viewer-cache/
+
 # Local market data (downloaded by the user, see data/market/README.md)
 /data/market/*
 !/data/market/README.md

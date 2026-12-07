@@ -95,8 +95,11 @@ public sealed class MainViewModel : ObservableObject
         var item = Tokens[progress.SequenceIndex]; CurrentToken = Display(progress.ExpectedToken); SimulationStep = progress.SimulationStep; MaximumMembrane = progress.MaximumMembraneDeltaMillivolts; TotalSpikes = progress.TotalSpikes; ActiveFraction = progress.ActiveFraction; SafetyStatus = progress.SafetyStatus;
         if (progress.Stage == CoordinateDecodeProgressStage.TokenStarted) item.State = "RUNNING"; if (progress.Stage == CoordinateDecodeProgressStage.NeuralObservationCaptured) item.State = "OBSERVED"; if (progress.Stage == CoordinateDecodeProgressStage.TokenPredicted) { item.Predicted = Display(progress.PredictedToken!.Value); item.Confidence = progress.ConfidenceScore!.Value; item.Membrane = progress.MaximumMembraneDeltaMillivolts; item.State = "COMPLETE"; AddLog($"{item.Expected} → {item.Predicted} ({item.Confidence:F3})"); }
     }
+    /// <summary>Raised for every reported search iteration (UI thread).</summary>
+    public event EventHandler<SearchIteration>? SearchIterationReported;
     private void UpdateSearchProgress(SearchIteration item)
     {
+        SearchIterationReported?.Invoke(this, item);
         SearchIteration = item.Iteration; SearchRadius = item.RadiusDegrees; CurrentProposed = item.ProposedCoordinate.ToString(); CurrentDecoded = item.DecodedCoordinate?.ToString() ?? "—"; Decoded = CurrentDecoded; Reward = item.Reward ?? 0; AngularError = item.AngularErrorDegrees ?? 0;
         if (item.BestDecodedCoordinate is { } best) { BestDecoded = best.ToString(); BestReward = item.BestReward ?? 0; BestAngularError = item.BestAngularErrorDegrees ?? 0; }
         if (item.DecodedCoordinate is { } decoded) { SearchHistory.Add(new(item.Iteration, item.ProposedCoordinate.ToString(), decoded.ToString(), item.Reward ?? 0, item.AngularErrorDegrees ?? 0, item.Accepted, item.RadiusDegrees, item.IsExploration)); SearchTrail.Add(decoded); while (SearchHistory.Count > 100) SearchHistory.RemoveAt(0); while (SearchTrail.Count > 100) SearchTrail.RemoveAt(0); Raise(nameof(SearchTrail)); }

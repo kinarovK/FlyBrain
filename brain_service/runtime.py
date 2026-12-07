@@ -27,6 +27,8 @@ class PreparedDomain:
     represented_synapses: int
     csr_pair_count: int
     phase4_config: dict
+    # Hop label per local root from the domain selection (distance from the domain's input roots), -1 unknown.
+    hop: np.ndarray | None = None
 
 
 class BrainRuntime:
@@ -91,6 +93,7 @@ class BrainRuntime:
                 matrix=tier.matrix, input_local=tier.input_local, graph_metadata=tier.graph_metadata,
                 row_edge_count=tier.row_edge_count, represented_synapses=tier.represented_synapses,
                 csr_pair_count=tier.csr_pair_count, phase4_config=phase4,
+                hop=None if tier.hop is None else np.asarray(tier.hop, dtype=np.int16),
             )
             self._domains[key] = domain
             return domain

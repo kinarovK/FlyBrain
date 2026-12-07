@@ -43,6 +43,11 @@ public sealed class FakeRecordingBrainClient : IBrainServiceClient
 
     public string? LastSessionId { get; private set; }
 
+    /// <summary>Reported in layout pages (null = a service without positions checksum).</summary>
+    public string? PositionsChecksum { get; set; }
+
+    public int LayoutPageRequests { get; private set; }
+
     public BrainExecutionMode? LastExecutionMode { get; private set; }
 
     public Task<BrainReadiness> GetReadinessAsync(CancellationToken cancellationToken = default) =>
@@ -73,18 +78,27 @@ public sealed class FakeRecordingBrainClient : IBrainServiceClient
         });
     }
 
+    /// <summary>When set, the step that reaches this simulation step fails with RUNAWAY_ACTIVITY (409), like the service's safety stop.</summary>
+    public int? RunawayAtStep { get; set; }
+
     public Task<BrainStepResult> StepAsync(string sessionId, BrainStepRequest request, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
         StepRequests.Add(request);
         var baseline = _membrane.Select(value => (float)value).ToArray();
-        var frames = new List<BrainRecordingFrame>();
+        var snapshots = new List<(int Step, float[] Membrane, int[] Counts)>();
+        var counts = new int[_roots.Length];
         var startingStep = _step;
         var totalSpikes = 0;
         var spiking = new HashSet<long>();
+        var everySteps = request.Record?.EverySteps ?? int.MaxValue;
         for (var s = 0; s < request.Steps; s++)
         {
-            var spikedNow = new SortedSet<int>();
+            if (RunawayAtStep is { } runaway && _step + 1 >= runaway)
+            {
+                throw new BrainServiceException(HttpStatusCode.Conflict, new BrainServiceError { Code = "RUNAWAY_ACTIVITY", Message = "repeated high simultaneous spike fraction" });
+            }
+
             for (var i = 0; i < _membrane.Length; i++)
             {
                 _membrane[i] = RestMillivolts + ((_membrane[i] - RestMillivolts) * 0.98);
@@ -97,28 +111,23 @@ public sealed class FakeRecordingBrainClient : IBrainServiceClient
                     var index = _index.TryGetValue(stimulus.RootId, out var found)
                         ? found
                         : throw new BrainServiceException(HttpStatusCode.NotFound, new BrainServiceError { Code = "UNKNOWN_ROOT_ID", Message = $"Unknown root {stimulus.RootId}." });
-                    spikedNow.Add(index);
+                    counts[index]++;
+                    totalSpikes++;
                     _spikes[index]++;
                     spiking.Add(stimulus.RootId);
-                    for (var k = 1; k <= 3; k++)
+                    var targets = Targets(index);
+                    for (var k = 1; k <= targets.Length; k++)
                     {
-                        var target = (int)((stimulus.RootId * k) % _roots.Length);
-                        _membrane[target] += 0.01 * stimulus.Amplitude * k / 10;
+                        _membrane[targets[k - 1]] += 0.01 * stimulus.Amplitude * k / 10;
                     }
                 }
             }
 
             _step++;
-            totalSpikes += spikedNow.Count;
-            if (request.Record is not null)
+            if (request.Record is not null && ((s + 1) % everySteps == 0 || s == request.Steps - 1))
             {
-                var deltas = _membrane.Select((value, i) => (float)(value - baseline[i])).ToArray();
-                frames.Add(new BrainRecordingFrame
-                {
-                    Step = _step,
-                    MembraneDeltaF16Base64 = Float16Codec.EncodeBase64(deltas),
-                    SpikeIndices = [.. spikedNow],
-                });
+                snapshots.Add((_step, _membrane.Select(value => (float)value).ToArray(), counts));
+                counts = new int[_roots.Length];
             }
         }
 
@@ -142,20 +151,92 @@ public sealed class FakeRecordingBrainClient : IBrainServiceClient
             EventsTruncated = spiking.Count > maxEvents,
             ReturnedEventCount = events.Count,
             EngineWallSeconds = 0,
-            Recording = request.Record is null ? null : new BrainStepRecording
-            {
-                EverySteps = request.Record.EverySteps,
-                RootIdsOrder = BrainRecordRoots.Session,
-                RecordedRootCount = _roots.Length,
-                Fields = [.. BrainRecordFields.All],
-                MembraneUnit = "mV",
-                MembraneEncoding = BrainRecordingEncodings.MembraneDelta,
-                MembraneBaselineEncoding = BrainRecordingEncodings.Baseline,
-                BaselineStep = startingStep,
-                BaselineMembraneF32Base64 = Float32Codec.EncodeBase64(baseline),
-                Frames = frames,
-            },
+            Recording = request.Record is null ? null : Recording(request.Record, startingStep, baseline, snapshots),
         });
+    }
+
+    /// <summary>Directed fake graph: root i projects to the three roots (rootId * k) % n, k = 1..3 (the stimulus nudge targets).</summary>
+    public Task<BrainHops> GetHopsAsync(string sessionId, BrainHopsRequest request, CancellationToken cancellationToken = default)
+    {
+        var hops = new sbyte[_roots.Length];
+        Array.Fill(hops, (sbyte)-1);
+        var frontier = request.SourceRootIds.Select(root => _index[root]).ToList();
+        frontier.ForEach(i => hops[i] = 0);
+        for (var distance = 1; distance <= request.MaxHops && frontier.Count > 0; distance++)
+        {
+            frontier = frontier.SelectMany(Targets).Distinct().Where(i => hops[i] < 0).ToList();
+            frontier.ForEach(i => hops[i] = (sbyte)distance);
+        }
+
+        var order = Enumerable.Range(0, _roots.Length).OrderBy(i => _roots[i]).ToArray();
+        return Task.FromResult(new BrainHops
+        {
+            SessionId = sessionId,
+            RootIdsOrder = "session",
+            MaxHops = request.MaxHops,
+            GraphHopsBase64 = Convert.ToBase64String(order.Select(i => (byte)hops[i]).ToArray()),
+            HopCounts = Enumerable.Range(0, request.MaxHops + 1).Select(d => hops.Count(h => h == d)).ToList(),
+            DomainHopsBase64 = null,
+        });
+    }
+
+    private int[] Targets(int index) => [.. Enumerable.Range(1, 3).Select(k => (int)((_roots[index] * k) % _roots.Length))];
+
+    private BrainStepRecording Recording(BrainRecordRequest record, int startingStep, float[] baseline, List<(int Step, float[] Membrane, int[] Counts)> snapshots)
+    {
+        int[] indices;
+        IReadOnlyList<long>? explicitOrder = null;
+        if (record.Roots.TopChanged is { } k)
+        {
+            var spiked = new bool[_roots.Length];
+            var change = new float[_roots.Length];
+            foreach (var (_, membrane, counts) in snapshots)
+            {
+                for (var i = 0; i < _roots.Length; i++)
+                {
+                    spiked[i] |= counts[i] > 0;
+                    change[i] = Math.Max(change[i], Math.Abs(membrane[i] - baseline[i]));
+                }
+            }
+
+            indices = [.. Enumerable.Range(0, _roots.Length).OrderByDescending(i => spiked[i]).ThenByDescending(i => change[i]).ThenBy(i => _roots[i]).Take(k).OrderBy(i => _roots[i])];
+            explicitOrder = indices.Select(i => _roots[i]).ToArray();
+        }
+        else if (record.Roots.RootIds is { } list)
+        {
+            indices = [.. list.Select(root => _index[root])];
+            explicitOrder = list;
+        }
+        else
+        {
+            indices = [.. Enumerable.Range(0, _roots.Length)]; // the fake's roots are already in ascending order
+        }
+
+        var frames = snapshots.Select(snapshot =>
+        {
+            var spikeIndices = Enumerable.Range(0, indices.Length).Where(j => snapshot.Counts[indices[j]] > 0).ToList();
+            return new BrainRecordingFrame
+            {
+                Step = snapshot.Step,
+                MembraneDeltaF16Base64 = Float16Codec.EncodeBase64(indices.Select(i => snapshot.Membrane[i] - baseline[i]).ToArray()),
+                SpikeIndices = spikeIndices,
+                SpikeCounts = record.EverySteps > 1 ? spikeIndices.Select(j => snapshot.Counts[indices[j]]).ToList() : null,
+            };
+        }).ToList();
+        return new BrainStepRecording
+        {
+            EverySteps = record.EverySteps,
+            RootIdsOrder = explicitOrder is null ? BrainRecordRoots.Session : BrainRecordRoots.FromRootIds(explicitOrder),
+            RootsSelection = record.Roots.TopChanged is not null ? "top_changed" : explicitOrder is null ? "session" : "list",
+            RecordedRootCount = indices.Length,
+            Fields = [.. BrainRecordFields.All],
+            MembraneUnit = "mV",
+            MembraneEncoding = BrainRecordingEncodings.MembraneDelta,
+            MembraneBaselineEncoding = BrainRecordingEncodings.Baseline,
+            BaselineStep = startingStep,
+            BaselineMembraneF32Base64 = Float32Codec.EncodeBase64(indices.Select(i => baseline[i]).ToArray()),
+            Frames = frames,
+        };
     }
 
     public Task<BrainSessionState> GetSessionStateAsync(string sessionId, CancellationToken cancellationToken = default) => throw new NotSupportedException();
@@ -176,6 +257,7 @@ public sealed class FakeRecordingBrainClient : IBrainServiceClient
 
     public Task<SessionLayoutPage> GetSessionLayoutAsync(string sessionId, int offset = 0, int limit = 1024, CancellationToken cancellationToken = default)
     {
+        LayoutPageRequests++;
         var entries = _roots.Skip(offset).Take(limit).Select((root, i) => new NeuronLayoutEntry
         {
             RootId = root,
@@ -195,6 +277,7 @@ public sealed class FakeRecordingBrainClient : IBrainServiceClient
             TotalRootCount = _roots.Length,
             CoordinateUnit = "um",
             Entries = entries,
+            PositionsChecksum = PositionsChecksum,
         });
     }
 

@@ -21,6 +21,7 @@ public static class ViewerProtocol
         public const string SetLayout = "setLayout";
         public const string SetRoles = "setRoles";
         public const string PushFrames = "pushFrames";
+        public const string SetSubset = "setSubset";
         public const string Seek = "seek";
         public const string Play = "play";
         public const string Pause = "pause";
@@ -84,8 +85,37 @@ public static class ViewerProtocol
     /// Frames as membrane change against <paramref name="baseline"/> (mV, float32) plus spike indices.
     /// Frame indices start at <paramref name="startIndex"/> and match <see cref="ActivityRecording"/> indices.
     /// </summary>
-    public static string PushFrames(int startIndex, IReadOnlyList<ActivityFrame> frames, float[]? baseline, int rootCount)
+    /// <summary>
+    /// Level of detail: the frames that follow cover only these layout indices (in frame-value order); every other
+    /// root is drawn dimmed. Null clears the subset (frames cover every layout root). Also clears the frames.
+    /// </summary>
+    public static string SetSubset(IReadOnlyList<int>? layoutIndices) => Write(Types.SetSubset, writer =>
     {
+        if (layoutIndices is null)
+        {
+            writer.WriteNumber("count", 0);
+            writer.WriteNull("indicesI32");
+            return;
+        }
+
+        var bytes = new byte[layoutIndices.Count * 4];
+        for (var index = 0; index < layoutIndices.Count; index++)
+        {
+            BinaryPrimitives.WriteInt32LittleEndian(bytes.AsSpan(index * 4, 4), layoutIndices[index]);
+        }
+
+        writer.WriteNumber("count", layoutIndices.Count);
+        writer.WriteString("indicesI32", Convert.ToBase64String(bytes));
+    });
+
+    /// <param name="pools">Optional BUY/SELL pool means per frame (pool overlay), same length as <paramref name="frames"/>.</param>
+    public static string PushFrames(int startIndex, IReadOnlyList<ActivityFrame> frames, float[]? baseline, int rootCount, IReadOnlyList<PoolMeans>? pools = null)
+    {
+        if (pools is not null && pools.Count != frames.Count)
+        {
+            throw new ArgumentException("One pool entry per frame is required.", nameof(pools));
+        }
+
         ArgumentNullException.ThrowIfNull(frames);
         ArgumentOutOfRangeException.ThrowIfNegative(startIndex);
         if (baseline is not null && baseline.Length != rootCount)
@@ -127,6 +157,14 @@ public static class ViewerProtocol
                 }
 
                 writer.WriteEndArray();
+                if (pools is not null)
+                {
+                    writer.WriteStartArray("pool");
+                    writer.WriteNumberValue(Math.Round(pools[offset].Buy, 6));
+                    writer.WriteNumberValue(Math.Round(pools[offset].Sell, 6));
+                    writer.WriteEndArray();
+                }
+
                 writer.WriteEndObject();
             }
 

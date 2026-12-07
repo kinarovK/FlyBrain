@@ -39,14 +39,18 @@ class ResolvedConfigIdentity(PublicModel):
 RecordField = Literal["membrane", "spikes"]
 
 
+class TopChangedRoots(PublicModel):
+    top_changed: int = Field(ge=1, description="Record only the k roots that changed most over the request: every root that spiked first, then the largest absolute membrane change from the baseline at any frame; ties by ascending root ID. k <= max_record_roots; capped at the domain size.")
+
+
 class RecordingRequest(PublicModel):
     every_steps: int = Field(ge=1, description="Take one frame after every k steps; a final partial chunk also produces a frame.")
-    roots: Literal["session"] | list[RootId] = Field(default="session", description='"session" records every session root in GET .../roots order; a list records those roots in the given order.')
+    roots: Literal["session"] | list[RootId] | TopChangedRoots = Field(default="session", description='"session" records every session root in GET .../roots order; a list records those roots in the given order; {"top_changed": k} records the k most changed roots (level of detail), returned in ascending root-ID order.')
     fields: list[RecordField] = Field(default_factory=lambda: ["membrane", "spikes"], min_length=1)
 
     @field_validator("roots")
     @classmethod
-    def unique_roots(cls, value: str | list[int]) -> str | list[int]:
+    def unique_roots(cls, value: str | list[int] | TopChangedRoots) -> str | list[int] | TopChangedRoots:
         if isinstance(value, list):
             if not value:
                 raise ValueError("roots must not be empty")
@@ -121,11 +125,13 @@ class RecordingFrame(PublicModel):
     step: int = Field(description="Session simulation step after the chunk that produced this frame.")
     membrane_delta_f16_b64: str | None = Field(default=None, description="Membrane minus the recording baseline (mV) of the recorded roots as little-endian float16, base64; present when 'membrane' was recorded. Membrane = baseline_membrane_f32 + delta.")
     spike_indices: list[int] | None = Field(default=None, description="Ascending indices into the recorded roots that spiked since the previous frame; present when 'spikes' was recorded.")
+    spike_counts: list[int] | None = Field(default=None, description="Spikes of each root in spike_indices during this frame's chunk (same order); present when 'spikes' was recorded and every_steps > 1.")
 
 
 class StepRecording(PublicModel):
     every_steps: int
-    root_ids_order: Literal["session"] | list[RootId] = Field(description='"session" means GET .../roots order (ascending root ID); otherwise the requested root list.')
+    root_ids_order: Literal["session"] | list[RootId] = Field(description='"session" means GET .../roots order (ascending root ID); otherwise the recorded roots in order (the requested list, or for top_changed the selected roots by ascending root ID).')
+    roots_selection: Literal["session", "list", "top_changed"] = Field(default="session", description="How the recorded roots were chosen.")
     recorded_root_count: int
     fields: list[RecordField]
     membrane_unit: Literal["mV"]
@@ -251,6 +257,7 @@ class SessionLayoutResponse(PublicModel):
     returned_count: int = Field(ge=0)
     total_root_count: int = Field(ge=0)
     coordinate_unit: Literal["um"]
+    positions_checksum: str | None = Field(default=None, description="SHA-256 identifying the positions-v1 artifacts (over their file checksums); clients may key a layout cache on it.")
     entries: list[LayoutEntry] = Field(description="Same order as GET .../roots: ascending numeric root ID.")
 
 
@@ -277,3 +284,41 @@ class BrainInfoResponse(PublicModel):
     service_version: str
     source_biology: SourceBiologyInfo
     model_configuration: ModelConfigurationInfo
+    service_limits: ServiceLimitsInfo | None = Field(default=None, description="Configured resource limits, so clients can validate requests before sending them.")
+
+
+class ServiceLimitsInfo(PublicModel):
+    max_sessions: int
+    max_whole_brain_sessions: int
+    max_steps_per_request: int
+    max_stimulus_entries: int
+    max_returned_events: int
+    max_abs_external_current_mV_per_ms: float
+    max_layout_page: int
+    max_record_frames: int
+    max_record_roots: int
+    max_record_snapshot_mb: int
+
+
+class HopsRequest(PublicModel):
+    source_root_ids: list[RootId] = Field(min_length=1, description="Roots at hop 0 (for example the stimulated roots). At most max_stimulus_entries unique roots.")
+    max_hops: int = Field(default=6, ge=1, le=16)
+
+    @field_validator("source_root_ids")
+    @classmethod
+    def unique_sources(cls, value: list[int]) -> list[int]:
+        if len(set(value)) != len(value):
+            raise ValueError("source_root_ids must be unique")
+        return value
+
+
+class HopsResponse(PublicModel):
+    session_id: str
+    root_ids_order: Literal["session"] = Field(description="Values follow GET .../roots order (ascending root ID).")
+    max_hops: int
+    graph_hops_i8_b64: str = Field(description="Directed synaptic distance from the source roots per session root (int8, base64); -1 when not reached within max_hops.")
+    hop_counts: list[int] = Field(description="Number of roots at graph distance 0..max_hops.")
+    domain_hops_i8_b64: str | None = Field(default=None, description="Hop label of each root in the domain metadata (reference: distance from the ORN_DA1 input roots used to select the domain); -1 when unknown. Null when the domain has no hop labels.")
+
+
+BrainInfoResponse.model_rebuild()

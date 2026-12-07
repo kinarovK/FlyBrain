@@ -43,6 +43,11 @@ public sealed class FakeRecordingBrainClient : IBrainServiceClient
 
     public string? LastSessionId { get; private set; }
 
+    /// <summary>Reported in layout pages (null = a service without positions checksum).</summary>
+    public string? PositionsChecksum { get; set; }
+
+    public int LayoutPageRequests { get; private set; }
+
     public BrainExecutionMode? LastExecutionMode { get; private set; }
 
     public Task<BrainReadiness> GetReadinessAsync(CancellationToken cancellationToken = default) =>
@@ -176,6 +181,7 @@ public sealed class FakeRecordingBrainClient : IBrainServiceClient
 
     public Task<SessionLayoutPage> GetSessionLayoutAsync(string sessionId, int offset = 0, int limit = 1024, CancellationToken cancellationToken = default)
     {
+        LayoutPageRequests++;
         var entries = _roots.Skip(offset).Take(limit).Select((root, i) => new NeuronLayoutEntry
         {
             RootId = root,
@@ -195,6 +201,7 @@ public sealed class FakeRecordingBrainClient : IBrainServiceClient
             TotalRootCount = _roots.Length,
             CoordinateUnit = "um",
             Entries = entries,
+            PositionsChecksum = PositionsChecksum,
         });
     }
 

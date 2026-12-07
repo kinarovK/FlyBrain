@@ -58,9 +58,13 @@ public sealed class BrainViewViewModel : ObservableObject
         _delay = delay ?? (interval => Task.Delay(interval));
     }
 
-    /// <summary>Layouts come from the brain service through <paramref name="client"/>.</summary>
-    public BrainViewViewModel(IBrainServiceClient client, Action<Action>? dispatch = null)
-        : this((sessionId, token) => client.GetFullSessionLayoutAsync(sessionId, cancellationToken: token), dispatch)
+    /// <summary>Layouts come from the brain service through <paramref name="client"/>, cached on disk when a cache is given.</summary>
+    public BrainViewViewModel(IBrainServiceClient client, Action<Action>? dispatch = null, LayoutDiskCache? diskCache = null)
+        : this(
+            (sessionId, token) => diskCache is null
+                ? client.GetFullSessionLayoutAsync(sessionId, cancellationToken: token)
+                : diskCache.GetOrLoadAsync(client, sessionId, token),
+            dispatch)
     {
     }
 

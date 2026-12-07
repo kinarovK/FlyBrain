@@ -4,6 +4,7 @@ using FlyBrain.App.ViewModels;
 using FlyBrain.BrainClient;
 using FlyBrain.BrainHost;
 using FlyBrain.Common;
+using FlyBrain.Visualization.Viewer;
 
 namespace FlyBrain.App;
 
@@ -46,7 +47,7 @@ public partial class App : Application
             action => Dispatcher.BeginInvoke(action),
             setup,
             question => MessageBox.Show(question, "FlyBrain setup", MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes,
-            new BrainViewViewModel(client, action => Dispatcher.BeginInvoke(action)));
+            new BrainViewViewModel(client, action => Dispatcher.BeginInvoke(action), LayoutDiskCache.CreateDefault()));
         var window = new MainWindow(shell);
         MainWindow = window;
         window.Show();

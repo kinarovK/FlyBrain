@@ -125,6 +125,8 @@
                     ResizeBehavior="PreviousAndNext" Visibility="Collapsed" ToolTip="Drag to resize the brain view"/>
       <DockPanel x:Name="BrainViewDock" Grid.Column="2" Visibility="Collapsed" DataContext="{Binding BrainView}" Background="#121A23">
         <Border DockPanel.Dock="Top" Background="#151E28" Padding="10,8">
+          <!-- Capped so the 3D view keeps most of the panel height; the controls scroll when they do not fit. -->
+          <ScrollViewer MaxHeight="330" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
           <StackPanel>
             <DockPanel>
               <TextBlock Text="BRAIN VIEW" FontWeight="SemiBold" Foreground="#E7EDF5"/>
@@ -189,7 +191,7 @@
                              Text="{x:Static ex:ExploreViewModel.WholeDomainWarning}"/>
                   <TextBlock x:Name="ExploreValidation" Margin="0,4,0,0" Foreground="#FF8E8E" FontSize="11" TextWrapping="Wrap" Text="{Binding Validation}"/>
                   <TextBlock x:Name="ExploreStatus" Margin="0,4,0,0" Foreground="#E7EDF5" FontSize="11" TextWrapping="Wrap" Text="{Binding Status}"/>
-                  <ListView x:Name="HopTable" Margin="0,4,0,0" MaxHeight="150" ItemsSource="{Binding HopTable}" Background="#121A23" Foreground="#E7EDF5" BorderThickness="0" FontSize="11">
+                  <ListView x:Name="HopTable" Margin="0,4,0,0" MaxHeight="120" ItemsSource="{Binding HopTable}" Background="#121A23" Foreground="#E7EDF5" BorderThickness="0" FontSize="11">
                     <ListView.View>
                       <GridView>
                         <GridViewColumn Header="hop" Width="38" DisplayMemberBinding="{Binding Hop}"/>
@@ -212,6 +214,7 @@
               <TextBlock x:Name="ExportStatusText" Margin="8,0,0,0" Foreground="#8EA1B6" FontSize="11" VerticalAlignment="Center" Text="{Binding ExportStatus}"/>
             </WrapPanel>
           </StackPanel>
+          </ScrollViewer>
         </Border>
         <ContentControl x:Name="BrainViewHost"/>
       </DockPanel>

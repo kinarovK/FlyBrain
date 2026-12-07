@@ -233,7 +233,8 @@ public sealed class BrainViewViewModel : ObservableObject
                 return;
             }
 
-            if (!layout.Select(entry => entry.RootId).SequenceEqual(run.RootIds))
+            var layoutRoots = layout.Select(entry => entry.RootId).ToHashSet();
+            if (!run.RootIds.All(layoutRoots.Contains))
             {
                 Status = "The recorded neurons do not match the session layout.";
                 return;
@@ -245,7 +246,7 @@ public sealed class BrainViewViewModel : ObservableObject
                 _shownLayoutSession = run.SessionId;
             }
 
-            viewer.SetRoles(run.Roles.Assign(run.RootIds));
+            viewer.SetRoles(run.Roles.Assign(layout.Select(entry => entry.RootId).ToArray()));
             viewer.ShowRun(run);
             viewer.Play();
             RunDescription = Describe(run);

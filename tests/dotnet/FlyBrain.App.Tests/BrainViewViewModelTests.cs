@@ -178,10 +178,23 @@ public sealed class BrainViewViewModelTests
         var source = new FakeSourceModule("topo");
         brainView.SetActiveSource(source, "Topo");
         brainView.IsOpen = true;
-        source.Publish(Run("s1", [11, 22], ("N", 1)));
+        source.Publish(Run("s1", [11, 99], ("N", 1)));
         await brainView.WhenIdleAsync();
         Assert.Null(brainView.Viewer!.Run);
         Assert.Contains("do not match", brainView.Status);
+    }
+
+    [Fact]
+    public async Task ASubsetRun_IsShownAsLevelOfDetailWithLayoutRoles()
+    {
+        var (brainView, bridge, _) = Create();
+        var source = new FakeSourceModule("explore");
+        brainView.SetActiveSource(source, "Explore");
+        brainView.IsOpen = true;
+        source.Publish(Run("s1", [11, 33], ("pulse", 2)));
+        await brainView.WhenIdleAsync();
+        Assert.True(brainView.Viewer!.IsLevelOfDetail);
+        Assert.Equal(new[] { 1, 2, 0, 0 }, bridge.LastRoles()); // roles stay in layout order
     }
 
     private static (BrainViewViewModel BrainView, FakeBridge Bridge, List<string> Loads) Create(TimeSpan? interval = null, Func<TimeSpan, Task>? delay = null)

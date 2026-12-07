@@ -3,8 +3,8 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import {
-  PROTOCOL_VERSION, ROLE_STYLES, RAMP, applyFrame, decodeBase64, decodeFloat32, decodeFrame,
-  describeNeuron, isValidMessage, normaliseLayout, pickNearest,
+  PROTOCOL_VERSION, ROLE_STYLES, RAMP, applyFrame, decodeBase64, decodeFloat32, decodeFrame, decodeInt32,
+  describeNeuron, isValidMessage, normaliseLayout, pickNearest, poolBar,
 } from "./viewer-core.js";
 
 const host = window.chrome && window.chrome.webview ? window.chrome.webview : null;
@@ -17,6 +17,8 @@ const post = (message) => {
 const state = {
   layout: null, // { ids, cellTypes, sides, hasPosition, positions }
   roles: null,
+  subset: null, // Int32Array of layout indices covered by the frames (level of detail), or null for all roots
+  subsetIndex: null, // Map layout index -> subset position
   frames: [],
   current: -1,
   range: { min: -0.25, max: 0.25 },
@@ -132,6 +134,8 @@ function setLayout(message) {
   const { positions } = normaliseLayout(positionsUm, hasPosition);
   state.layout = { ids: message.ids, cellTypes: message.cellTypes, sides: message.sides, hasPosition, positions };
   state.roles = new Uint8Array(count);
+  state.subset = null;
+  state.subsetIndex = null;
   state.frames = [];
   state.current = -1;
   colours = new Float32Array(count * 3);
@@ -151,17 +155,36 @@ function setRoles(message) {
   paint(state.frames[state.current] ?? null);
 }
 
+function setSubset(message) {
+  if (!state.layout) throw new Error("setSubset before setLayout");
+  if (!message.indicesI32) {
+    state.subset = null;
+    state.subsetIndex = null;
+  } else {
+    const subset = decodeInt32(message.indicesI32, message.count);
+    for (const i of subset) if (i < 0 || i >= state.layout.ids.length) throw new Error("subset index outside the layout");
+    state.subset = subset;
+    state.subsetIndex = new Map(Array.from(subset, (layoutIndex, k) => [layoutIndex, k]));
+  }
+  state.frames = [];
+  state.current = -1;
+  paint(null);
+  updateHud();
+}
+
 function pushFrames(message) {
   if (!state.layout) throw new Error("pushFrames before setLayout");
+  const covered = state.subset ? state.subset.length : state.layout.ids.length;
   for (const frame of message.frames) {
-    state.frames[frame.index] = decodeFrame(frame, state.layout.ids.length);
+    state.frames[frame.index] = decodeFrame(frame, covered);
   }
   updateHud();
 }
 
 function paint(frame) {
   if (!state.layout) return;
-  applyFrame({ roles: state.roles, deltas: frame ? frame.deltas : null, spikes: frame ? frame.spikes : null, colours, sizes, range: state.range });
+  applyFrame({ roles: state.roles, deltas: frame ? frame.deltas : null, spikes: frame ? frame.spikes : null, colours, sizes, range: state.range, subset: state.subset, pool: frame ? frame.pool : null });
+  updatePoolBars(frame ? frame.pool : null);
   geometry.getAttribute("aColor").needsUpdate = true;
   geometry.getAttribute("aSize").needsUpdate = true;
   requestRender();
@@ -241,7 +264,8 @@ function updateHud() {
   const count = state.layout ? state.layout.ids.length : 0;
   const frame = state.frames[state.current];
   const frameText = frame ? `frame ${state.current + 1}/${state.frames.length} · step ${frame.step}` : "no frames";
-  hud.textContent = `${count.toLocaleString("en-US")} neurons · ${frameText} · ${fps.toFixed(0)} fps`;
+  const lod = state.subset ? ` · ${state.subset.length.toLocaleString("en-US")} bright (level of detail)` : "";
+  hud.textContent = `${count.toLocaleString("en-US")} neurons${lod} · ${frameText} · ${fps.toFixed(0)} fps`;
 }
 
 function buildLegend() {
@@ -251,8 +275,29 @@ function buildLegend() {
   legend.innerHTML = `${roles}
     <div class="ramp" style="background:linear-gradient(90deg, ${rgb(RAMP.low)}, ${rgb(ROLE_STYLES[0].colour)}, ${rgb(RAMP.high)})"></div>
     <div class="ramp-labels"><span id="range-min"></span><span>Δ mV</span><span id="range-max"></span></div>
-    <div class="row"><span class="dot" style="background:${rgb(RAMP.flash)}"></span>spike (flash)</div>`;
+    <div class="row"><span class="dot" style="background:${rgb(RAMP.flash)}"></span>spike (flash)</div>
+    <div id="pools" hidden>
+      <div class="pool-title">pool mean response</div>
+      <div class="pool"><span>BUY</span><div class="track"><div id="pool-buy" class="bar"></div></div><span id="pool-buy-value"></span></div>
+      <div class="pool"><span>SELL</span><div class="track"><div id="pool-sell" class="bar"></div></div><span id="pool-sell-value"></span></div>
+    </div>`;
   updateRangeLabels();
+}
+
+// Legend bars for the Trader pool overlay (pool means arrive with each frame).
+function updatePoolBars(pool) {
+  const box = document.getElementById("pools");
+  if (!box) return;
+  box.hidden = !pool;
+  if (!pool) return;
+  const rgb = (c) => `rgb(${c.map((v) => Math.round(v * 255)).join(",")})`;
+  [["buy", pool[0]], ["sell", pool[1]]].forEach(([name, mean]) => {
+    const bar = poolBar(mean, state.range.max);
+    const element = document.getElementById(`pool-${name}`);
+    element.style.width = `${(bar.width * 100).toFixed(1)}%`;
+    element.style.background = rgb(bar.colour);
+    document.getElementById(`pool-${name}-value`).textContent = `${mean >= 0 ? "+" : ""}${mean.toFixed(4)}`;
+  });
 }
 
 function updateRangeLabels() {
@@ -264,7 +309,8 @@ function updateRangeLabels() {
 
 function updateTooltip() {
   if (selected < 0 || !state.layout) { tooltip.hidden = true; return; }
-  tooltip.innerHTML = describeNeuron(state.layout, selected, state.frames[state.current] ?? null).map((line) => `<div>${escapeHtml(line)}</div>`).join("");
+  const subsetIndexOf = state.subsetIndex ? (i) => state.subsetIndex.get(i) ?? -1 : null;
+  tooltip.innerHTML = describeNeuron(state.layout, selected, state.frames[state.current] ?? null, subsetIndexOf).map((line) => `<div>${escapeHtml(line)}</div>`).join("");
   tooltip.hidden = false;
 }
 
@@ -305,6 +351,7 @@ function handle(message) {
       case "setLayout": setLayout(message); break;
       case "setRoles": setRoles(message); break;
       case "pushFrames": pushFrames(message); break;
+      case "setSubset": setSubset(message); break;
       case "seek": show(message.index); break;
       case "play": play(message); break;
       case "pause": pause(); break;

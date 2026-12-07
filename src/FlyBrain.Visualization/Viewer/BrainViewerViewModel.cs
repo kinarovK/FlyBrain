@@ -33,7 +33,10 @@ public sealed class BrainViewerViewModel : INotifyPropertyChanged
     private string _status = "Waiting for the viewer page...";
     private string? _selectedNeuron;
     private IReadOnlyList<ViewerTimelineSegment> _segments = [];
+    private IReadOnlyList<PoolMeans>? _poolMeans;
     private RecordedRun? _run;
+    private int[]? _subset; // layout index of each recorded root when the recording covers a subset (level of detail)
+    private Dictionary<int, int>? _recordingIndexOfLayout;
 
     public BrainViewerViewModel(IBrainViewerBridge bridge, double stepMilliseconds = 0.1)
     {
@@ -180,8 +183,16 @@ public sealed class BrainViewerViewModel : INotifyPropertyChanged
     public void ShowRun(RecordedRun run)
     {
         ArgumentNullException.ThrowIfNull(run);
-        ShowRecording(run.ToActivityRecording());
+        var recording = run.ToActivityRecording();
+        IReadOnlyList<PoolMeans>? pools = null;
+        if (run.PoolSpikeWeightMillivolts is { } weight && (run.Roles.BuyPool.Count > 0 || run.Roles.SellPool.Count > 0) && recording.BaselineMembrane is not null)
+        {
+            pools = PoolOverlay.Compute(recording, run.Roles.Assign(run.RootIds), weight);
+        }
+
+        ShowRecording(recording, pools);
         Run = run;
+        PoolMeans = pools;
         var total = Math.Max(1, run.Frames.Count);
         Segments = run.Segments
             .Select((segment, index) => new ViewerTimelineSegment(index, segment.Label, segment.FirstFrame, segment.FrameCount, (double)segment.FirstFrame / total, (double)segment.FrameCount / total))
@@ -199,27 +210,50 @@ public sealed class BrainViewerViewModel : INotifyPropertyChanged
         }
     }
 
-    /// <summary>Shows a recording whose roots are in layout order; replaces any previous frames and seeks to frame 0.</summary>
-    public void ShowRecording(ActivityRecording recording)
+    /// <summary>Pool overlay means per frame of the shown run (Trader), or null.</summary>
+    public IReadOnlyList<PoolMeans>? PoolMeans { get => _poolMeans; private set => Set(ref _poolMeans, value); }
+
+    /// <summary>True when the recording covers only some layout roots (level of detail); the rest is drawn dimmed.</summary>
+    public bool IsLevelOfDetail => _subset is not null;
+
+    /// <summary>
+    /// Shows a recording; replaces any previous frames and seeks to frame 0. Its roots are either the layout roots in
+    /// layout order, or any subset of them (level of detail, e.g. a top_changed recording): then only those roots
+    /// are coloured and every other root is drawn dimmed.
+    /// </summary>
+    public void ShowRecording(ActivityRecording recording, IReadOnlyList<PoolMeans>? pools = null)
     {
         ArgumentNullException.ThrowIfNull(recording);
-        if (_layout is null)
+        if (_layout is null || _layoutIndex is null)
         {
             throw new InvalidOperationException("Load the layout before a recording.");
         }
 
+        int[]? subset = null;
         if (!recording.RootIds.SequenceEqual(_layout.Select(entry => entry.RootId)))
         {
-            throw new ArgumentException("The recording roots must be the layout roots in the same order.", nameof(recording));
+            subset = new int[recording.RootIds.Count];
+            for (var index = 0; index < subset.Length; index++)
+            {
+                if (!_layoutIndex.TryGetValue(recording.RootIds[index], out subset[index]))
+                {
+                    throw new ArgumentException($"Recorded root {recording.RootIds[index]} is not in the layout.", nameof(recording));
+                }
+            }
         }
 
         _recording = recording;
+        _subset = subset;
+        _recordingIndexOfLayout = subset?.Select((layoutIndex, index) => (layoutIndex, index)).ToDictionary(pair => pair.layoutIndex, pair => pair.index);
         Run = null;
         Segments = [];
+        PoolMeans = null;
+        OnPropertyChanged(nameof(IsLevelOfDetail));
         Send(ViewerProtocol.Clear());
+        Send(ViewerProtocol.SetSubset(subset));
         if (recording.Count > 0)
         {
-            Send(ViewerProtocol.PushFrames(0, recording.Frames().ToArray(), recording.BaselineMembrane, recording.RootIds.Count));
+            Send(ViewerProtocol.PushFrames(0, recording.Frames().ToArray(), recording.BaselineMembrane, recording.RootIds.Count, pools));
         }
 
         _currentIndex = 0;
@@ -293,10 +327,14 @@ public sealed class BrainViewerViewModel : INotifyPropertyChanged
     {
         Pause();
         _recording = null;
+        _subset = null;
+        _recordingIndexOfLayout = null;
         Run = null;
         Segments = [];
+        PoolMeans = null;
         _currentIndex = 0;
         Send(ViewerProtocol.Clear());
+        Send(ViewerProtocol.SetSubset(null));
         RaiseFrameProperties();
     }
 
@@ -355,6 +393,16 @@ public sealed class BrainViewerViewModel : INotifyPropertyChanged
         if (!entry.HasPosition)
         {
             text += " · placeholder position";
+        }
+
+        if (FrameCount > 0 && _recordingIndexOfLayout is not null)
+        {
+            if (!_recordingIndexOfLayout.TryGetValue(index, out var recordingIndex))
+            {
+                return text + " · not in the recorded subset";
+            }
+
+            index = recordingIndex;
         }
 
         if (FrameCount > 0)

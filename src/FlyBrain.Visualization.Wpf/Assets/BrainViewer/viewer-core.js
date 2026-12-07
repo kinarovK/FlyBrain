@@ -19,6 +19,11 @@ export const ROLE_STYLES = Object.freeze([
 export const RAMP = Object.freeze({ low: [0.7, 0.3, 1.0], high: [1.0, 0.78, 0.16], flash: [1.0, 1.0, 1.0] });
 
 export const SPIKE_SIZE_FACTOR = 2.5;
+/** Level of detail: neurons outside the recorded subset are drawn with this brightness and size factor. */
+export const DIM_FACTOR = 0.32;
+export const DIM_SIZE_FACTOR = 0.55;
+/** Pool overlay: share of a pool neuron's colour position taken from its pool's mean response. */
+export const POOL_TINT = 0.6;
 export const ACTIVE_SIZE_GAIN = 0.8; // extra size at a fully coloured (|t| = 1) neuron
 
 export function roleStyle(code) {
@@ -93,33 +98,69 @@ export function rampColour(base, t, low = RAMP.low, high = RAMP.high) {
   return [0, 1, 2].map((a) => base[a] + (target[a] - base[a]) * w);
 }
 
+/** Ramp position of a pool neuron: its own position blended with its pool's mean position. */
+export function poolTint(ownT, poolT) {
+  return POOL_TINT * poolT + (1 - POOL_TINT) * ownT;
+}
+
 /**
  * Writes per-point colours (rgb) and sizes for one frame.
- * roles: Uint8Array of role codes; deltas: Float32Array of membrane change (mV) or null for no frame;
+ * roles: Uint8Array of role codes (layout order); deltas: Float32Array of membrane change (mV) or null for no frame;
  * spikes: indices that spiked in this frame; range: {min, max} in mV.
+ * subset (level of detail): Int32Array of layout indices the frame covers, or null when it covers every root.
+ * With a subset, deltas/spikes index into the subset, the subset is drawn as usual and every other root dimmed.
+ * pool: [buyMean, sellMean] in mV for the pool overlay (tints BUY/SELL pool roots), or null.
  */
-export function applyFrame({ roles, deltas, spikes, colours, sizes, range }) {
+export function applyFrame({ roles, deltas, spikes, colours, sizes, range, subset = null, pool = null }) {
   const count = roles.length;
   if (colours.length !== count * 3 || sizes.length !== count) throw new Error("output buffers do not match the root count");
-  if (deltas && deltas.length !== count) throw new Error("frame size does not match the root count");
-  for (let i = 0; i < count; i++) {
+  const covered = subset ? subset.length : count;
+  if (deltas && deltas.length !== covered) throw new Error("frame size does not match the root count");
+  const write = (i, colour, size) => {
+    colours[i * 3] = colour[0];
+    colours[i * 3 + 1] = colour[1];
+    colours[i * 3 + 2] = colour[2];
+    sizes[i] = size;
+  };
+  const poolT = pool ? [normalisedDelta(pool[0], range.min, range.max), normalisedDelta(pool[1], range.min, range.max)] : null;
+  const paintRoot = (i, delta) => {
     const style = roleStyle(roles[i]);
-    const t = deltas ? normalisedDelta(deltas[i], range.min, range.max) : 0;
-    const c = rampColour(style.colour, t);
-    colours[i * 3] = c[0];
-    colours[i * 3 + 1] = c[1];
-    colours[i * 3 + 2] = c[2];
-    sizes[i] = style.size * (1 + ACTIVE_SIZE_GAIN * Math.abs(t));
+    let t = delta === null ? 0 : normalisedDelta(delta, range.min, range.max);
+    if (poolT && roles[i] === ROLE.BUY) t = poolTint(t, poolT[0]);
+    else if (poolT && roles[i] === ROLE.SELL) t = poolTint(t, poolT[1]);
+    write(i, rampColour(style.colour, t), style.size * (1 + ACTIVE_SIZE_GAIN * Math.abs(t)));
+  };
+  if (subset) {
+    for (let i = 0; i < count; i++) {
+      const style = roleStyle(roles[i]);
+      write(i, style.colour.map((v) => v * DIM_FACTOR), style.size * DIM_SIZE_FACTOR);
+    }
+    for (let j = 0; j < subset.length; j++) {
+      const i = subset[j];
+      if (i >= 0 && i < count) paintRoot(i, deltas ? deltas[j] : null);
+    }
+  } else {
+    for (let i = 0; i < count; i++) paintRoot(i, deltas ? deltas[i] : null);
   }
   if (spikes) {
-    for (const i of spikes) {
+    for (const k of spikes) {
+      if (k < 0 || k >= covered) continue;
+      const i = subset ? subset[k] : k;
       if (i < 0 || i >= count) continue;
-      colours[i * 3] = RAMP.flash[0];
-      colours[i * 3 + 1] = RAMP.flash[1];
-      colours[i * 3 + 2] = RAMP.flash[2];
-      sizes[i] = roleStyle(roles[i]).size * SPIKE_SIZE_FACTOR;
+      write(i, RAMP.flash, roleStyle(roles[i]).size * SPIKE_SIZE_FACTOR);
     }
   }
+}
+
+/** Base64 little-endian int32 array (layout indices of a level-of-detail subset). */
+export function decodeInt32(text, expectedCount) {
+  const bytes = decodeBase64(text);
+  if (bytes.length % 4 !== 0) throw new Error(`int32 data has ${bytes.length} bytes`);
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const values = new Int32Array(bytes.length / 4);
+  for (let i = 0; i < values.length; i++) values[i] = view.getInt32(i * 4, true);
+  if (expectedCount !== undefined && values.length !== expectedCount) throw new Error(`expected ${expectedCount} int32 values, got ${values.length}`);
+  return values;
 }
 
 /**
@@ -152,13 +193,18 @@ export function pickNearest(positions, origin, direction, maxDistance) {
 }
 
 /** Tooltip lines for a neuron in the shown frame. */
-export function describeNeuron(layout, index, frame) {
+export function describeNeuron(layout, index, frame, subsetIndexOf = null) {
   const lines = [`root ${layout.ids[index]}`, `${layout.cellTypes[index] || "unknown type"} · ${layout.sides[index] || "side unknown"}`];
   if (layout.hasPosition && !layout.hasPosition[index]) lines.push("placeholder position (no annotation)");
   if (frame) {
-    const delta = frame.deltas ? frame.deltas[index] : 0;
-    lines.push(`Δ membrane ${delta >= 0 ? "+" : ""}${delta.toFixed(4)} mV`);
-    lines.push(frame.spikeSet && frame.spikeSet.has(index) ? "spiked: yes" : "spiked: no");
+    const k = subsetIndexOf ? subsetIndexOf(index) : index;
+    if (k < 0) {
+      lines.push("not in the recorded subset (level of detail)");
+    } else {
+      const delta = frame.deltas ? frame.deltas[k] : 0;
+      lines.push(`Δ membrane ${delta >= 0 ? "+" : ""}${delta.toFixed(4)} mV`);
+      lines.push(frame.spikeSet && frame.spikeSet.has(k) ? "spiked: yes" : "spiked: no");
+    }
   }
   return lines;
 }
@@ -168,9 +214,16 @@ export function isValidMessage(message) {
   return message !== null && typeof message === "object" && message.v === PROTOCOL_VERSION && typeof message.type === "string";
 }
 
-/** Parses a pushFrames frame into {index, step, deltas, spikes, spikeSet}. */
+/** Parses a pushFrames frame into {index, step, deltas, spikes, spikeSet, pool}. rootCount = roots the frame covers. */
 export function decodeFrame(frame, rootCount) {
   const deltas = decodeFloat32(frame.deltaF32, rootCount);
   const spikes = Int32Array.from(frame.spikes ?? []);
-  return { index: frame.index, step: frame.step, deltas, spikes, spikeSet: new Set(spikes) };
+  const pool = Array.isArray(frame.pool) && frame.pool.length === 2 ? [Number(frame.pool[0]), Number(frame.pool[1])] : null;
+  return { index: frame.index, step: frame.step, deltas, spikes, spikeSet: new Set(spikes), pool };
+}
+
+/** Width share (0..1) and colour of a legend bar for a pool mean of meanMv with colour-range half-width rangeMv. */
+export function poolBar(meanMv, rangeMv) {
+  const t = Number.isFinite(meanMv) && rangeMv > 0 ? Math.max(-1, Math.min(1, meanMv / rangeMv)) : 0;
+  return { width: Math.abs(t), colour: t >= 0 ? RAMP.high : RAMP.low };
 }

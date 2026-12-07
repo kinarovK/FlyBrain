@@ -250,7 +250,8 @@ public sealed class TraderBrainSession(IBrainServiceClient client, TraderBrainCo
             _sessionId,
             configuration.ExecutionMode,
             Roles,
-            string.Create(CultureInfo.InvariantCulture, $"{action.ToString().ToUpperInvariant()} · BUY pool {response.BuyScore:+0.0000;-0.0000;0} vs SELL pool {response.SellScore:+0.0000;-0.0000;0} (pool mean score, dead zone ±{configuration.Decision.DeadZoneFraction * response.Scale:0.0000})"));
+            string.Create(CultureInfo.InvariantCulture, $"{action.ToString().ToUpperInvariant()} · BUY pool {response.BuyScore:+0.0000;-0.0000;0} vs SELL pool {response.SellScore:+0.0000;-0.0000;0} (pool mean score, dead zone ±{configuration.Decision.DeadZoneFraction * response.Scale:0.0000})"),
+            configuration.Decision.SpikeWeightMillivolts);
         return new BrainMarketEvaluation(tokens.ToArray(), action, response, spikes, maxDelta, false, stopwatch.Elapsed, recording);
     }
 

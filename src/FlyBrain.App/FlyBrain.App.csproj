@@ -17,6 +17,7 @@
     <ProjectReference Include="..\Topo.Module\Topo.Module.csproj" />
     <ProjectReference Include="..\Trader.Module\Trader.Module.csproj" />
     <ProjectReference Include="..\FlyBrain.Visualization.Wpf\FlyBrain.Visualization.Wpf.csproj" />
+    <ProjectReference Include="..\FlyBrain.Exploration\FlyBrain.Exploration.csproj" />
   </ItemGroup>
 
   <ItemGroup>

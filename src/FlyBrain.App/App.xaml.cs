@@ -3,7 +3,9 @@ using System.Windows;
 using FlyBrain.App.ViewModels;
 using FlyBrain.BrainClient;
 using FlyBrain.BrainHost;
+using System.IO;
 using FlyBrain.Common;
+using FlyBrain.Exploration;
 using FlyBrain.Visualization.Viewer;
 
 namespace FlyBrain.App;
@@ -47,7 +49,7 @@ public partial class App : Application
             action => Dispatcher.BeginInvoke(action),
             setup,
             question => MessageBox.Show(question, "FlyBrain setup", MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes,
-            new BrainViewViewModel(client, action => Dispatcher.BeginInvoke(action), LayoutDiskCache.CreateDefault()));
+            CreateBrainView(client, repositoryRoot));
         var window = new MainWindow(shell);
         MainWindow = window;
         window.Show();
@@ -63,6 +65,19 @@ public partial class App : Application
         {
             await shell.ToggleBrainAsync();
         }
+    }
+
+    /// <summary>BRAIN VIEW with the layout disk cache and, when the presets file exists, the EXPLORE sandbox.</summary>
+    private BrainViewViewModel CreateBrainView(IBrainServiceClient client, string? repositoryRoot)
+    {
+        var layoutCache = LayoutDiskCache.CreateDefault();
+        ExploreViewModel? explore = null;
+        if (repositoryRoot is not null && File.Exists(ExplorationPresetFile.DefaultPath(repositoryRoot)))
+        {
+            explore = new ExploreViewModel(client, ExplorationPresetFile.LoadFromFile(ExplorationPresetFile.DefaultPath(repositoryRoot)), layoutCache, repositoryRoot);
+        }
+
+        return new BrainViewViewModel(client, action => Dispatcher.BeginInvoke(action), layoutCache) { Explore = explore };
     }
 
     private static bool IsEnabled(string? value) =>

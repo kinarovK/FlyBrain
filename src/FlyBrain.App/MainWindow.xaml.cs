@@ -2,6 +2,8 @@ using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
 using FlyBrain.App.ViewModels;
+using System.IO;
+using FlyBrain.Visualization.Recording;
 using FlyBrain.Visualization.Wpf;
 
 namespace FlyBrain.App;
@@ -22,6 +24,11 @@ public partial class MainWindow : Window
         DataContext = shell;
         if (shell.BrainView is { } brainView)
         {
+            if (brainView.Explore is null)
+            {
+                ExploreTab.Visibility = Visibility.Collapsed;
+            }
+
             brainView.PropertyChanged += OnBrainViewPropertyChanged;
             ApplyBrainView(brainView.IsOpen);
         }
@@ -56,6 +63,77 @@ public partial class MainWindow : Window
             // Deferred: when the shell was already disposed the await completes synchronously, and WPF
             // rejects Close() while the window is still inside Closing.
             _ = Dispatcher.BeginInvoke(Close);
+        }
+    }
+
+    private void OnBrainViewTabChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (ReferenceEquals(e.OriginalSource, BrainViewTabs) && _shell.BrainView is { } brainView)
+        {
+            brainView.IsExploreActive = BrainViewTabs.SelectedItem == ExploreTab;
+        }
+    }
+
+    private async void OnSnapshot(object sender, RoutedEventArgs e)
+    {
+        if (_shell.BrainView is not { } brainView || BrainViewPanel is null)
+        {
+            return;
+        }
+
+        try
+        {
+            Directory.CreateDirectory(brainView.ExportFolder);
+            var stem = brainView.Viewer?.Run is { } run ? RecordedRunExport.FileStem(run, DateTimeOffset.Now) : $"flybrain-{DateTime.Now:yyyyMMdd-HHmmss}-view";
+            var path = Path.Combine(brainView.ExportFolder, stem + ".png");
+            bool captured;
+            using (var stream = File.Create(path))
+            {
+                captured = await BrainViewPanel.ViewerControl.CaptureSnapshotAsync(stream);
+            }
+
+            if (!captured)
+            {
+                File.Delete(path);
+            }
+
+            brainView.ExportStatus = captured ? $"Saved {Path.GetFileName(path)}" : "The 3D view is not running; nothing captured.";
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidOperationException)
+        {
+            brainView.ExportStatus = $"Snapshot failed: {exception.Message}";
+        }
+    }
+
+    private void OnExportJson(object sender, RoutedEventArgs e)
+    {
+        if (_shell.BrainView is not { } brainView)
+        {
+            return;
+        }
+
+        try
+        {
+            brainView.ExportRunJson();
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            brainView.ExportStatus = $"Export failed: {exception.Message}";
+        }
+    }
+
+    private void OnChooseExportFolder(object sender, RoutedEventArgs e)
+    {
+        if (_shell.BrainView is not { } brainView)
+        {
+            return;
+        }
+
+        Directory.CreateDirectory(brainView.ExportFolder);
+        var dialog = new Microsoft.Win32.OpenFolderDialog { Title = "Export folder for BRAIN VIEW snapshots and runs", InitialDirectory = brainView.ExportFolder };
+        if (dialog.ShowDialog(this) == true)
+        {
+            brainView.ExportFolder = dialog.FolderName;
         }
     }
 

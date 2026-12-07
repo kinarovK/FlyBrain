@@ -152,7 +152,9 @@ public sealed class BrainViewViewModelTests
     }
 
     [Fact]
-    public async Task HoldMode_PlaysTheCurrentRunToItsEndBeforeTakingTheNewestWaitingRun()
+    public void HoldMode_PlaysTheCurrentRunToItsEndBeforeTakingTheNewestWaitingRun() => FlyBrain.TestSupport.SingleThreadContext.Run(HoldModeAsync);
+
+    private static async Task HoldModeAsync()
     {
         var (brainView, _, _) = Create(TimeSpan.FromSeconds(1), _ => new TaskCompletionSource().Task); // follow delay never ends
         var source = new FakeSourceModule("trader");
@@ -170,13 +172,13 @@ public sealed class BrainViewViewModelTests
         viewer.HandlePageMessage("""{"v":1,"type":"frameShown","index":1,"step":2}""");
         Assert.Equal("R+", viewer.Run!.Labels); // still holding
         viewer.HandlePageMessage("""{"v":1,"type":"frameShown","index":2,"step":3}""");
-        await WaitUntil(() => viewer.Run!.Labels == "R0");
+        await WaitUntil(() => viewer.Run?.Labels == "R0");
         Assert.Equal("R0", viewer.Run!.Labels); // R- was dropped
 
         // Switching back to follow-latest releases a held run at once.
         source.Publish(Run("s1", ("R++", 3)));
         brainView.PresentationMode = RunPresentationMode.FollowLatest;
-        await WaitUntil(() => viewer.Run!.Labels == "R++");
+        await WaitUntil(() => viewer.Run?.Labels == "R++");
     }
 
     [Fact]

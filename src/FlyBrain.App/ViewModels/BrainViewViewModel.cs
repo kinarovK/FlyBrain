@@ -1,6 +1,8 @@
 using System.Globalization;
 using System.Net.Http;
+using System.IO;
 using FlyBrain.BrainClient;
+using FlyBrain.Exploration;
 using FlyBrain.Modules;
 using FlyBrain.Visualization.Recording;
 using FlyBrain.Visualization.Viewer;
@@ -44,6 +46,11 @@ public sealed class BrainViewViewModel : ObservableObject
     private string _status = "Open BRAIN VIEW, then run an evaluation.";
     private string? _runDescription;
     private RunPresentationMode _presentationMode = RunPresentationMode.FollowLatest;
+    private bool _isExploreActive;
+    private IBrainActivitySource? _moduleSource;
+    private string? _moduleName;
+    private string _exportFolder = RecordedRunExport.DefaultFolder;
+    private string? _exportStatus;
     private TaskCompletionSource? _holdWait;
 
     public BrainViewViewModel(
@@ -82,6 +89,11 @@ public sealed class BrainViewViewModel : ObservableObject
             }
 
             UpdateRecording();
+            if (!value && Explore is not null && IsExploreActive)
+            {
+                _ = Explore.ReleaseAsync(); // closing the panel deletes the sandbox session
+            }
+
             if (value && _source?.LatestRun is { } latest)
             {
                 Enqueue(latest);
@@ -145,6 +157,13 @@ public sealed class BrainViewViewModel : ObservableObject
     public void AttachViewer(BrainViewerViewModel viewer)
     {
         Viewer = viewer ?? throw new ArgumentNullException(nameof(viewer));
+        viewer.PageMessageReceived += (_, message) =>
+        {
+            if (message.Type == ViewerProtocol.Types.NeuronClicked && message.RootId is { } root && Explore is { } explore)
+            {
+                explore.ClickedRootId = root; // "use clicked neuron" for single-root explorations
+            }
+        };
         _shownLayoutSession = null;
         if (IsOpen && (_pending ?? _source?.LatestRun) is { } run)
         {
@@ -152,7 +171,82 @@ public sealed class BrainViewViewModel : ObservableObject
         }
     }
 
+    /// <summary>The EXPLORE sandbox (null when presets are unavailable).</summary>
+    public ExploreViewModel? Explore { get; init; }
+
+    /// <summary>
+    /// The EXPLORE tab is selected: the view follows the sandbox instead of the module, whose recording is off.
+    /// Leaving the tab deletes the sandbox session.
+    /// </summary>
+    public bool IsExploreActive
+    {
+        get => _isExploreActive;
+        set
+        {
+            if (Explore is null || !Set(ref _isExploreActive, value))
+            {
+                return;
+            }
+
+            if (value)
+            {
+                SetActiveSource(Explore, "Explore");
+            }
+            else
+            {
+                SetActiveSource(_moduleSource, _moduleName);
+                _ = Explore.ReleaseAsync();
+            }
+        }
+    }
+
     /// <summary>Called by the shell when the visible module changes (null when it is not an activity source).</summary>
+    public void SetModuleSource(IBrainActivitySource? source, string? displayName = null)
+    {
+        _moduleSource = source;
+        _moduleName = displayName;
+        if (!IsExploreActive)
+        {
+            SetActiveSource(source, displayName);
+        }
+    }
+
+    /// <summary>Folder for PNG and JSON exports (default Documents\FlyBrain\exports).</summary>
+    public string ExportFolder { get => _exportFolder; set => Set(ref _exportFolder, string.IsNullOrWhiteSpace(value) ? RecordedRunExport.DefaultFolder : value); }
+
+    /// <summary>Result of the last export (file paths or the error).</summary>
+    public string? ExportStatus { get => _exportStatus; set => Set(ref _exportStatus, value); }
+
+    /// <summary>Writes the shown run as JSON (with provenance) into <see cref="ExportFolder"/>; returns the path, or null without a run.</summary>
+    public string? ExportRunJson(DateTimeOffset? now = null)
+    {
+        var run = _viewer?.Run;
+        if (run is null)
+        {
+            ExportStatus = "Nothing to export: show a run first.";
+            return null;
+        }
+
+        var time = now ?? DateTimeOffset.Now;
+        Directory.CreateDirectory(ExportFolder);
+        var path = Path.Combine(ExportFolder, RecordedRunExport.FileStem(run, time) + ".json");
+        var provenance = new Dictionary<string, object?>
+        {
+            ["source"] = IsExploreActive ? "EXPLORE sandbox" : _sourceName,
+            ["preset"] = IsExploreActive ? Explore?.LastResult?.Plan.Preset : null,
+            ["hops"] = IsExploreActive ? Explore?.LastResult?.Hops : null,
+            ["hop_source"] = IsExploreActive ? Explore?.LastResult?.HopSource : null,
+        };
+        using (var stream = File.Create(path))
+        {
+            RecordedRunExport.Write(run, stream, provenance, time);
+        }
+
+        ExportStatus = $"Exported {Path.GetFileName(path)}";
+        return path;
+    }
+
+    /// <summary>Activates a source directly (tests and the shell's EXPLORE tab use <see cref="SetModuleSource"/> / <see cref="IsExploreActive"/>).</summary>
     public void SetActiveSource(IBrainActivitySource? source, string? displayName = null)
     {
         if (ReferenceEquals(source, _source))
@@ -187,6 +281,11 @@ public sealed class BrainViewViewModel : ObservableObject
     /// <summary>Called by the shell when the brain stops: sessions are gone, so are their layouts.</summary>
     public void OnBrainStopped()
     {
+        if (Explore is not null)
+        {
+            _ = Explore.ReleaseAsync(); // the sandbox session is gone with the brain
+        }
+
         _layouts.Clear();
         Raise(nameof(CachedLayoutCount));
         ClearView("Brain is off.");

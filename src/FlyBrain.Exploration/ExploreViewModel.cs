@@ -208,7 +208,8 @@ public sealed class ExploreViewModel : ObservableObject, IBrainActivitySource, I
 
         _cancellation = new CancellationTokenSource();
         IsRunning = true;
-        var progress = new Progress<string>(message => Status = message);
+        // Progress callbacks are posted; late ones must not overwrite the final status.
+        var progress = new Progress<string>(message => { if (IsRunning) { Status = message; } });
         try
         {
             var preset = CurrentPreset();

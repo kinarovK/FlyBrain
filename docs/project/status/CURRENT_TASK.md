@@ -10,4 +10,4 @@ Sprint status:
 - V1 activity frames — done 2026-12-03
 - V2 3D viewer control — done 2026-12-05
 - V3 viewer in the app — done 2026-12-06
-- V4 visible propagation and whole brain — next
+- V4 visible propagation and whole brain — in progress

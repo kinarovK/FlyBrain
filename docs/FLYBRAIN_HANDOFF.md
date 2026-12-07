@@ -69,7 +69,7 @@ FlyBrain.App (WPF shell)
 dotnet build FlyBrain.sln
 dotnet test FlyBrain.sln
 .\.venv\Scripts\python.exe -m pytest tests\python -q -p no:cacheprovider
-dotnet run --project src\FlyBrain.App          # GUI; BRAIN VIEW button = 3D replay of Topo/Trader evaluations (docs/brain-viewer.md)
+dotnet run --project src\FlyBrain.App          # GUI; BRAIN VIEW = 3D replay of Topo/Trader runs, EXPLORE = stimulus sandbox (docs/brain-viewer.md)
 dotnet run --project src\FlyBrain.App -- --viewer-demo   # 3D brain view of a recorded Topo token (docs/brain-viewer.md)
 dotnet run --project src\Topo.Experiments      # long Topo Phase 9 benchmark (brain must be running)
 ```
@@ -98,6 +98,8 @@ and the FlyTrader real-data scripts in `docs/PROJECT_HANDOFF.md`.
 | `FLYBRAIN_AUTOSTART` | `1` starts the brain when the app opens (same as `--start-brain`). |
 | `FLYBRAIN_UI` | `1` enables the WebView2 UI smoke tests (set by the gate in an interactive session; also needs `FLYBRAIN_REAL=1`). |
 | `FLYBRAIN_UI_BENCH` | `1` (with `FLYBRAIN_UI=1`) runs the 3D viewer frame-rate benchmark. |
+| `FLYBRAIN_UI_VISIBLE` | `1` shows the window of the whole-brain fps UI test (off-screen by default). |
+| `FLYBRAIN_GATE_MEASUREMENTS` | Set by the gate: file that performance tests append to; copied into the gate report's Measurements section. |
 
 ## Superseded rules
 

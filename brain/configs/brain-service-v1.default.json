@@ -14,5 +14,6 @@
   "eager_whole_domain": false,
   "max_layout_page": 4096,
   "max_record_frames": 512,
-  "max_record_roots": 20000
+  "max_record_roots": 20000,
+  "max_record_snapshot_mb": 512
 }

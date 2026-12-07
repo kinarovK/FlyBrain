@@ -11,7 +11,7 @@ import numpy as np
 from brain_service.config import ServiceConfig
 from brain_service.errors import ServiceError
 from brain_service.runtime import BrainRuntime, PreparedDomain
-from brain_service.schemas import RecordingRequest
+from brain_service.schemas import RecordingRequest, TopChangedRoots
 from scripts.neural_dynamics import DynamicState, advance_dynamic_state, evaluate_safety, initialize_dynamic_state
 
 
@@ -45,6 +45,31 @@ class RecordingPlan:
     locals: np.ndarray
     membrane: bool
     spikes: bool
+    selection: str = "session"
+    top_changed: int | None = None
+
+
+def select_top_changed(root_ids: np.ndarray, spiked: np.ndarray, max_abs_change: np.ndarray, k: int) -> np.ndarray:
+    """Local indices of the k most changed roots, returned in ascending root-ID order.
+
+    Ranking: roots that spiked come first, then the largest absolute membrane change
+    from the baseline at any frame; ties break by ascending root ID. Deterministic.
+    """
+    order = np.lexsort((root_ids, -max_abs_change.astype(np.float64), ~spiked.astype(bool)))
+    chosen = order[: min(k, root_ids.size)]
+    return chosen[np.argsort(root_ids[chosen], kind="stable")]
+
+
+def positions_checksum(metadata: dict) -> str:
+    """SHA-256 over the positions-v1 file checksums (stable key for client layout caches)."""
+    import hashlib
+    import json
+    files = {name: record.get("sha256") for name, record in sorted(metadata.get("files", {}).items())}
+    return hashlib.sha256(json.dumps(files, sort_keys=True).encode("utf-8")).hexdigest()
+
+
+def _i8_b64(values: np.ndarray) -> str:
+    return _b64(np.clip(values, -1, 127), "<i1")
 
 
 @dataclass
@@ -159,7 +184,37 @@ class SessionManager:
             }
             for root_id, index, point, flag in zip(root_ids, indices, xyz, has_position)
         ]
-        return {"session_id": session.session_id, "offset": offset, "limit": limit, "returned_count": len(entries), "total_root_count": int(session.sorted_root_ids.size), "coordinate_unit": "um", "entries": entries}
+        return {"session_id": session.session_id, "offset": offset, "limit": limit, "returned_count": len(entries), "total_root_count": int(session.sorted_root_ids.size), "coordinate_unit": "um", "positions_checksum": positions_checksum(positions.metadata), "entries": entries}
+
+    def read_hops(self, session_id: str, source_root_ids: list[int], max_hops: int) -> dict:
+        """Directed synaptic distance from the source roots (read-only graph query, no state change)."""
+        if len(source_root_ids) > self.config.max_stimulus_entries:
+            raise ServiceError("RESOURCE_LIMIT_EXCEEDED", "Hop source list exceeds the configured limit.", 429, {"max_stimulus_entries": self.config.max_stimulus_entries})
+        session = self.get(session_id)
+        domain = session.domain
+        sources = []
+        for root_id in source_root_ids:
+            local = domain.root_to_local.get(root_id)
+            if local is None:
+                raise ServiceError("UNKNOWN_ROOT_ID", "Hop source root is not in this session domain.", 404, {"root_id": root_id})
+            sources.append(local)
+        size = int(domain.root_ids.size)
+        hops = np.full(size, -1, dtype=np.int16)
+        hops[sources] = 0
+        frontier = np.zeros(size, dtype=np.float64); frontier[sources] = 1.0
+        # matrix[source, target]: the engine applies matrix.T @ spikes, so targets of a frontier are matrix.T @ frontier.
+        transposed = domain.matrix.T.tocsr()
+        for distance in range(1, max_hops + 1):
+            reached = np.asarray(transposed @ frontier).reshape(-1) != 0
+            new = reached & (hops < 0)
+            if not new.any():
+                break
+            hops[new] = distance
+            frontier = new.astype(np.float64)
+        order = np.argsort(domain.root_ids, kind="stable")  # local indices in GET .../roots order
+        counts = [int((hops == d).sum()) for d in range(max_hops + 1)]
+        domain_hops = None if domain.hop is None else _i8_b64(domain.hop[order])
+        return {"session_id": session_id, "root_ids_order": "session", "max_hops": max_hops, "graph_hops_i8_b64": _i8_b64(hops[order]), "hop_counts": counts, "domain_hops_i8_b64": domain_hops}
 
     def read_batch_readout(self, session_id: str, root_ids: list[int]) -> dict:
         if len(root_ids) > self.config.max_stimulus_entries:
@@ -202,6 +257,18 @@ class SessionManager:
         frame_count = -(-steps // record.every_steps)
         if frame_count > self.config.max_record_frames:
             raise ServiceError("RECORDING_LIMIT_EXCEEDED", "Recording would produce more frames than the configured limit.", 422, {"frames": frame_count, "max_record_frames": self.config.max_record_frames})
+        membrane, spikes = "membrane" in record.fields, "spikes" in record.fields
+        if isinstance(record.roots, TopChangedRoots):
+            k = record.roots.top_changed
+            if k > self.config.max_record_roots:
+                raise ServiceError("RECORDING_LIMIT_EXCEEDED", "Recording covers more roots than the configured limit.", 422, {"roots": k, "max_record_roots": self.config.max_record_roots})
+            domain_size = int(session.domain.root_ids.size)
+            # Membrane float32 + per-chunk spike count uint16 for every domain root and frame.
+            snapshot_bytes = frame_count * domain_size * 6
+            limit_bytes = self.config.max_record_snapshot_mb * 1024 * 1024
+            if snapshot_bytes > limit_bytes:
+                raise ServiceError("RECORDING_LIMIT_EXCEEDED", "A top_changed recording would keep more snapshot memory than the configured limit.", 422, {"snapshot_mb": round(snapshot_bytes / 1048576, 1), "max_record_snapshot_mb": self.config.max_record_snapshot_mb})
+            return RecordingPlan(record.every_steps, [], np.empty(0, dtype=np.int64), membrane, spikes, "top_changed", min(k, domain_size))
         if record.roots == "session":
             root_ids = session.sorted_root_ids
         else:
@@ -214,7 +281,7 @@ class SessionManager:
             if local is None:
                 raise ServiceError("UNKNOWN_ROOT_ID", "Recording root is not in this session domain.", 404, {"root_id": int(root_id)})
             locals_.append(local)
-        return RecordingPlan(record.every_steps, "session" if record.roots == "session" else [int(root) for root in root_ids], np.asarray(locals_, dtype=np.int64), "membrane" in record.fields, "spikes" in record.fields)
+        return RecordingPlan(record.every_steps, "session" if record.roots == "session" else [int(root) for root in root_ids], np.asarray(locals_, dtype=np.int64), membrane, spikes, "session" if record.roots == "session" else "list")
 
     def step(self, session_id: str, steps: int, stimulus: list[tuple[int, float]], max_events: int, record: RecordingRequest | None = None) -> dict:
         if steps > self.config.max_steps_per_request:
@@ -269,23 +336,7 @@ class SessionManager:
             if plan is None:
                 advance(steps)
             else:
-                recording = {"every_steps": plan.every_steps, "root_ids_order": plan.root_ids_order, "recorded_root_count": int(plan.locals.size), "fields": [name for name, wanted in (("membrane", plan.membrane), ("spikes", plan.spikes)) if wanted], "membrane_unit": "mV", "membrane_encoding": MEMBRANE_ENCODING, "membrane_baseline_encoding": MEMBRANE_BASELINE_ENCODING, "baseline_step": start_step, "baseline_membrane_f32_b64": None, "frames": []}
-                # The delta reference is the float32 baseline the client receives, so
-                # baseline + delta reconstructs the membrane without float32 offset error.
-                baseline = session.state.membrane[plan.locals].astype(np.float32).astype(np.float64) if plan.membrane else None
-                if baseline is not None:
-                    recording["baseline_membrane_f32_b64"] = encode_baseline(baseline)
-                done = 0
-                while done < steps:
-                    chunk = min(plan.every_steps, steps - done)
-                    before = request_counts[plan.locals].copy() if plan.spikes else None
-                    advance(chunk); done += chunk
-                    frame: dict = {"step": session.state.step}
-                    if plan.membrane:
-                        frame["membrane_delta_f16_b64"] = encode_delta(session.state.membrane[plan.locals], baseline)
-                    if plan.spikes:
-                        frame["spike_indices"] = np.flatnonzero(request_counts[plan.locals] != before).tolist()
-                    recording["frames"].append(frame)
+                recording = self._record(session, plan, steps, start_step, advance, lambda: request_counts)
             total_request_spikes = int(request_counts.sum(dtype=np.uint64))
             active = np.flatnonzero(request_counts > 0); dt = float(session.domain.phase4_config["lif"]["dt_ms"])
             response = {"session_id": session_id, "starting_step": start_step, "ending_step": session.state.step, "simulated_ms": steps * dt, "steps_executed": session.state.step - start_step, "total_spikes": total_request_spikes, "unique_spiking_neurons": int(active.size), "active_fraction": float(active.size / session.domain.root_ids.size), "peak_simultaneous_spike_count": peak_count, "peak_simultaneous_spike_fraction": float(peak_count / session.domain.root_ids.size), "safety_status": session.safety_status, "events": [{"step": step, "root_id": int(session.domain.root_ids[index])} for step, index in zip(event_steps, event_neurons)], "events_truncated": total_request_spikes > len(event_steps), "returned_event_count": len(event_steps), "engine_wall_seconds": time.perf_counter() - started}
@@ -296,6 +347,62 @@ class SessionManager:
             if whole_acquired:
                 self._whole_operation_lock.release()
             session.lock.release()
+
+
+    def _record(self, session: BrainSession, plan: RecordingPlan, steps: int, start_step: int, advance, counts) -> dict:
+        """Run ``steps`` in chunks of ``plan.every_steps`` through ``advance`` and build the recording.
+
+        Recording only observes the state between chunks; every step still goes
+        through the shared engine seam, so the dynamics are the same as unrecorded.
+        """
+        top_changed = plan.selection == "top_changed"
+        membrane_snapshots: list[np.ndarray] = []
+        spike_snapshots: list[np.ndarray] = []
+        frame_steps: list[int] = []
+        if top_changed:
+            # Keep whole-domain snapshots (bounded by max_record_snapshot_mb) and pick the roots afterwards.
+            baseline_full = session.state.membrane.astype(np.float32)
+            max_abs_change = np.zeros(baseline_full.size, dtype=np.float32)
+        else:
+            # The delta reference is the float32 baseline the client receives, so
+            # baseline + delta reconstructs the membrane without float32 offset error.
+            baseline = session.state.membrane[plan.locals].astype(np.float32).astype(np.float64) if plan.membrane else None
+        done = 0
+        while done < steps:
+            chunk = min(plan.every_steps, steps - done)
+            before = counts().copy()
+            advance(chunk); done += chunk
+            frame_steps.append(session.state.step)
+            chunk_counts = counts() - before
+            if top_changed:
+                snapshot = session.state.membrane.astype(np.float32)
+                np.maximum(max_abs_change, np.abs(snapshot - baseline_full), out=max_abs_change)
+                membrane_snapshots.append(snapshot)
+                spike_snapshots.append(np.minimum(chunk_counts, np.iinfo(np.uint16).max).astype(np.uint16))
+            else:
+                membrane_snapshots.append(session.state.membrane[plan.locals].copy() if plan.membrane else np.empty(0))
+                spike_snapshots.append(chunk_counts[plan.locals].astype(np.uint32))
+        if top_changed:
+            locals_ = select_top_changed(session.domain.root_ids, counts() > 0, max_abs_change, int(plan.top_changed or 0))
+            root_ids_order: str | list[int] = [int(root) for root in session.domain.root_ids[locals_]]
+            baseline = baseline_full[locals_].astype(np.float64) if plan.membrane else None
+            membrane_frames = [snapshot[locals_] for snapshot in membrane_snapshots]
+            spike_frames = [snapshot[locals_] for snapshot in spike_snapshots]
+        else:
+            locals_, root_ids_order = plan.locals, plan.root_ids_order
+            membrane_frames, spike_frames = membrane_snapshots, spike_snapshots
+        recording: dict = {"every_steps": plan.every_steps, "root_ids_order": root_ids_order, "roots_selection": plan.selection, "recorded_root_count": int(locals_.size), "fields": [name for name, wanted in (("membrane", plan.membrane), ("spikes", plan.spikes)) if wanted], "membrane_unit": "mV", "membrane_encoding": MEMBRANE_ENCODING, "membrane_baseline_encoding": MEMBRANE_BASELINE_ENCODING, "baseline_step": start_step, "baseline_membrane_f32_b64": None if baseline is None else encode_baseline(baseline), "frames": []}
+        for step, membrane, chunk_counts in zip(frame_steps, membrane_frames, spike_frames):
+            frame: dict = {"step": step}
+            if plan.membrane:
+                frame["membrane_delta_f16_b64"] = encode_delta(membrane.astype(np.float64), baseline)
+            if plan.spikes:
+                indices = np.flatnonzero(chunk_counts)
+                frame["spike_indices"] = indices.tolist()
+                if plan.every_steps > 1:
+                    frame["spike_counts"] = chunk_counts[indices].astype(int).tolist()
+            recording["frames"].append(frame)
+        return recording
 
     def close(self) -> None:
         with self._registry_lock:

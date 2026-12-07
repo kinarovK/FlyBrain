@@ -14,6 +14,16 @@ namespace FlyBrain.App.ViewModels;
 /// <see cref="MinimumRunInterval"/> are coalesced (the latest wins). Switching modules or stopping the brain clears
 /// the view. The 3D page itself is driven through <see cref="BrainViewerViewModel"/>, attached by the view.
 /// </summary>
+/// <summary>How BRAIN VIEW treats runs that arrive while one is playing (e.g. a Trader replay).</summary>
+public enum RunPresentationMode
+{
+    /// <summary>Show the newest run (at most every <see cref="BrainViewViewModel.MinimumRunInterval"/>); intermediate runs are dropped.</summary>
+    FollowLatest,
+
+    /// <summary>Play the shown run to its last frame before taking the newest waiting run.</summary>
+    Hold,
+}
+
 public sealed class BrainViewViewModel : ObservableObject
 {
     public static readonly TimeSpan DefaultMinimumRunInterval = TimeSpan.FromSeconds(1.5);
@@ -33,6 +43,8 @@ public sealed class BrainViewViewModel : ObservableObject
     private bool _isOpen;
     private string _status = "Open BRAIN VIEW, then run an evaluation.";
     private string? _runDescription;
+    private RunPresentationMode _presentationMode = RunPresentationMode.FollowLatest;
+    private TaskCompletionSource? _holdWait;
 
     public BrainViewViewModel(
         Func<string, CancellationToken, Task<IReadOnlyList<NeuronLayoutEntry>>> loadLayout,
@@ -82,6 +94,39 @@ public sealed class BrainViewViewModel : ObservableObject
 
     public IBrainActivitySource? ActiveSource => _source;
 
+    public RunPresentationMode PresentationMode
+    {
+        get => _presentationMode;
+        set
+        {
+            if (Set(ref _presentationMode, value) && value == RunPresentationMode.FollowLatest)
+            {
+                _holdWait?.TrySetResult(); // stop holding the current run
+            }
+        }
+    }
+
+    public IReadOnlyList<RunPresentationMode> PresentationModes { get; } = Enum.GetValues<RunPresentationMode>();
+
+    /// <summary>True when the active module records searches (Topo); the panel then offers <see cref="SearchRecording"/>.</summary>
+    public bool SupportsSearchRecording => _source is ISearchRecordingOptions;
+
+    public IReadOnlyList<SearchRecordingMode> SearchRecordingModes { get; } = Enum.GetValues<SearchRecordingMode>();
+
+    /// <summary>Search recording of the active module (only improvements by default).</summary>
+    public SearchRecordingMode SearchRecording
+    {
+        get => (_source as ISearchRecordingOptions)?.SearchRecording ?? SearchRecordingMode.OnlyImprovements;
+        set
+        {
+            if (_source is ISearchRecordingOptions options && options.SearchRecording != value)
+            {
+                options.SearchRecording = value;
+                Raise();
+            }
+        }
+    }
+
     public string Status { get => _status; private set => Set(ref _status, value); }
 
     /// <summary>Title, segment labels, size and result of the shown run, or null.</summary>
@@ -122,6 +167,8 @@ public sealed class BrainViewViewModel : ObservableObject
         _layouts.Clear();
         Raise(nameof(CachedLayoutCount));
         Raise(nameof(ActiveSource));
+        Raise(nameof(SupportsSearchRecording));
+        Raise(nameof(SearchRecording));
         if (source is not null)
         {
             source.RecordedRunAvailable += OnRecordedRunAvailable;
@@ -153,6 +200,7 @@ public sealed class BrainViewViewModel : ObservableObject
     {
         _generation++;
         _pending = null;
+        _holdWait?.TrySetResult();
         RunDescription = null;
         Status = status;
         if (_viewer is not null)
@@ -196,8 +244,12 @@ public sealed class BrainViewViewModel : ObservableObject
             while (_viewer is not null && _pending is { } run)
             {
                 _pending = null;
-                await ShowAsync(run, _generation);
-                if (MinimumRunInterval > TimeSpan.Zero)
+                var shown = await ShowAsync(run, _generation);
+                if (shown && PresentationMode == RunPresentationMode.Hold)
+                {
+                    await WaitForPlaybackEndAsync();
+                }
+                else if (MinimumRunInterval > TimeSpan.Zero)
                 {
                     // Give each shown run some screen time; runs arriving meanwhile replace each other.
                     await _delay(MinimumRunInterval);
@@ -210,7 +262,39 @@ public sealed class BrainViewViewModel : ObservableObject
         }
     }
 
-    private async Task ShowAsync(RecordedRun run, int generation)
+    /// <summary>Hold mode: completes when the viewer has shown the last frame, was paused or cleared (or after a safety timeout).</summary>
+    private async Task WaitForPlaybackEndAsync()
+    {
+        var viewer = _viewer;
+        if (viewer is null || viewer.FrameCount <= 1)
+        {
+            return;
+        }
+
+        var wait = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _holdWait = wait;
+        void Check(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+        {
+            if (viewer.CurrentIndex >= viewer.MaxFrameIndex || !viewer.IsPlaying)
+            {
+                wait.TrySetResult();
+            }
+        }
+
+        viewer.PropertyChanged += Check;
+        try
+        {
+            var timeout = TimeSpan.FromSeconds((viewer.FrameCount / viewer.FramesPerSecond) + 5);
+            await Task.WhenAny(wait.Task, _delay(timeout));
+        }
+        finally
+        {
+            viewer.PropertyChanged -= Check;
+            _holdWait = null;
+        }
+    }
+
+    private async Task<bool> ShowAsync(RecordedRun run, int generation)
     {
         var viewer = _viewer!;
         try
@@ -221,7 +305,7 @@ public sealed class BrainViewViewModel : ObservableObject
                 layout = await _loadLayout(run.SessionId, CancellationToken.None);
                 if (generation != _generation)
                 {
-                    return; // cleared while loading
+                    return false; // cleared while loading
                 }
 
                 _layouts[run.SessionId] = layout;
@@ -230,14 +314,14 @@ public sealed class BrainViewViewModel : ObservableObject
 
             if (generation != _generation)
             {
-                return;
+                return false;
             }
 
             var layoutRoots = layout.Select(entry => entry.RootId).ToHashSet();
             if (!run.RootIds.All(layoutRoots.Contains))
             {
                 Status = "The recorded neurons do not match the session layout.";
-                return;
+                return false;
             }
 
             if (!string.Equals(_shownLayoutSession, run.SessionId, StringComparison.Ordinal) || viewer.Layout is null)
@@ -253,10 +337,12 @@ public sealed class BrainViewViewModel : ObservableObject
             Status = _sourceName.Length == 0 || run.Title.StartsWith(_sourceName, StringComparison.OrdinalIgnoreCase)
                 ? run.Title
                 : $"{_sourceName}: {run.Title}";
+            return true;
         }
         catch (Exception exception) when (exception is BrainServiceException or HttpRequestException or InvalidOperationException or ArgumentException)
         {
             Status = $"Brain view: {exception.Message}";
+            return false;
         }
     }
 

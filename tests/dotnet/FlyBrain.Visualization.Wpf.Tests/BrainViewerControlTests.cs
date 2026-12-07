@@ -115,6 +115,79 @@ public sealed class BrainViewerControlTests(ITestOutputHelper output)
         File.WriteAllLines(Path.Combine(Path.GetTempPath(), "flybrain-viewer-benchmark.txt"), lines);
     }
 
+    /// <summary>
+    /// Sprint V4 UI smoke (FLYBRAIN_REAL=1, FLYBRAIN_UI=1): the real whole-brain positions (139,255 roots, layout
+    /// disk cache) dimmed, a 20,000-root level-of-detail subset bright, and the frame rate of a 4 s camera orbit.
+    /// The fps goes to the gate report. Off-screen by default; FLYBRAIN_UI_VISIBLE=1 shows the window.
+    /// </summary>
+    [Fact]
+    [Trait("Category", "Integration")]
+    public void WholeBrainPositions_RenderWithTheLevelOfDetailSubset()
+    {
+        if (!RealBrainGate.IsEnabled() || !UiGate.IsEnabled())
+        {
+            return;
+        }
+
+        UseTemporaryWebViewProfile();
+        var layout = LoadWholeLayout();
+        Assert.Equal(139_255, layout.Count);
+        var visible = Environment.GetEnvironmentVariable("FLYBRAIN_UI_VISIBLE") == "1";
+        double fps = 0;
+        StaRunner.Run(() =>
+        {
+            var (window, control, viewModel, messages) = Open(visible, width: 1280, height: 800);
+            try
+            {
+                var roots = layout.Select(e => e.RootId).ToArray();
+                viewModel.LoadLayout(layout);
+                viewModel.SetRoles(ViewerRoles.Assign(roots));
+                var subset = roots.Where((_, index) => index % 7 == 0).Take(20_000).ToArray();
+                var baseline = subset.Select(_ => -52f).ToArray();
+                var recording = new ActivityRecording(subset, baseline, 3);
+                for (var step = 1; step <= 3; step++)
+                {
+                    recording.Append(new ActivityFrame(step, baseline.Select((v, i) => v + (i % 5 == 0 ? 0.2f * step : 0f)).ToArray(), [step]));
+                }
+
+                viewModel.ShowRecording(recording);
+                Assert.True(StaRunner.PumpUntil(() => viewModel.IsReady, TimeSpan.FromSeconds(60)), "the viewer page did not report ready");
+                Assert.True(StaRunner.PumpUntil(() => messages.Any(m => m.Type == "layoutLoaded" && m.Count == 139_255), TimeSpan.FromSeconds(120)), "whole-brain layout not loaded");
+                Assert.True(viewModel.IsLevelOfDetail);
+                viewModel.Seek(2);
+                Assert.True(StaRunner.PumpUntil(() => messages.Any(m => m.Type == "frameShown" && m.Index == 2), TimeSpan.FromSeconds(30)), "LOD frame not shown");
+                control.Post(ViewerProtocol.Benchmark(4000));
+                Assert.True(StaRunner.PumpUntil(() => messages.Any(m => m.Type == "benchmarkResult"), TimeSpan.FromSeconds(60)), "no benchmark result");
+                fps = messages.Last(m => m.Type == "benchmarkResult").Fps!.Value;
+                Assert.DoesNotContain(messages, m => m.Type == "error");
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+
+        var line = string.Create(CultureInfo.InvariantCulture, $"{fps:0.0} fps (1280x800 {(visible ? "visible" : "off-screen")} window, 139,255 real positions dimmed + 20,000 LOD subset, 4 s camera orbit)");
+        output.WriteLine(line);
+        GateMeasurements.Record("Viewer frame rate, whole brain", line);
+        Assert.True(fps >= 30, $"whole-brain view rendered at {fps:0.0} fps (< 30)");
+    }
+
+    private static IReadOnlyList<NeuronLayoutEntry> LoadWholeLayout()
+    {
+        using var http = new System.Net.Http.HttpClient { BaseAddress = BrainServiceClientOptions.FromEnvironment().BaseAddress, Timeout = TimeSpan.FromMinutes(10) };
+        var client = new BrainServiceClient(http);
+        var session = client.CreateSessionAsync(new CreateBrainSessionRequest { ExecutionMode = BrainExecutionMode.Whole, TransmitterMode = BrainTransmitterMode.Unsigned }).GetAwaiter().GetResult();
+        try
+        {
+            return LayoutDiskCache.CreateDefault().GetOrLoadAsync(client, session.SessionId).GetAwaiter().GetResult();
+        }
+        finally
+        {
+            client.DeleteSessionAsync(session.SessionId).GetAwaiter().GetResult();
+        }
+    }
+
     private static void UseTemporaryWebViewProfile() =>
         Environment.SetEnvironmentVariable("WEBVIEW2_USER_DATA_FOLDER", Path.Combine(Path.GetTempPath(), "flybrain-viewer-tests-webview2"));
 

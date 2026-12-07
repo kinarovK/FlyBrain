@@ -151,6 +151,7 @@ try {
             $brain = Start-Process -FilePath $Python -ArgumentList @("-u", "-m", "brain_service.server") `
                 -WorkingDirectory $Root -WindowStyle Hidden -PassThru `
                 -RedirectStandardOutput (Join-Path $LogDir "brain.out.log") -RedirectStandardError (Join-Path $LogDir "brain.err.log")
+            $MeasurementsPath = Join-Path $LogDir "measurements.md"
             $ready = $false
             while ($startWatch.Elapsed.TotalSeconds -lt $ReadyTimeoutSeconds -and -not $brain.HasExited) {
                 try {
@@ -164,6 +165,7 @@ try {
 
             if ($ready) {
                 $env:FLYBRAIN_REAL = "1"
+                $env:FLYBRAIN_GATE_MEASUREMENTS = $MeasurementsPath
                 if ($RunUi) { $env:FLYBRAIN_UI = "1" }
                 $env:FLYBRAIN_BRAIN_SERVICE_URL = $BaseUrl
                 if ($RecordGolden) { $env:FLYBRAIN_RECORD_GOLDEN = "1" }
@@ -173,7 +175,7 @@ try {
                         dotnet test FlyBrain.sln --no-build -m:1 -- RunConfiguration.DisableParallelization=true xUnit.ParallelizeTestCollections=false
                     } { param($t) Get-DotnetTestSummary $t }) -and $allOk
                 } finally {
-                    Remove-Item Env:FLYBRAIN_REAL, Env:FLYBRAIN_RECORD_GOLDEN, Env:FLYBRAIN_UI -ErrorAction SilentlyContinue
+                    Remove-Item Env:FLYBRAIN_REAL, Env:FLYBRAIN_RECORD_GOLDEN, Env:FLYBRAIN_UI, Env:FLYBRAIN_GATE_MEASUREMENTS -ErrorAction SilentlyContinue
                 }
             }
 
@@ -215,6 +217,15 @@ try {
     foreach ($r in $Results) {
         $lines += "| $($r.Name) | $(if ($r.Ok) { 'pass' } else { 'FAIL' }) | $($r.Seconds) | $($r.Summary) |"
     }
+    $measurementsFile = Join-Path $LogDir "measurements.md"
+    if (Test-Path $measurementsFile) {
+        $lines += ""
+        $lines += "## Measurements (dev machine: $([Environment]::ProcessorCount) logical CPUs, $([math]::Round((Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory / 1GB)) GB RAM)"
+        $lines += ""
+        $lines += "| Measurement | Value |"
+        $lines += "|---|---|"
+        $lines += @(Get-Content $measurementsFile)
+    }
     $reportPath = Join-Path $ReportDir "$Sprint.md"
     ($lines -join [Environment]::NewLine) + [Environment]::NewLine | Set-Content -Path $reportPath -Encoding UTF8
     Write-Host ""
@@ -223,6 +234,6 @@ try {
     exit 0
 }
 finally {
-    Remove-Item Env:FLYBRAIN_EAGER_WHOLE, Env:FLYBRAIN_BRAIN_SERVICE_URL, Env:FLYBRAIN_REAL, Env:FLYBRAIN_RECORD_GOLDEN, Env:FLYBRAIN_UI -ErrorAction SilentlyContinue
+    Remove-Item Env:FLYBRAIN_EAGER_WHOLE, Env:FLYBRAIN_BRAIN_SERVICE_URL, Env:FLYBRAIN_REAL, Env:FLYBRAIN_RECORD_GOLDEN, Env:FLYBRAIN_UI, Env:FLYBRAIN_GATE_MEASUREMENTS -ErrorAction SilentlyContinue
     Pop-Location
 }

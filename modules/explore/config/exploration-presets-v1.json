@@ -6,6 +6,7 @@
     "record_every_steps": 1,
     "whole_record_every_steps": 5,
     "whole_top_changed": 20000,
+    "mushroom_body_record_every_steps": 5,
     "max_hops": 6
   },
   "presets": [
@@ -56,6 +57,19 @@
       "repetitions": 1,
       "gap_steps": 0,
       "settle_steps": 50
+    },
+    {
+      "id": "glomerulus-channel",
+      "name": "Glomerulus channel (mushroom body)",
+      "kind": "glomerulus_channel",
+      "domain": "mushroom_body",
+      "description": "All projection neurons of one glomerulus channel of the mushroom_body domain (learning spec section 3) at 20 mV/ms for 400 steps (40 ms), then 500 settle steps. Kenyon cells need sustained input: they start firing 10-50 ms after drive onset (spec pilot). Values from the spec pilot, not yet the L2 calibration.",
+      "glomerulus": "DA1",
+      "amplitude": 20.0,
+      "pulse_steps": 400,
+      "repetitions": 1,
+      "gap_steps": 0,
+      "settle_steps": 500
     }
   ]
 }

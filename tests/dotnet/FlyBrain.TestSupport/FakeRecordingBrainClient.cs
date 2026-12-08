@@ -50,6 +50,33 @@ public sealed class FakeRecordingBrainClient : IBrainServiceClient
 
     public BrainExecutionMode? LastExecutionMode { get; private set; }
 
+    public BrainTransmitterMode? LastTransmitterMode { get; private set; }
+
+    /// <summary>Returned by <see cref="GetMushroomBodyChannelsAsync"/>; null = a client without channel support.</summary>
+    public MushroomBodyChannels? MushroomBodyChannels { get; set; }
+
+    public int ChannelRequests { get; private set; }
+
+    public Task<MushroomBodyChannels> GetMushroomBodyChannelsAsync(CancellationToken cancellationToken = default)
+    {
+        ChannelRequests++;
+        return MushroomBodyChannels is null ? throw new NotSupportedException() : Task.FromResult(MushroomBodyChannels);
+    }
+
+    /// <summary>Channels with the given glomeruli, each owning consecutive fake roots (first root of the fake first).</summary>
+    public static MushroomBodyChannels ChannelsOver(IReadOnlyList<long> roots, params (string Glomerulus, int Count)[] channels)
+    {
+        var next = 0;
+        var list = new List<GlomerulusChannel>();
+        foreach (var (glomerulus, count) in channels)
+        {
+            list.Add(new GlomerulusChannel { ChannelId = $"glom-{glomerulus}", Rank = list.Count + 1, Glomerulus = glomerulus, PnCellTypes = [$"{glomerulus}_adPN"], RootIds = roots.Skip(next).Take(count).ToList(), PnKcSynapses = 100 - list.Count, KcsContacted = 10 });
+            next += count;
+        }
+
+        return new MushroomBodyChannels { Domain = "mushroom_body", RuleVersion = "mushroom-body-domain-v1", Order = "fake", ChannelCount = list.Count, Channels = list };
+    }
+
     public Task<BrainReadiness> GetReadinessAsync(CancellationToken cancellationToken = default) =>
         Task.FromResult(new BrainReadiness(HttpStatusCode.OK, new BrainReadyResult { Status = "ready", StartupTimings = new(), ServiceVersion = "fake" }));
 
@@ -59,6 +86,7 @@ public sealed class FakeRecordingBrainClient : IBrainServiceClient
     {
         LastSessionId = $"fake-{++_sessionCounter}";
         LastExecutionMode = request.ExecutionMode;
+        LastTransmitterMode = request.TransmitterMode;
         Reset();
         return Task.FromResult(new BrainSession
         {

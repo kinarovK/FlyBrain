@@ -11,7 +11,8 @@ public sealed record ExplorationRequest(int BlockIndex, int Steps, bool Stimulat
 
 /// <summary>
 /// A preset resolved for one session domain: the stimulated roots, the pulse/gap/settle blocks and how they are
-/// recorded (every step for all roots in "reference"; every k steps for the k most changed roots in "whole").
+/// recorded (every step for all roots in "reference"; every k steps for the k most changed roots in "whole"; every
+/// few steps for all roots in "mushroom_body").
 /// </summary>
 public sealed record ExplorationPlan(
     ExplorationPreset Preset,
@@ -31,7 +32,8 @@ public sealed record ExplorationPlan(
         ArgumentNullException.ThrowIfNull(preset);
         ArgumentNullException.ThrowIfNull(stimulusRoots);
         ArgumentNullException.ThrowIfNull(defaults);
-        var whole = string.Equals(domain, "whole", StringComparison.Ordinal);
+        var normalized = ExplorationDomains.Normalize(domain);
+        var whole = normalized == ExplorationDomains.Whole;
         var blocks = new List<ExplorationBlock>();
         for (var repetition = 1; repetition <= preset.Repetitions; repetition++)
         {
@@ -50,10 +52,15 @@ public sealed record ExplorationPlan(
 
         return new ExplorationPlan(
             preset,
-            whole ? "whole" : "reference",
+            normalized,
             stimulusRoots.Distinct().ToArray(),
             blocks,
-            whole ? defaults.WholeRecordEverySteps : defaults.RecordEverySteps,
+            normalized switch
+            {
+                ExplorationDomains.Whole => defaults.WholeRecordEverySteps,
+                ExplorationDomains.MushroomBody => defaults.MushroomBodyRecordEverySteps,
+                _ => defaults.RecordEverySteps,
+            },
             whole ? defaults.WholeTopChanged : null,
             defaults.MaxHops);
     }
@@ -88,6 +95,17 @@ public sealed record ExplorationPlan(
 
     /// <summary>Roots of the whole domain (FlyWire FAFB v783 canonical graph).</summary>
     public const int WholeDomainRoots = 139255;
+
+    /// <summary>Roots of the mushroom_body domain (learning spec section 2.1; pinned by tests/golden/mushroom-body-domain-v1.json).</summary>
+    public const int MushroomBodyDomainRoots = 5837;
+
+    /// <summary>Roots recorded per frame in this plan's domain (an upper bound for the app-side memory check).</summary>
+    public int RecordedRootsPerFrame => TopChanged ?? Domain switch
+    {
+        ExplorationDomains.Whole => WholeDomainRoots,
+        ExplorationDomains.MushroomBody => MushroomBodyDomainRoots,
+        _ => 1000,
+    };
 }
 
 /// <summary>Checks presets and plans against the service limits before anything is sent.</summary>
@@ -118,6 +136,11 @@ public static class ExplorationValidator
         if (preset.Kind == ExplorationKinds.CellType && string.IsNullOrWhiteSpace(preset.CellType))
         {
             problems.Add("a cell-type preset needs cell_type");
+        }
+
+        if (preset.Kind == ExplorationKinds.GlomerulusChannel && string.IsNullOrWhiteSpace(preset.Glomerulus))
+        {
+            problems.Add("a glomerulus-channel preset needs glomerulus");
         }
 
         if (!double.IsFinite(preset.Amplitude) || preset.Amplitude == 0)
@@ -159,6 +182,11 @@ public static class ExplorationValidator
             problems.Add($"top_changed {k} exceeds max_record_roots = {limits.MaxRecordRoots}");
         }
 
+        if (plan.Preset.Kind == ExplorationKinds.GlomerulusChannel && plan.Domain != ExplorationDomains.MushroomBody)
+        {
+            problems.Add("glomerulus channels exist only in the mushroom_body domain");
+        }
+
         if (plan.Domain == "whole" && limits.MaxWholeBrainSessions < 1)
         {
             problems.Add("the service allows no whole-brain session (max_whole_brain_sessions = 0)");
@@ -178,7 +206,7 @@ public static class ExplorationValidator
             }
 
             var frames = requests.Sum(request => (long)((request.Steps + plan.RecordEverySteps - 1) / plan.RecordEverySteps));
-            var roots = plan.TopChanged ?? (plan.Domain == "whole" ? ExplorationPlan.WholeDomainRoots : 1000);
+            var roots = plan.RecordedRootsPerFrame;
             if (frames * roots * 4 > MaxRecordedBytes)
             {
                 problems.Add($"the recording would keep {frames * roots * 4 / 1048576} MiB in the app (sandbox limit {MaxRecordedBytes / 1048576} MiB); use fewer steps or record less often");

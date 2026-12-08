@@ -51,6 +51,9 @@ public sealed class ExplorationSession(IBrainServiceClient client, LayoutDiskCac
 
     public BrainServiceLimits Limits { get; private set; } = BrainServiceLimits.Defaults;
 
+    /// <summary>Glomerulus channels of the mushroom_body domain (loaded with a mushroom_body session), or null.</summary>
+    public MushroomBodyChannels? Channels { get; private set; }
+
     /// <summary>Creates (or reuses) the sandbox session for <paramref name="domain"/> and loads its layout.</summary>
     public async Task EnsureSessionAsync(string domain, IProgress<string>? progress = null, CancellationToken cancellationToken = default)
     {
@@ -70,16 +73,25 @@ public sealed class ExplorationSession(IBrainServiceClient client, LayoutDiskCac
             Limits = BrainServiceLimits.Defaults; // older service: validate against the shipped defaults
         }
 
-        progress?.Report(domain == "whole"
-            ? "Creating a whole-brain session (139,255 neurons; the first one prepares the whole domain, which can take a while)..."
-            : "Creating a reference session...");
+        progress?.Report(domain switch
+        {
+            ExplorationDomains.Whole => "Creating a whole-brain session (139,255 neurons; the first one prepares the whole domain, which can take a while)...",
+            ExplorationDomains.MushroomBody => "Creating a mushroom-body session (5,837 neurons, transmitter mode; the first one prepares the domain in about 10 s)...",
+            _ => "Creating a reference session...",
+        });
         BrainSession session;
         try
         {
+            // The mushroom_body domain needs signed transmitters (APL inhibition); the other sandbox domains stay unsigned.
             session = await client.CreateSessionAsync(new CreateBrainSessionRequest
             {
-                ExecutionMode = domain == "whole" ? BrainExecutionMode.Whole : BrainExecutionMode.Reference,
-                TransmitterMode = BrainTransmitterMode.Unsigned,
+                ExecutionMode = domain switch
+                {
+                    ExplorationDomains.Whole => BrainExecutionMode.Whole,
+                    ExplorationDomains.MushroomBody => BrainExecutionMode.MushroomBody,
+                    _ => BrainExecutionMode.Reference,
+                },
+                TransmitterMode = domain == ExplorationDomains.MushroomBody ? BrainTransmitterMode.Transmitter : BrainTransmitterMode.Unsigned,
             }, cancellationToken);
         }
         catch (BrainServiceException exception)
@@ -89,6 +101,18 @@ public sealed class ExplorationSession(IBrainServiceClient client, LayoutDiskCac
 
         SessionId = session.SessionId;
         Domain = domain;
+        if (domain == ExplorationDomains.MushroomBody)
+        {
+            try
+            {
+                Channels = await client.GetMushroomBodyChannelsAsync(cancellationToken);
+            }
+            catch (Exception exception) when (exception is BrainServiceException or NotSupportedException)
+            {
+                throw new ExplorationException($"The mushroom-body channels could not be loaded: {exception.Message}", exception);
+            }
+        }
+
         progress?.Report($"Loading positions of {session.NeuronCount:N0} neurons...");
         Layout = layoutCache is null
             ? await client.GetFullSessionLayoutAsync(session.SessionId, cancellationToken: cancellationToken)
@@ -110,6 +134,13 @@ public sealed class ExplorationSession(IBrainServiceClient client, LayoutDiskCac
                 return channels.Where(inDomain.Contains).ToArray();
             case ExplorationKinds.CellType:
                 return layout.Where(entry => string.Equals(entry.CellType, preset.CellType, StringComparison.Ordinal)).Select(entry => entry.RootId).ToArray();
+            case ExplorationKinds.GlomerulusChannel:
+                var channel = Channels?.Find(preset.Glomerulus ?? string.Empty)
+                    ?? throw new ExplorationException(Channels is null
+                        ? "Glomerulus channels exist only in the mushroom_body domain."
+                        : $"No glomerulus channel '{preset.Glomerulus}'. Channels: {string.Join(", ", Channels.Channels.Select(c => c.Glomerulus))}.");
+                var inLayout = layout.Select(entry => entry.RootId).ToHashSet();
+                return channel.RootIds.Where(inLayout.Contains).ToArray();
             default:
                 throw new ExplorationException($"Unknown preset kind '{preset.Kind}'.");
         }
@@ -220,6 +251,7 @@ public sealed class ExplorationSession(IBrainServiceClient client, LayoutDiskCac
         SessionId = null;
         Domain = null;
         Layout = null;
+        Channels = null;
         if (sessionId is null)
         {
             return;

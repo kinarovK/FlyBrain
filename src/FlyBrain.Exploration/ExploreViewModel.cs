@@ -20,13 +20,18 @@ public sealed class ExploreViewModel : ObservableObject, IBrainActivitySource, I
         "seconds to minutes; instant when the shell's \"Whole brain\" setting prepared it at start). Recording keeps the 20,000 most " +
         "changed neurons every 5 steps; only one whole-brain session may exist at a time.";
 
+    public const string MushroomBodyNote =
+        "Mushroom body: 5,837 neurons (229 projection neurons in 54 glomerulus channels, 5,177 Kenyon cells, MBONs, DANs, APL, DPM), " +
+        "transmitter mode only. The first session prepares the domain (about 10 s). DAN and DPM outputs are not fast currents in this domain " +
+        "(learning spec decision 1). No learning yet: weights are fixed.";
+
     private readonly ExplorationSession _session;
     private readonly ExplorationDefaults _defaults;
     private readonly RecordedRunHistory _history = new(4);
     private CancellationTokenSource? _cancellation;
     private ExplorationPreset? _selectedPreset;
     private string _domain = "reference";
-    private string _rootIdText = string.Empty, _token = "North", _cellType = "ORN_DA1";
+    private string _rootIdText = string.Empty, _token = "North", _cellType = "ORN_DA1", _glomerulus = "DA1";
     private double _amplitude = 100;
     private int _pulseSteps = 1, _repetitions = 1, _gapSteps, _settleSteps = 22;
     private string _status = "Choose a preset and press RUN. The sandbox uses its own brain session.";
@@ -53,7 +58,7 @@ public sealed class ExploreViewModel : ObservableObject, IBrainActivitySource, I
 
     public IReadOnlyList<ExplorationPreset> Presets { get; }
 
-    public IReadOnlyList<string> Domains { get; } = ["reference", "whole"];
+    public IReadOnlyList<string> Domains { get; } = ExplorationDomains.All;
 
     public IReadOnlyList<string> Tokens { get; }
 
@@ -78,6 +83,12 @@ public sealed class ExploreViewModel : ObservableObject, IBrainActivitySource, I
             RootIdText = value.RootId?.ToString(CultureInfo.InvariantCulture) ?? RootIdText;
             Token = value.Token ?? Token;
             CellType = value.CellType ?? CellType;
+            Glomerulus = value.Glomerulus ?? Glomerulus;
+            if (value.Domain is not null)
+            {
+                Domain = value.Domain;
+            }
+
             Amplitude = value.Amplitude;
             PulseSteps = value.PulseSteps;
             Repetitions = value.Repetitions;
@@ -87,6 +98,7 @@ public sealed class ExploreViewModel : ObservableObject, IBrainActivitySource, I
             Raise(nameof(IsSingleRoot));
             Raise(nameof(IsTopoToken));
             Raise(nameof(IsCellType));
+            Raise(nameof(IsGlomerulusChannel));
             Raise(nameof(PresetDescription));
         }
     }
@@ -99,6 +111,8 @@ public sealed class ExploreViewModel : ObservableObject, IBrainActivitySource, I
 
     public bool IsCellType => Kind == ExplorationKinds.CellType;
 
+    public bool IsGlomerulusChannel => Kind == ExplorationKinds.GlomerulusChannel;
+
     public string PresetDescription => _selectedPreset?.Description ?? string.Empty;
 
     public string Domain
@@ -106,9 +120,10 @@ public sealed class ExploreViewModel : ObservableObject, IBrainActivitySource, I
         get => _domain;
         set
         {
-            if (Set(ref _domain, value == "whole" ? "whole" : "reference"))
+            if (Set(ref _domain, ExplorationDomains.Normalize(value)))
             {
                 Raise(nameof(IsWholeDomain));
+                Raise(nameof(IsMushroomBodyDomain));
                 Revalidate();
             }
         }
@@ -116,11 +131,16 @@ public sealed class ExploreViewModel : ObservableObject, IBrainActivitySource, I
 
     public bool IsWholeDomain => _domain == "whole";
 
+    public bool IsMushroomBodyDomain => _domain == ExplorationDomains.MushroomBody;
+
     public string RootIdText { get => _rootIdText; set { if (Set(ref _rootIdText, value ?? string.Empty)) { Revalidate(); } } }
 
     public string Token { get => _token; set { if (Set(ref _token, value ?? string.Empty)) { Revalidate(); } } }
 
     public string CellType { get => _cellType; set { if (Set(ref _cellType, value ?? string.Empty)) { Revalidate(); } } }
+
+    /// <summary>Glomerulus of a glomerulus-channel preset (for example "DA1"; channel list from the service).</summary>
+    public string Glomerulus { get => _glomerulus; set { if (Set(ref _glomerulus, value ?? string.Empty)) { Revalidate(); } } }
 
     public double Amplitude { get => _amplitude; set { if (Set(ref _amplitude, value)) { Revalidate(); } } }
 
@@ -191,6 +211,7 @@ public sealed class ExploreViewModel : ObservableObject, IBrainActivitySource, I
             RootId = long.TryParse(RootIdText, NumberStyles.Integer, CultureInfo.InvariantCulture, out var root) ? root : null,
             Token = Token,
             CellType = CellType,
+            Glomerulus = Glomerulus,
             Amplitude = Amplitude,
             PulseSteps = PulseSteps,
             Repetitions = Repetitions,

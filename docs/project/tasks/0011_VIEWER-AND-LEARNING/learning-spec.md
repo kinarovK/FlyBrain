@@ -1,0 +1,766 @@
+# 0011 Track L — learning specification (sprint L0)
+
+Status: **draft for owner approval** (written 2026-12-08). Nothing in Track L
+is implemented until the owner approves this document and the "Decisions
+needed" list (section 11). Decision record: [ADR 0003](../../adr/0003-plasticity-mode.md).
+
+Every parameter below is labelled **literature** (with a citation from
+section 12, all checked on 2026-12-08) or **modelling assumption** (with a
+justification). Numbers marked **data** were computed from the local FlyWire
+v783 files; section 2.6 says how.
+
+---
+
+## 1. Goal and non-goals
+
+**Goal.** An opt-in plastic execution mode, `mushroom_body`, in which a
+reward signal changes Kenyon cell (KC) → mushroom-body output neuron (MBON)
+synapse weights through a simplified three-factor rule:
+
+- presynaptic KC activity leaves an eligibility trace;
+- a reward or punishment value, delivered to MB compartments, turns the trace
+  into a weight change.
+
+After training, the same odour channel can produce a different MBON answer.
+That difference is what modules read as a learned choice.
+
+**Non-goals.**
+
+- **Not a model of fly memory.** It does not model:
+  - dopamine receptor kinetics, cAMP signalling, or memory phases (short-term, long-term);
+  - the order and timing of odour and dopamine, beyond "the odour comes before the reward";
+  - octopamine, sleep, or internal state;
+  - learning anywhere except at KC→MBON synapses.
+
+  It is a simplified rule on real structural connectivity. Every result is a
+  property of this rule on this graph.
+- **No change to the frozen modes.**
+  - `reference` and `whole`, in both transmitter modes, keep their equations, weights and results bit for bit.
+  - The Topo and Trader golden fingerprints (`tests/golden/`) are invariants (ADR 0003).
+- **No learning in Topo or Trader by default.** Learning variants are new, separately selectable strategies (L6, L7).
+- **No claims of market skill or biological validity.** UI, reports and exports
+  say "simplified model, structural connectivity, modelling assumptions" (the
+  export provenance note added in V4 already does this).
+
+## 2. Domain `mushroom_body`
+
+### 2.1 Selection rule (deterministic, from the annotation TSV)
+
+Source: `data/flywire/annotations/Supplemental_file1_neuron_annotations.tsv`
+(FlyWire annotations, commit `8587524c…`, Schlegel et al. 2024), restricted
+to the 139,255 canonical roots of `flytrader-sparse-v1`. A root is in the
+domain when it matches one of these rules. Fields are matched exactly.
+
+| Group | Rule | Count (data) |
+|---|---|---:|
+| KC | `cell_class == "Kenyon_Cell"` | 5,177 |
+| MBON | `cell_class == "MBON"` | 96 |
+| DAN, PAM | `cell_class == "DAN"` and `cell_type` starts with `PAM` | 307 |
+| DAN, PPL1 | `cell_class == "DAN"` and `cell_type` starts with `PPL1` | 16 |
+| DAN, PPL2 | `cell_class == "DAN"` and `cell_type` starts with `PPL2` | 8 |
+| APL | `cell_class == "MBIN"` and `cell_type == "APL"` | 2 |
+| DPM | `cell_class == "MBIN"` and `cell_type == "DPM"` | 2 |
+| PN (input) | `cell_class == "ALPN"` and `cell_sub_class == "uniglomerular"` and `top_nt == "acetylcholine"`, with at least one synapse onto a KC in the canonical graph | 229 |
+| **Total** | | **5,837** |
+
+KC subtypes (by `cell_type` prefix):
+
+| Subtype | Count |
+|---|---:|
+| KCγ (`KCg*`) | 2,489 |
+| KCα/β (`KCab*`) | 1,771 |
+| KCα′/β′ (`KCapbp*`, `KCa'b'*`) | 917 |
+
+Every annotated MB root is present in the canonical graph (0 missing). Both
+hemispheres are included.
+
+**Why only these PNs.** Of the 685 ALPNs, the uniglomerular cholinergic ones
+carry 314,285 of the 329,394 ALPN→KC synapses (95.4 %). The excluded ALPNs are:
+
+| Excluded ALPNs | ALPN→KC synapses |
+|---|---:|
+| Multiglomerular cholinergic | 14,337 |
+| GABAergic or glutamatergic | 772 in total |
+| Uniglomerular cholinergic with no KC synapse (17 neurons: VP1l+, DL3, VM4 lvPN, VP2 l2PN, V l2PN) | 0 |
+
+Multiglomerular PNs are left out because they do not belong to a single
+glomerulus channel (decision 3).
+
+**Order.** Roots ascending by root id. This is the same convention as
+`/roots`, so the `positions_checksum` and layout cache from V4 apply unchanged.
+
+**Hop labels for the viewer.**
+
+| Hop | Neurons |
+|---|---|
+| 0 | PNs |
+| 1 | KCs and APL |
+| 2 | MBONs, DANs and DPM |
+
+These are labels for the viewer only. They do not come from a breadth-first search.
+
+### 2.2 Induced graph
+
+The domain uses every canonical connection row whose pre- and post-synaptic
+roots are both in the domain. Rows are weighted with the existing
+`normalized_saturating` transform, with the 99th percentile taken over the
+induced rows (p99 = 19 synapses; data), and then pair-aggregated. This is the
+same code path as the `tier_*` domains in `scripts/whole_brain_scaling.py`.
+
+| Quantity (data) | Value |
+|---|---:|
+| Connection rows | 685,884 |
+| Synapses | 1,545,788 |
+| Pair-aggregated CSR entries | 554,489 |
+| **KC→MBON rows / pairs / synapses** | **89,315 / 62,261 / 256,719** |
+| KC→MBON synapses per pair, median | 3 |
+| KC→MBON pair weight (mV), min / median / max | 0.0046 / 0.0093 / 0.0576 |
+
+Largest class-to-class blocks (rows / pairs / synapses):
+
+| Pre → post | Rows | Pairs | Synapses |
+|---|---:|---:|---:|
+| KC → KC | 326,685 | 293,762 | 379,338 |
+| PN → KC | 26,103 | 25,875 | 314,285 |
+| KC → MBON | 89,315 | 62,261 | 256,719 |
+| KC → APL | 26,773 | 5,215 | 116,878 |
+| APL → KC | 24,693 | 5,194 | 98,654 |
+| KC → DPM | 18,723 | 5,175 | 88,051 |
+| KC → PAM | 65,682 | 62,337 | 85,527 |
+| PAM → KC | 36,941 | 35,563 | 42,911 |
+| PPL1 → KC | 11,550 | 10,720 | 16,366 |
+| MBON → KC | 11,262 | 10,474 | 13,206 |
+| MBON → MBON | 2,471 | 1,343 | 19,983 |
+
+**Modulatory edges (decision 1, recommended).** Rows whose presynaptic root
+is a DAN (PAM, PPL1, PPL2) or DPM are **excluded from propagation**: 63,071
+rows. These neurons stay in the domain: they are drawn, they define
+compartments (section 5), and their incoming input is simulated.
+
+Two reasons:
+
+- In this engine every synapse is a fast current. The transmitter policy
+  gives dopamine rows the fallback sign +1, so dopamine would become fast
+  excitation. That is the wrong role: in this rule dopamine is the third
+  factor, not a fast current.
+- The pilot (section 4) shows that these rows alone recruit almost every KC.
+
+This is a **modelling assumption**. It is a domain-construction rule in the
+L1 tier selection; the LIF, propagation and weight code is unchanged.
+
+### 2.3 Estimated memory and step time
+
+Memory, using the existing preflight formula in
+`whole_brain_scaling._estimate_counts`:
+
+| Item | Estimate |
+|---|---:|
+| Matrix | 554,489 × 12 B + 5,838 × 4 B ≈ 6.7 MB |
+| Build temporaries | 685,884 × 32 B ≈ 22 MB |
+| Event buffer | 16 MB |
+| **Preflight estimate** | **≈ 45 MB** |
+| Per plastic session: own copy of the CSR values | 4.4 MB |
+| Per plastic session: w₀ and w for 62,261 pairs | 1 MB |
+| Per plastic session: eligibility (one float per KC) | 41 KB |
+
+This is small next to `whole` (about 800 MB of service memory in V4).
+
+Step time (dev machine, 20 logical CPUs, 32 GB):
+
+| Source | Time per step |
+|---|---|
+| **Measured** (pilot below): engine `advance_dynamic_state` on this matrix | **1.8–3.5 ms** (Python loop, one session, no HTTP) |
+| Extrapolated from `whole`: gates/V4.md "50 steps 2.2 s", i.e. 44 ms/step at 15.09 M pairs, scaled by pairs | ≈ 1.6 ms |
+| Lower bound from `reference`: gates/V4.md strong preset, 100 steps in 0.1 s | ≈ 1 ms (overhead-dominated) |
+
+**Planning figure: ≈ 3 ms per step**, so ≈ 1.5 s for a 500-step trial including
+HTTP. Domain preparation reuses the graph that is already loaded, so seconds,
+not minutes. L1's gate measures it.
+
+### 2.4 Transmitter facts in the domain (data)
+
+The engine signs rows by edge-level transmitter probabilities
+(`edge_transmitter_avg`; confident means max ≥ 0.7 and unique):
+
+| Rows | Result in transmitter mode |
+|---|---|
+| KC → MBON (89,315), KC → KC (326,685), KC → APL (26,773) | 100 % confident ACh, so +1 |
+| PN → KC (26,103) | 25,685 ACh (+1), 85 GABA (−1), 333 fallback (+1) |
+| APL → KC (24,693) | 17,848 GABA (−1), 143 ACh (+1), 6,702 fallback (+1) |
+| DAN/DPM → domain (63,071) | 57,694 have dopamine as the most likely transmitter, so they fall back to +1 (hence decision 1) |
+
+APL → KC at pair level: 4,322 pairs are net inhibitory, 854 net excitatory and 18
+cancel to zero. The net APL→KC weight is −116.2 mV (+237.5 mV in unsigned mode).
+
+Note: the neuron-level `top_nt` column says "dopamine" for 5,172 of 5,177 KCs.
+The edge-level predictions used by the engine say acetylcholine. This agrees
+with Barnstedt et al. 2016, who found that KC output synapses are cholinergic.
+The engine uses only the edge-level values, so the neuron-level label has no
+effect. L1 records the discrepancy in the domain metadata.
+
+### 2.5 Pilot evidence (read-only, not a calibration)
+
+Set-up:
+
+- The candidate matrix is built with the engine's own `_row_weights` and
+  `_transmitter_signs`, then stepped with `advance_dynamic_state`.
+- One glomerulus channel is driven at 20 mV/ms for 20–50 ms, followed by 50 ms with no drive.
+- Each figure is the fraction of KCs that spiked at least once.
+- No-drive controls: 0 spikes in 1,000 steps in every variant.
+- No run reached the safety stop (in the first sweep, at most 4.3 % of neurons spiked in one step).
+
+| Variant | DA1 (20 ms) | DP1m (50 ms) | DL4 (50 ms) | VA2 (50 ms) |
+|---|---:|---:|---:|---:|
+| unsigned, all rows | 100 % | 100 % | 100 % | 100 % |
+| transmitter, all rows | 99.96 % | 99.96 % | 96.2 % | 99.9 % |
+| transmitter, no KC→KC | 66.8 % | 64.7 % | 43.1 % | — |
+| **transmitter, no DAN/DPM output (recommended)** | **9.4 %** | 13.4 % | **0.15 %** | 12.8 % |
+| unsigned, no DAN/DPM output | 100 % | 100 % | 100 % | 100 % |
+| transmitter, no DAN/DPM output, no KC→KC, no MBON→KC | 1.8 % | 7.7 % | 0.15 % | 5.8 % |
+
+Observations:
+
+- KCs need sustained input. A 1–10 ms drive (the Topo/Trader stimulus style)
+  makes no KC spike. The first KC spikes appear 10–50 ms after drive onset.
+- With all rows included, a few KC spikes ignite the whole KC population
+  within about 5–30 ms, through excitatory loops.
+- The fractions above are counted over the whole 100 ms, so they are an upper
+  bound on what a shorter test window would show. L2 chooses the window.
+
+This pilot is evidence for decisions 1 and 2 and for section 4. It is not the
+L2 calibration: amplitude, duration and window are chosen in L2.
+
+### 2.6 How the numbers were obtained
+
+These were one-off Python scripts in a scratch folder, not committed. They:
+
+- read the annotation TSV and `flytrader-sparse-v1` (`edge_pre_index`,
+  `edge_post_index`, `edge_syn_count`, `edge_neuropil_code`,
+  `edge_transmitter_avg`, `root_ids`) read-only;
+- applied the rule in 2.1 and counted rows, pairs and synapses by class;
+- built the pilot matrix by importing (never modifying)
+  `scripts/neural_dynamics.py`.
+
+L1 must reproduce every count in sections 2.1–2.4 exactly and store them in a
+golden file. Any difference is a stop-and-report.
+
+## 3. Input channels
+
+- A **channel** is one glomerulus: all selected PNs whose `cell_type` begins
+  with `<glomerulus>_`. Data: there are 54 such glomeruli, with 2–15 PNs each,
+  in both hemispheres.
+- A channel is stimulated by sending the same external current to all of its
+  PN roots.
+- Channels are labelled "odour channels" in the UI. They are not odours: a
+  real odour activates several glomeruli.
+
+**Channel order (deterministic):** total PN→KC synapses descending, then
+glomerulus name. The top 16, with PNs / PN→KC synapses / KCs contacted:
+
+| # | Glomerulus | PNs | PN→KC synapses | KCs contacted |
+|---:|---|---:|---:|---:|
+| 1 | DP1m | 2 | 16,636 | 1,154 |
+| 2 | DM1 | 2 | 13,518 | 897 |
+| 3 | DC1 | 2 | 11,162 | 942 |
+| 4 | VM5d | 9 | 9,599 | 743 |
+| 5 | DM2 | 4 | 9,571 | 823 |
+| 6 | DA1 | 15 | 9,415 | 692 |
+| 7 | DM4 | 2 | 9,368 | 744 |
+| 8 | DP1l | 2 | 9,220 | 640 |
+| 9 | DL1 | 4 | 9,076 | 665 |
+| 10 | VA2 | 2 | 9,068 | 721 |
+| 11 | VA3 | 4 | 9,001 | 591 |
+| 12 | VC3 | 8 | 8,981 | 786 |
+| 13 | DM6 | 6 | 8,376 | 586 |
+| 14 | DL2v | 8 | 8,001 | 516 |
+| 15 | VA6 | 2 | 7,690 | 579 |
+| 16 | VA1d | 6 | 7,087 | 417 |
+
+The remaining 38 glomeruli range down to DL4 (747 synapses, 111 KCs). L1 writes
+all 54 to the channel file.
+
+The **usable channel set** is the ordered list after L2, minus any channel that
+fails the L2 criteria. It is stored in
+`modules/learning/config/mb-calibration-v1.json` with amplitude and duration.
+
+**Module mapping.** These are application choices, documented in each module's config:
+
+| Module | Tokens | Mapping |
+|---|---|---|
+| Conditioning (L5) | "odour A" and "odour B" | Two usable channels, chosen per seed (section 9.2) |
+| Trader (L6) | 10 tokens: return 5 bins, trend 3 bins, volatility 2 bins | Usable channels 1–10, in token order. One market hour = the three channels of its tokens driven **together** (decision 7) |
+| Topo (L7) | Tokens of the hot/cold variant | Mapped onto the next free usable channels; specified in L7 |
+
+## 4. Transmitter mode
+
+`mushroom_body` sessions **require `transmitter_mode = "transmitter"`**. A
+request with `"unsigned"` is rejected with `422 UNSUPPORTED_MODE`.
+
+Why:
+
+- **Literature:** KC odour responses are sparse. About 5–10 % of KCs respond to a
+  given odour (Lin et al. 2014).
+- **Literature:** a negative feedback loop through the GABAergic APL neuron keeps
+  them sparse and decorrelated. Breaking it makes responses denser, increases
+  overlap between odours, and impairs discrimination of similar odours (Lin et al. 2014).
+- **This engine:** a negative sign exists only in transmitter mode. In unsigned
+  mode every row is +1, so APL→KC is net excitatory (+237.5 mV summed), and
+  the KC→APL→KC loop amplifies instead of inhibits.
+- **Pilot:** with DAN/DPM output removed, unsigned mode still recruits 100 % of
+  KCs on every channel tested. Transmitter mode recruits 0.15–13.4 %.
+
+Unsigned mode would therefore remove KC sparsening, and with it the basis for
+odour-specific learning.
+
+Known limitation (modelling assumption): 27 % of APL→KC rows (6,702) fall back
+to +1. The confidence policy is left unchanged. If L2 cannot reach the sparse
+band, see section 10.
+
+## 5. Compartments
+
+Neuropil codes in the data are whole MB neuropils (`MB_CA`, `MB_PED`, `MB_VL`,
+`MB_ML`), not the 15 lobe compartments of Aso et al. 2014a. Compartments are
+therefore derived from connectivity (decision 5):
+
+- **Compartment = MBON `cell_type`** (both hemispheres pooled). Every KC→MBON
+  pair belongs to its MBON's compartment.
+- **DAN coverage of a compartment** = the share of all DAN→MBON synapses onto that MBON type, per cluster.
+- **Cluster label:**
+  - **PAM** or **PPL1** when that cluster's share is ≥ 0.75 (modelling assumption);
+  - **mixed** otherwise; mixed compartments use their measured shares (section 6.3).
+
+Result (data). Lobe = main neuropils of the KC→MBON synapses. DAN types listed
+are those with ≥ 10 % of the DAN→MBON synapses onto that type.
+
+| Compartment (MBON type) | MBONs | KC→MBON syn | Main KC input | Lobe | DAN→MBON syn | PAM / PPL1 / PPL2 share | Main DAN types | Label |
+|---|---:|---:|---|---|---:|---|---|---|
+| MBON01 | 2 | 9,022 | γ | ML | 397 | 1.00 / 0 / 0 | PAM01, PAM02 | PAM |
+| MBON02 | 2 | 9,931 | α/β | ML | 432 | 1.00 / 0 / 0 | PAM04 | PAM |
+| MBON03 | 2 | 15,507 | α′/β′ | ML | 1,820 | 1.00 / 0 / 0 | PAM06, PAM05 | PAM |
+| MBON04 | 2 | 6,232 | α′/β′, γ | ML, CRE | 1,118 | 0.88 / 0.11 / 0 | PAM05, PAM06, PAM08, PPL107 | PAM |
+| MBON05 | 2 | 20,400 | γ | ML, CRE | 1,485 | 0.99 / 0.01 / 0 | PAM08, PAM07 | PAM |
+| MBON06 | 2 | 12,216 | α/β | ML | 1,348 | 0.99 / 0.01 / 0 | PAM10 | PAM |
+| MBON07 | 4 | 22,762 | α/β | ML, VL, PED | 1,564 | 0.99 / 0 / 0 | PAM11 | PAM |
+| MBON09 | 4 | 32,119 | γ, α′/β′ | ML | 893 | 1.00 / 0 / 0 | PAM12, PAM14, PAM13 | PAM |
+| MBON10 | 9 | 1,480 | α′/β′ | ML | 137 | 0.85 / 0.15 / 0.01 | PAM13, PAM05, PAM14, PPL107 | PAM |
+| MBON21 | 2 | 3,143 | γ | ML | 353 | 0.99 / 0.01 / 0 | PAM08, PAM07 | PAM |
+| MBON24 | 2 | 3,524 | α/β | ML | 289 | 1.00 / 0 / 0 | PAM04 | PAM |
+| MBON26 | 2 | 3,276 | α′/β′ | ML, CRE | 762 | 0.96 / 0.04 / 0 | PAM05, PAM08 | PAM |
+| MBON27 | 2 | 2,633 | γ | CRE, ML | 234 | 0.99 / 0.01 / 0 | PAM01, PAM08 | PAM |
+| MBON29 | 2 | 1,839 | γ | ML | 254 | 0.99 / 0.01 / 0 | PAM08, PAM01 | PAM |
+| MBON11 | 2 | 18,360 | γ, α/β | PED | 1,015 | 0.06 / 0.94 / 0 | PPL101 | PPL1 |
+| MBON12 | 4 | 12,436 | α′/β′, γ | VL, ML | 482 | 0.02 / 0.98 / 0 | PPL103 | PPL1 |
+| MBON13 | 2 | 6,236 | α′/β′ | VL | 294 | 0 / 1.00 / 0 | PPL105 | PPL1 |
+| MBON14 | 4 | 20,412 | α/β | VL | 472 | 0 / 1.00 / 0 | PPL106 | PPL1 |
+| MBON15 | 4 | 425 | α′/β′ | VL | 45 | 0.13 / 0.87 / 0 | PPL103 | PPL1 |
+| MBON15-like | 5 | 1,221 | α′/β′ | VL | 98 | 0.01 / 0.98 / 0.01 | PPL103, PPL105 | PPL1 |
+| MBON16 | 2 | 2,692 | α′/β′ | VL, SIP | 142 | 0 / 0.99 / 0.01 | PPL104 | PPL1 |
+| MBON17 | 2 | 2,018 | α′/β′ | SIP, VL | 52 | 0 / 0.94 / 0.06 | PPL104 | PPL1 |
+| MBON17-like | 2 | 1,278 | α′/β′ | SIP, VL | 21 | 0.05 / 0.76 / 0.19 | PPL104, PPL105, PPL202 | PPL1 (low count) |
+| MBON18 | 2 | 9,904 | α/β | VL | 145 | 0 / 0.94 / 0.06 | PPL105 | PPL1 |
+| MBON19 | 4 | 859 | α/β, α′/β′ | VL | 27 | 0 / 1.00 / 0 | PPL105 | PPL1 |
+| MBON20 | 2 | 1,869 | γ | PED, ML | 32 | 0.19 / 0.78 / 0.03 | PPL101, PPL102, PPL103 | PPL1 |
+| MBON23 | 2 | 3,113 | α/β | VL | 57 | 0.02 / 0.96 / 0.02 | PPL105 | PPL1 |
+| MBON25,MBON34 | 6 | 714 | γ | ML, PED | 55 | 0.07 / 0.93 / 0 | PPL101, PPL103, PPL102 | PPL1 |
+| MBON28 | 2 | 2,025 | α′/β′ | VL, SIP | 84 | 0 / 0.95 / 0.05 | PPL104 | PPL1 |
+| MBON30 | 2 | 5,664 | γ | ML, PED | 118 | 0.23 / 0.77 / 0 | PPL103, PPL101 | PPL1 |
+| MBON31 | 2 | 3,270 | α′/β′ | VL | 231 | 0.02 / 0.98 / 0 | PPL103 | PPL1 |
+| MBON32 | 2 | 4,738 | γ | ML, VL | 290 | 0.03 / 0.97 / 0 | PPL103 | PPL1 |
+| MBON35 | 2 | 1,875 | γ | ML | 307 | 0.04 / 0.96 / 0 | PPL103 | PPL1 |
+| MBON22 | 2 | 12,938 | γ, α/β | CA, PED | 55 | 0.38 / 0 / 0.62 | PPL202, PAM08, PPL201, PAM05 | mixed |
+| MBON33 | 2 | 588 | γ | ML | 176 | 0.43 / 0.57 / 0 | PPL103, PAM12, PAM08 | mixed |
+
+Totals:
+
+| Label | Compartments | MBONs | KC→MBON synapses |
+|---|---:|---:|---:|
+| PAM | 14 | 39 | 144,084 |
+| PPL1 | 19 | 53 | 99,109 |
+| mixed | 2 | 4 | 13,526 |
+| **Total** | **35** | **96** | **256,719** |
+
+Cross-checks (data):
+
+- PAM→KC synapses fall mainly in `MB_ML` (with `CRE`).
+- PPL101/102 fall in `MB_PED`; PPL103–106 in `MB_VL` (PPL103 also `MB_ML`).
+- PPL2 falls in `MB_CA`.
+
+The PAM part agrees with the literature: PAM cluster neurons that signal reward
+have their output sites mainly in the medial lobes (Liu et al. 2012). The PPL1
+localisation is reported from the data only.
+
+The table is produced by L1's selection code and stored in the domain metadata
+(golden file).
+
+## 6. Plasticity rule (`kc-mbon-three-factor-v1`)
+
+### 6.1 State per plastic session
+
+| State | Meaning |
+|---|---|
+| `w0[p]` | Structural pair weight from the domain matrix, for each of the 62,261 KC→MBON pairs `p = (i, j)`. Immutable. |
+| `w[p]` | Current weight, initialised to `w0`. Used in propagation, replacing the matrix value of that pair. |
+| `e[i]` | Eligibility trace per KC (5,177 values). The rule has no postsynaptic factor, so `e_ij = e_i` for every MBON `j` that KC `i` contacts. Storing it per KC is exact and 12× smaller. |
+
+### 6.2 Eligibility
+
+After every simulated step, inside the shared engine step (L3; one
+implementation, never in HTTP code):
+
+```
+e[i] ← e[i] · exp(−dt / τe) + s[i]        s[i] = 1 if KC i spiked in this step, else 0
+e[i] ← min(e[i], e_max)
+```
+
+- Only presynaptic KC spikes count.
+- The reward is applied after the trial, so only KC activity *before* the
+  reward call can be paired. This keeps the forward order that plasticity
+  induction depends on (Hige et al. 2015).
+- `reset` clears `e`.
+
+### 6.3 Reward → compartment dopamine
+
+A reward call carries a value `r ∈ [−1, 1]`: positive is reward, negative is
+punishment. Dopamine level per compartment `c`:
+
+```
+D_c = a_PAM(c) · max(r, 0) + a_PPL1(c) · max(−r, 0)        ∈ [0, 1]
+```
+
+- `a_PAM(c)` and `a_PPL1(c)` are the measured shares from section 5. Labelled
+  compartments use the label (share 1, other 0); mixed compartments use their shares.
+- PPL2 share contributes nothing (PPL2's valence is not used in v1).
+- An optional `compartments` map in the call can set `D_c` explicitly (values in [0, 1]) for experiments.
+
+Sign convention:
+
+| Cluster | Signals | Literature |
+|---|---|---|
+| PAM | reward | A subset of PAM neurons signals sugar reward (Liu et al. 2012) |
+| PPL1 | punishment | PPL1 is the source of aversive reinforcement (Claridge-Chang et al. 2009) |
+
+Treating *all* PAM types as reward and *all* PPL1 types as punishment is a
+simplification (modelling assumption).
+
+### 6.4 Update (applied only on a reward call)
+
+```
+Δw[p] = −η · D_c(p) · e[i(p)] · w0[p]
+w[p]  ← clip(w[p] + Δw[p], 0, w0[p])
+```
+
+- **Depression only.** Pairing odour with dopamine depresses KC→MBON
+  synapses in the stimulated compartment, and the effect is odour-specific
+  (Hige et al. 2015). This form replaces the plan's `Δw = −η·R_c·e` with a
+  signed `R_c`. A signed `R_c` would *potentiate* synapses on punishment in
+  PAM compartments, which v1 has no basis for (decision 4).
+- **Scaled by `w0`.** This makes η a relative rate (fraction of the
+  structural weight per spike-equivalent). Strong and weak pairs then change
+  in proportion, without inventing a physiological weight scale.
+- **Bounds `[0, w_max]` with `w_max = w0[p]`.** No pair is potentiated above
+  its structural weight in v1.
+- **Timing.** Updates happen only inside `POST …/reward`. Nothing changes
+  while stepping, so a run with no reward call is bit-identical to the same
+  domain with plasticity off.
+
+### 6.5 Reset
+
+- `reset` clears membrane, current, refractory and eligibility, and **keeps `w`**.
+- `reset` with `reset_weights: true` also sets `w = w0`.
+- `POST …/reset-weights` sets `w = w0` without touching the dynamic state.
+
+### 6.6 Parameters (file `brain/configs/learning-v1.default.json`, created in L3)
+
+| Parameter | Default | Source | Justification |
+|---|---|---|---|
+| plastic set | all 62,261 KC→MBON pairs | literature + data | KC→MBON is the site of dopamine-induced plasticity (Hige et al. 2015). |
+| τe | 50 ms (500 steps) | modelling assumption | Must cover one trial (≤ 20 ms drive + settle) up to the reward call. Biological pairing windows are on the scale of seconds; the simulation compresses time. |
+| e_max | 5 | modelling assumption | Stops a few bursting KCs from dominating an update. |
+| η | 0.05 per spike-equivalent | modelling assumption | With one reward and e ≈ 1–3, a pair loses 5–15 % of `w0`; ten paired trials can depress active pairs by more than half. Strong depression after pairing is reported (Hige et al. 2015) but not converted into this unit. |
+| r range | [−1, 1] | modelling assumption | Normalised reward; modules scale their own signals into it. |
+| cluster threshold | 0.75 share | modelling assumption | Separates the 33 clearly single-cluster compartments from the 2 mixed ones in section 5. |
+| w bounds | [0, w0] | modelling assumption | Depression-only v1 (section 6.4). |
+| LIF, weights, sign policy | unchanged from `neural-v1.default.json` | literature (Shiu et al. 2024) / existing labelled assumptions | Frozen engine; the learning rule only changes `w`. |
+
+The defaults are fixed by this spec before any run. Changing one needs a
+written spec amendment before the evaluation run that uses it (section 9).
+
+## 7. Readout (application choices)
+
+**MBON group response.** For a set of MBONs `G` over a test window,
+`score(G)` = mean over `G` of `(Δmembrane + spike_weight × spike count)`.
+This is the same definition as the Trader pool score (`PoolOverlay`, V4), with
+`spike_weight` taken from the module config.
+
+**Valence groups:**
+
+| Group | Members |
+|---|---|
+| `avoid` | MBONs of the PAM-labelled compartments (39) |
+| `approach` | MBONs of the PPL1-labelled compartments (53) |
+| unused | Mixed compartments (4 MBONs) |
+
+**Approach value:** `V = score(approach) − score(avoid)`.
+
+Why this mapping: MBONs signal whether to approach or avoid, and the combined
+MBON activity biases the choice. Local dopamine changes the balance for one
+stimulus (Aso et al. 2014b). In this model, reward depresses the avoid-group
+response to the paired channel, so V for that channel rises. Calling the
+PAM-compartment MBONs "avoid" follows this logic. It is a labelled
+application choice, not a claim about each individual MBON type (decision 6).
+
+**Per module:**
+
+| Module | Readout |
+|---|---|
+| Conditioning | "approach" if V > 0, else "avoid"; V is also reported as a number. |
+| Trader | BUY if V > +δ, SELL if V < −δ, otherwise HOLD. δ = 10 % of `score(approach) + score(avoid)` (absolute values), the same dead-zone idea as the frozen Trader. |
+| Topo hot/cold (L7) | "warmer" if V > 0 for the proposed move. Details in L7. |
+
+## 8. API sketch for L1/L3 (versioned `/api/v1`, additive only)
+
+All additions are optional fields or new routes. Existing requests and
+responses are unchanged, and OpenAPI tests cover the new schemas.
+
+**L1:**
+
+- `POST /api/v1/brain/sessions` accepts
+  `{"execution_mode": "mushroom_body", "transmitter_mode": "transmitter"}`.
+  - `"unsigned"` → `422 UNSUPPORTED_MODE`.
+  - Domain prepared lazily, with preflight (`503 GRAPH_NOT_READY` as today).
+- `/brain/info` lists the domain with its counts, the domain fingerprint, and
+  the channel list (glomerulus, root ids).
+- `GET /api/v1/brain/sessions/{id}/channels` returns the ordered channels and
+  their roots. Stimuli are still sent as root entries through `/step`, so the
+  step contract does not change.
+- Limits: the existing `max_sessions` (4) applies.
+
+**L3:**
+
+| Route | Body → result | Errors |
+|---|---|---|
+| `POST /sessions` with `"plasticity": {"enabled": true}` | Only valid for `mushroom_body` | `422 PLASTICITY_UNSUPPORTED` for other modes |
+| `POST /sessions/{id}/plasticity` | `{"enabled": bool}`. Off means no eligibility updates and rewards are rejected; the state is identical to the frozen engine on the same domain | `409 SESSION_BUSY` |
+| `POST /sessions/{id}/reward` | `{"value": r, "compartments": {"MBON01": 0.5, …}?}` → `{pairs_changed, sum_abs_dw, min_w_ratio, weights_sha256, reward_count}` | `422 INVALID_REWARD` (r outside [−1, 1], non-finite, D outside [0, 1]), `422 UNKNOWN_COMPARTMENT`, `409 PLASTICITY_DISABLED`, `409 SESSION_BUSY` |
+| `GET /sessions/{id}/plastic-weights` | `{format: "flybrain-plastic-weights", version: 1, rule: "kc-mbon-three-factor-v1", parameters, domain_fingerprint, pair_count, pairs_order: "pre_root,post_root ascending", w0_sha256, weights_f32_b64, weights_sha256, reward_count}` | — |
+| `PUT /sessions/{id}/plastic-weights` | Same body | `409 DOMAIN_FINGERPRINT_MISMATCH`, `422 WEIGHTS_CHECKSUM_MISMATCH`, `422 WEIGHTS_OUT_OF_BOUNDS` (any w outside [0, w0]), `422 RULE_MISMATCH` |
+| `POST /sessions/{id}/reset-weights` | `w = w0` | — |
+| `POST /sessions/{id}/reset` | `{"reset_weights": false}` (default keeps weights) | — |
+
+**New service limits** (in `brain-service-v1.default.json`, never raised to make a test pass):
+
+| Limit | Default | Notes |
+|---|---:|---|
+| `max_plastic_sessions` | 2 | — |
+| `max_reward_calls_per_request_burst` | 1 | Rewards are one call each; no batching in v1 |
+
+**Domain fingerprint:** sha256 over
+
+- the source manifest sha256,
+- the domain rule version,
+- the ascending root ids,
+- the plastic pair list,
+- `w0` as float32.
+
+**Learned state** (local only, `data/learning/`, git-ignored):
+
+- Path: `data/learning/<module>/<run-id>/`, holding `weights.json` (the
+  export body above) and `metadata.json`.
+- `metadata.json` provenance:
+  - dataset "FlyWire FAFB v783" and domain fingerprint;
+  - rule and parameters;
+  - seed, trial count and reward count;
+  - module and protocol;
+  - git commit, app version and UTC time;
+  - the note "simplified model; learned weights are model state, not biological memory".
+- Import refuses a fingerprint, rule or checksum mismatch.
+
+## 9. Experiments and acceptance metrics (fixed before any run)
+
+### 9.1 L2 calibration targets
+
+| Target | Value | Source |
+|---|---|---|
+| KC active fraction per channel (≥ 1 spike in the test window) | **2 %–10 %** | Literature: "~5–10 %" of KCs respond to a given odour (Lin et al. 2014). The lower bound of 2 % is a modelling assumption: one glomerulus is weaker input than an odour, which activates several. |
+| Channel overlap: Jaccard index of the active KC sets of every channel pair | **mean ≤ 0.20, max ≤ 0.40** | Modelling assumption, based on: different odours activate distinct KC patterns (Honegger et al. 2011), and KCs sample glomeruli in apparently random combinations (Caron et al. 2013). |
+| Safety | No `RUNAWAY_ACTIVITY` or safety stop. No-drive control silent (0 spikes in 1,000 steps). | Existing invariants |
+| Determinism | Replay gives identical active sets | Existing invariant |
+
+- Knobs: channel amplitude (≤ 100 mV/ms, the service limit), drive duration,
+  and test window. One shared value for all channels is preferred. Per-channel
+  values are allowed only if listed in the calibration file.
+- **Usable channel set:** channels in the band, then greedily dropped in
+  channel order until the overlap limits hold.
+- **Go:** at least 10 usable channels (Trader needs 10).
+
+### 9.2 L5 Conditioning
+
+**Seeds.** 12 seeds (≥ 10; decision 9), seeds 1–12. Pilot or tuning runs, if
+any, use seeds 1001+ and are reported separately.
+
+A seed `s` deterministically picks:
+
+- an ordered pair (A, B) of distinct usable channels, drawn without
+  replacement with `numpy.random.default_rng(s)` from the usable set;
+- the training order (a random interleaving of 10 A and 10 B trials).
+
+**Trial.**
+
+1. `reset` (weights kept).
+2. Drive the channel for the calibrated duration, then settle for the rest of the 500-step trial.
+3. Read V over the calibrated test window.
+4. Reward call if the protocol says so.
+
+**Protocol per seed and condition:**
+
+| Phase | Trials | Reward |
+|---|---|---|
+| Pre-test | A, B | None |
+| Training | 20 (10 A, 10 B) | Only A rewarded: r = +1 after each A trial, none after B |
+| Post-test | A, B | None |
+
+**Discrimination index** (score units, i.e. mV-equivalent):
+
+```
+DI = [V_post(A) − V_pre(A)] − [V_post(B) − V_pre(B)]
+```
+
+Positive means the trained channel moved towards "approach" more than the
+control channel. The normalised version `DI / (|V_pre(A)| + |V_pre(B)| + 1e-9)`
+is also reported.
+
+**Conditions:** trained, plus four controls on the same seeds:
+
+| Control | What changes |
+|---|---|
+| Shuffled reward | The same 10 rewards, assigned to 10 trials chosen at random from the 20 (seeded) |
+| Zero reward | Reward calls with r = 0 |
+| Plasticity off | Same protocol, rewards not applied |
+| Random weight perturbation | After pre-test, depress random KC→MBON pairs (seeded) until the total `Σ|Δw|` equals the trained run's total for that seed, then post-test |
+
+**Statistics:**
+
+- For each control, a one-sided Wilcoxon signed-rank test on the per-seed
+  paired differences `DI_trained − DI_control`, with Holm correction across the 4 controls.
+- With 12 seeds the smallest exact one-sided p is 1/4096, so α = 0.01 is reachable.
+
+**Pass (all required):**
+
+1. Holm-corrected p < 0.01 for all four controls.
+2. Median `DI_trained` > 0, and at least 10 of 12 seeds have `DI_trained` > 0.
+3. Zero-reward and plasticity-off runs leave the weights bit-identical (sanity check; their DI must then be exactly 0).
+
+Anything else is a **fail**, reported as a negative result.
+
+### 9.3 L6 Trader walk-forward
+
+**Data and split.** The Trader module's 2024 hourly series, the same data as the frozen Trader:
+
+| Phase | Period | Weights |
+|---|---|---|
+| Train | Jan–Jun 2024 | Plasticity on |
+| Test | Jul–Dec 2024 | Weights exported at the end of June and imported with plasticity **off**. No tuning on the test half. |
+
+**Token encoding.** Same tokens as the frozen Trader (past data only, 745-hour
+warm-up), mapped to channels as in section 3.
+
+**Decision.** At the close of hour t, on V (section 7). Executed at the open
+of t+1, with the same trading rules: 10,000 USDT, all-in/all-out, 0.1 % fee.
+
+**Reward without look-ahead.**
+
+- `R_{t+1}` = log return from the open of t+1 to the open of t+2.
+- `pos_t` = +1 if long after decision t, −1 if flat (opportunity sign).
+- `r_t = clip(pos_t · R_{t+1} / (2 · σ24_t), −1, 1)`, where σ24_t is the 24 h
+  hourly volatility known at t.
+- Order of operations: decision t is computed and logged first. The reward
+  for t is applied at the open of t+2, *before* decision t+2 and *after*
+  decision t+1. So no decision ever uses a return it could not have known.
+- Eligibility of trial t is kept, not reset, until its reward is applied. To
+  make this possible the trial loop runs as "trial t → reward t−1 → reset" (decision 8).
+- A test on synthetic data checks this ordering (gate addition already in the plan).
+
+**Baselines and controls** (same test half and costs):
+
+- buy & hold;
+- 24 h momentum (long if the 24 h return > 0);
+- random (20 seeds, report the median);
+- frozen fly (the existing strategy);
+- zero-reward fly;
+- shuffled-reward fly (5 runs, train-half rewards permuted across hours, seeds 1–5).
+
+**Reported:** net return, max drawdown, number of trades and hourly Sharpe
+ratio, for the test half (the train half is shown separately and not used for
+the verdict).
+
+**Positive result:** the learning fly's test net return is higher than **every** one of
+
+- frozen fly,
+- zero-reward fly,
+- all 5 shuffled-reward flies,
+- the random median.
+
+Anything else is **negative**. Even a positive result is one asset over one
+half-year. It is reported as "this rule on this graph beat its controls in
+this period", never as evidence of market skill. Beating buy & hold is reported
+but not required.
+
+## 10. Risks and go/no-go points
+
+| Point | Failure | What we do |
+|---|---|---|
+| L1 domain | Counts differ from section 2, preflight fails, or frozen fingerprints change | Stop and report. Frozen-fingerprint changes are never accepted. |
+| **L2 calibration (go/no-go 1)** | Fewer than 10 channels meet the band and overlap limits | Stop and report with the measured fractions. Options to put to the owner (each a new modelling assumption needing a spec amendment): (a) remove KC→KC and MBON→KC rows (the pilot gives 0.15–7.7 %); (b) an APL→KC gain factor; (c) raise the confidence policy for APL rows only; (d) accept fewer channels and drop L6. Never adjust silently. |
+| L3 engine | Plasticity-off or zero-reward state not bit-identical; replay not deterministic | Stop; fix before L4. |
+| **L5 learning (go/no-go 2)** | Pass criteria in 9.2 not met | Report the negative result in the module and the status file. L6/L7 do not start. At most one amendment round: new τe/η chosen **only** on pilot seeds 1001+, written into this spec, then a fresh evaluation on seeds 1–12. A second failure ends Track L with a written negative result. |
+| L6 | Negative result | Reported as such; no parameter search on the test half. |
+| Performance | Trials slower than ≈ 3 s | Shorter settle window; L6 test half cached by token state (weights frozen). |
+
+## 11. Decisions needed from the owner
+
+1. **Exclude DAN and DPM outgoing rows from propagation** in `mushroom_body`
+   (section 2.2). *Recommended: yes.* Dopamine is the third factor here, and
+   the pilot shows these rows cause dense KC activity.
+2. **Keep KC→KC and MBON→KC rows.** *Recommended: keep* (structural honesty).
+   Removing them is the first L2 fallback (section 10).
+3. **PN inputs:** the 229 uniglomerular cholinergic PNs only.
+   *Recommended: yes.* Multiglomerular PNs carry 4.4 % of PN→KC synapses and
+   have no single channel.
+4. **Depression-only rule with bounds [0, w0]** instead of a signed `R_c` that
+   could also potentiate. *Recommended: depression-only for v1.*
+5. **Compartment = MBON cell type, with DAN shares from DAN→MBON synapses**
+   (section 5), instead of a hand-entered table of literature compartment names.
+   *Recommended: data-derived.* Literature names can be added later as display labels.
+6. **Valence mapping:** PAM-compartment MBONs = "avoid", PPL1-compartment
+   MBONs = "approach", mixed unused. *Recommended: yes.*
+7. **Trader hour = three channels driven together** (one trial per hour)
+   instead of three sequential tokens. *Recommended: together.* It is one
+   trial per decision, three times cheaper, and closer to an odour mixture.
+8. **Trader reward:** `clip(pos · R_{t+1} / (2σ24), −1, 1)` every hour, with
+   eligibility kept until the next-hour reward. *Recommended: yes.*
+   Alternative: reward only on trade hours.
+9. **Seeds and threshold:** 12 seeds, Holm-corrected one-sided Wilcoxon,
+   α = 0.01, ≥ 10/12 positive. *Recommended: yes.*
+10. **Default parameters:** τe = 50 ms, η = 0.05, e_max = 5, calibration band
+    2–10 %, overlap mean ≤ 0.20 / max ≤ 0.40. *Recommended: approve as defaults.*
+11. **Both hemispheres in one domain.** *Recommended: yes.* Channels already
+    pair left and right PNs of one glomerulus.
+
+## 12. Sources (checked 2026-12-08)
+
+- Aso Y., Hattori D., Yu Y., … Rubin G. M. (2014a). The neuronal architecture of the mushroom body provides a logic for associative learning. *eLife* 3:e04577. https://doi.org/10.7554/eLife.04577
+- Aso Y., Sitaraman D., … Rubin G. M. (2014b). Mushroom body output neurons encode valence and guide memory-based action selection in *Drosophila*. *eLife* 3:e04580. https://doi.org/10.7554/eLife.04580
+- Barnstedt O., Owald D., Felsenberg J., Brain R., Moszynski J.-P., Talbot C. B., Perrat P. N., Waddell S. (2016). Memory-relevant mushroom body output synapses are cholinergic. *Neuron* 89(6):1237–1247. https://doi.org/10.1016/j.neuron.2016.02.015
+- Caron S. J. C., Ruta V., Abbott L. F., Axel R. (2013). Random convergence of olfactory inputs in the *Drosophila* mushroom body. *Nature* 497:113–117. https://doi.org/10.1038/nature12063
+- Claridge-Chang A., Roorda R. D., Vrontou E., Sjulson L., Li H., Hirsh J., Miesenböck G. (2009). Writing memories with light-addressable reinforcement circuitry. *Cell* 139(2):405–415. https://doi.org/10.1016/j.cell.2009.08.034
+- Dorkenwald S., … (2024). Neuronal wiring diagram of an adult brain. *Nature* 634:124–138. https://doi.org/10.1038/s41586-024-07558-y
+- Eckstein N., … (2024). Neurotransmitter classification from electron microscopy images at synaptic sites in *Drosophila melanogaster*. *Cell* 187(10):2574–2594. https://doi.org/10.1016/j.cell.2024.03.016
+- Hige T., Aso Y., Modi M. N., Rubin G. M., Turner G. C. (2015). Heterosynaptic plasticity underlies aversive olfactory learning in *Drosophila*. *Neuron* 88(5):985–998. https://doi.org/10.1016/j.neuron.2015.11.003
+- Honegger K. S., Campbell R. A. A., Turner G. C. (2011). Cellular-resolution population imaging reveals robust sparse coding in the *Drosophila* mushroom body. *J. Neurosci.* 31(33):11772–11785. https://doi.org/10.1523/JNEUROSCI.1099-11.2011
+- Izhikevich E. M. (2007). Solving the distal reward problem through linkage of STDP and dopamine signaling. *Cerebral Cortex*. https://doi.org/10.1093/cercor/bhl152 (the eligibility-trace idea behind section 6.2)
+- Li F., … (2020). The connectome of the adult *Drosophila* mushroom body provides insights into function. *eLife* 9:e62576. https://doi.org/10.7554/eLife.62576 (background on MB connectivity; no number in this spec depends on it)
+- Lin A. C., Bygrave A. M., de Calignon A., Lee T., Miesenböck G. (2014). Sparse, decorrelated odor coding in the mushroom body enhances learned odor discrimination. *Nat. Neurosci.* 17(4):559–568. https://doi.org/10.1038/nn.3660
+- Liu C., … Tanimoto H. (2012). A subset of dopamine neurons signals reward for odour memory in *Drosophila*. *Nature* 488:512–516. https://doi.org/10.1038/nature11304
+- Schlegel P., Yin Y., Bates A. S., Dorkenwald S., Eichler K., … (2024). Whole-brain annotation and multi-connectome cell typing of *Drosophila*. *Nature* 634:139–152. https://doi.org/10.1038/s41586-024-07686-5
+- Shiu P. K., Sterne G. R., … Scott K. (2024). A *Drosophila* computational brain model reveals sensorimotor processing. *Nature* 634:210–219. https://doi.org/10.1038/s41586-024-07763-9 (source of the LIF parameters already in `neural-v1.default.json`)
+- Tully T., Quinn W. G. (1985). Classical conditioning and retention in normal and mutant *Drosophila melanogaster*. *J. Comp. Physiol. A* 157:263–277. https://doi.org/10.1007/BF01350033 (the classic two-odour, one-reinforced paradigm that L5's protocol follows in spirit; its performance index is not reused, because DI is defined in 9.2)

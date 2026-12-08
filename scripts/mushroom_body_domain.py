@@ -12,6 +12,13 @@ a dopaminergic neuron (PAM, PPL1, PPL2) or DPM are excluded from the fast
 propagation matrix of this domain only. Those neurons stay in the domain, and
 their rows stay in the metadata (compartment coverage) for the later learning
 rule, where dopamine is the third factor rather than a fast current.
+
+Domain-construction choice (owner decision 13): APL output rows without a
+confident transmitter prediction (the rows the engine's sign policy would give
+the excitatory fallback sign) are excluded from the fast propagation matrix of
+this domain only. Confident GABA/ACh APL rows keep the existing policy. This is
+a calibration choice, not a biological claim: the fallback-signed rows produced
+a shared, non odour-specific KC population (learning spec 9.4).
 """
 from __future__ import annotations
 
@@ -40,6 +47,8 @@ REQUIRED_TRANSMITTER_MODE = "transmitter"
 KC_GROUPS = ("KCg", "KCab", "KCapbp")
 DAN_GROUPS = ("PAM", "PPL1", "PPL2")
 MODULATORY_GROUPS = (*DAN_GROUPS, "DPM")
+# Owner decision 13: output rows of this group without a confident transmitter prediction are not propagated.
+UNCONFIDENT_EXCLUDED_GROUPS = ("APL",)
 GROUP_ORDER = ("PN", *KC_GROUPS, "MBON", *DAN_GROUPS, "APL", "DPM")
 # Viewer hop labels (spec 2.1): PNs 0, KCs and APL 1, MBONs/DANs/DPM 2.
 HOP_BY_GROUP = {"PN": 0, "KCg": 1, "KCab": 1, "KCapbp": 1, "APL": 1, "MBON": 2, "PAM": 2, "PPL1": 2, "PPL2": 2, "DPM": 2}
@@ -173,7 +182,11 @@ def select_mushroom_body(data_dir: Path, phase4_config: dict[str, Any], whole_co
     signs, sign_counts = _transmitter_signs(np.asarray(arrays["edge_transmitter_avg"][row_indices]), phase4_config)
     groups = group_full[full_indices].astype(str)
     modulatory_row = np.isin(groups[local_pre], MODULATORY_GROUPS)
-    keep = ~modulatory_row
+    # Decision 13: the same sign policy with fallback 0 marks exactly the rows without a confident GABA/ACh prediction.
+    probe = {**phase4_config, "transmitter": {**phase4_config["transmitter"], "fallback_sign": 0.0}}
+    unconfident = _transmitter_signs(np.asarray(arrays["edge_transmitter_avg"][row_indices]), probe)[0] == 0.0
+    apl_unconfident_row = np.isin(groups[local_pre], UNCONFIDENT_EXCLUDED_GROUPS) & unconfident
+    keep = ~(modulatory_row | apl_unconfident_row)
     matrix = sp.coo_matrix(((weights * signs)[keep], (local_pre[keep], local_post[keep])), shape=(full_indices.size, full_indices.size), dtype=np.float64).tocsr()
     matrix.sum_duplicates()
     matrix_seconds = time.perf_counter() - matrix_started
@@ -190,7 +203,7 @@ def select_mushroom_body(data_dir: Path, phase4_config: dict[str, Any], whole_co
     compartments = _compartments(groups, cell_types, local_pre, local_post, local_syn, is_kc, neuropils)
     hop = np.array([HOP_BY_GROUP[group] for group in groups], dtype=np.int16)
     root_ids = np.asarray(roots[full_indices], dtype=np.int64)
-    summary = _summary(groups, cell_types, local_pre, local_post, local_syn, keep, matrix, p99, sign_counts, kc_mbon_row, pair_keys, root_ids, dropped_pns.size, channels, compartments, kc_mbon_pre_local, kc_mbon_post_local)
+    summary = _summary(groups, cell_types, local_pre, local_post, local_syn, keep, modulatory_row, apl_unconfident_row, matrix, p99, sign_counts, kc_mbon_row, pair_keys, root_ids, dropped_pns.size, channels, compartments, kc_mbon_pre_local, kc_mbon_post_local)
     timings = {"selection_seconds": selection_seconds, "matrix_build_seconds": matrix_seconds, "total_seconds": time.perf_counter() - started}
     return MushroomBodyDomain(
         root_ids=root_ids, full_indices=full_indices, groups=groups, hop=hop,
@@ -269,9 +282,9 @@ def _compartments(groups: np.ndarray, cell_types: np.ndarray, local_pre: np.ndar
     return result
 
 
-def _summary(groups, cell_types, local_pre, local_post, local_syn, keep, matrix, p99, sign_counts, kc_mbon_row, pair_keys, root_ids, dropped_pns, channels, compartments, kc_mbon_pre_local, kc_mbon_post_local) -> dict[str, Any]:
+def _summary(groups, cell_types, local_pre, local_post, local_syn, keep, modulatory, apl_unconfident, matrix, p99, sign_counts, kc_mbon_row, pair_keys, root_ids, dropped_pns, channels, compartments, kc_mbon_pre_local, kc_mbon_post_local) -> dict[str, Any]:
     counts = Counter(groups.tolist())
-    modulatory = ~keep
+    apl_post = Counter(groups[local_post[apl_unconfident]].tolist())
     labels = Counter(item["label"] for item in compartments)
     return {
         "domain": DOMAIN_NAME,
@@ -289,6 +302,10 @@ def _summary(groups, cell_types, local_pre, local_post, local_syn, keep, matrix,
         "propagated_pairs": int(matrix.nnz),
         "excluded_modulatory_rows": int(modulatory.sum()),
         "excluded_modulatory_synapses": int(local_syn[modulatory].sum(dtype=np.int64)),
+        "excluded_apl_unconfident_rows": int(apl_unconfident.sum()),
+        "excluded_apl_unconfident_synapses": int(local_syn[apl_unconfident].sum(dtype=np.int64)),
+        "excluded_apl_unconfident_rows_by_post_group": {group: int(apl_post[group]) for group in GROUP_ORDER if apl_post.get(group)},
+        "excluded_apl_unconfident_reason": "Owner decision 13: APL output rows without a confident transmitter prediction are excluded instead of getting the excitatory fallback sign (calibration/domain-construction choice, not a biological claim). Confident GABA/ACh APL rows keep the existing policy.",
         "p99_syn_count": float(p99),
         "sign_counts_induced_rows": {key: int(value) for key, value in sign_counts.items()},
         "kc_mbon_rows": int(kc_mbon_row.sum()),
@@ -299,7 +316,7 @@ def _summary(groups, cell_types, local_pre, local_post, local_syn, keep, matrix,
         "compartments_by_label": {label: int(labels.get(label, 0)) for label in ("PAM", "PPL1", "mixed")},
         "root_ids_sha256": _sha256(root_ids),
         "kc_mbon_pairs_sha256": _sha256(root_ids[kc_mbon_pre_local], root_ids[kc_mbon_post_local]),
-        "matrix_note": "DAN (PAM, PPL1, PPL2) and DPM output rows are excluded from fast propagation in this domain (spec decision 1).",
+        "matrix_note": "DAN (PAM, PPL1, PPL2) and DPM output rows are excluded from fast propagation in this domain (spec decision 1), and so are APL output rows without a confident transmitter prediction (owner decision 13).",
     }
 
 

@@ -148,6 +148,23 @@ Two reasons:
 This is a **modelling assumption**. It is a domain-construction rule in the
 L1 tier selection; the LIF, propagation and weight code is unchanged.
 
+**APL rows without a confident transmitter (owner decision 13, 2026-12-08).**
+APL output rows that have no confident transmitter prediction (the rows that
+the sign policy would give the excitatory fallback sign +1) are also
+**excluded from propagation**: 7,337 rows, 29,332 synapses (data). Of these,
+6,702 go onto KCs (section 2.4); the other 635 go onto MBONs (179), DANs (383),
+PNs (56) and DPM (17). Confident GABA (−1) and ACh (+1) APL rows are
+propagated as before.
+
+- Reason: the fallback-signed rows made a shared KC population that was
+  active for every odour, so odours were not separable (section 9.4).
+- This is a **calibration and domain-construction choice, not a biological
+  claim**. It sits next to decision 1 in `scripts/mushroom_body_domain.py`.
+  The domain summary records `excluded_apl_unconfident_rows`, the synapses,
+  the rows per target group and the reason.
+- The induced counts above are unchanged. Propagated (data, after decisions 1
+  and 13): 615,476 rows, 1,417,850 synapses, 497,641 pairs.
+
 ### 2.3 Estimated memory and step time
 
 Memory, using the existing preflight formula in
@@ -321,9 +338,17 @@ Why:
 Unsigned mode would therefore remove KC sparsening, and with it the basis for
 odour-specific learning.
 
-Known limitation (modelling assumption): 27 % of APL→KC rows (6,702) fall back
-to +1. The confidence policy is left unchanged. If L2 cannot reach the sparse
-band, see section 10.
+Known limitations (modelling assumptions):
+
+- 27 % of APL→KC rows (6,702) have no confident transmitter prediction. The
+  confidence policy is left unchanged. In the `mushroom_body` domain these
+  rows, and the other unconfident APL output rows (7,337 in all), are left
+  out of propagation instead of getting the fallback sign +1 (owner decision 13,
+  section 2.2). APL inhibition then rests on the 17,848 confident GABA rows
+  (and 143 confident ACh rows stay excitatory).
+- Signing **all** APL rows −1, the variant closest to "APL is GABAergic", was
+  too sparse at the tested drives: only 0–2 of the 32 odours reached the band
+  (section 9.4). It was not adopted.
 
 ## 5. Compartments
 
@@ -910,6 +935,29 @@ Recorded verbatim:
 Consequences: sections 3 (odour channels, module mapping), 7 (readout wording)
 and 9 (9.1 targets and knobs, 9.2 trial, 9.3 token encoding) are updated.
 Section 10's L2 fallbacks need a new owner decision.
+
+### Owner decision 13, 2026-12-08
+
+Recorded verbatim:
+
+- In the mushroom_body domain only, APL output rows without a confident transmitter prediction are excluded from fast
+  propagation (not given the excitatory fallback sign). Confident GABA/ACh APL rows keep the existing policy.
+- This is a calibration/domain-construction choice made because the fallback-signed rows produced a shared, non odour-specific
+  KC population. It is not a biological claim. Keep the full variant table from section 9.4 in the spec, and state as a known
+  limitation that signing all APL rows -1 (closest to "APL is GABAergic") was too sparse at the tested drives (0-2 odours in band).
+- The net-excitatory-pair variant and the KC->KC / MBON->KC removals are not adopted.
+
+Consequences:
+
+- Section 2.2: the `mushroom_body` matrix also leaves out the 7,337 APL output
+  rows without a confident prediction (6,702 onto KCs, 635 onto other domain
+  neurons). The rule sits next to decision 1 in `scripts/mushroom_body_domain.py`;
+  the domain summary records the count and the reason. The mushroom-body golden
+  file and the domain fingerprint change; the Topo/Trader goldens and the
+  `reference`/`whole` domains do not.
+- Section 4: the known limitation is updated.
+- Section 9.4: the calibration is rerun on the new domain ("Calibration results
+  (after decision 13)"); the earlier diagnostic results stay as history.
 
 ## 12. Sources (checked 2026-12-08)
 

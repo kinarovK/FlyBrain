@@ -45,7 +45,10 @@ def test_counts_match_the_spec(domain) -> None:
     assert s["neurons_by_group"] == {"PN": 229, "KCg": 2489, "KCab": 1771, "KCapbp": 917, "MBON": 96, "PAM": 307, "PPL1": 16, "PPL2": 8, "APL": 2, "DPM": 2}
     assert (s["induced_rows"], s["induced_synapses"], s["induced_pairs"]) == (685884, 1545788, 554489)
     assert (s["kc_mbon_rows"], s["kc_mbon_pairs"], s["kc_mbon_synapses"]) == (89315, 62261, 256719)
-    assert s["excluded_modulatory_rows"] == 63071 and s["propagated_rows"] == 685884 - 63071
+    assert s["excluded_modulatory_rows"] == 63071 and s["propagated_rows"] == 685884 - 63071 - 7337
+    # Owner decision 13: APL output rows without a confident transmitter prediction (6,702 of them onto KCs, spec 2.4).
+    assert s["excluded_apl_unconfident_rows"] == 7337 and s["propagated_pairs"] == 497641
+    assert sum(v for k, v in s["excluded_apl_unconfident_rows_by_post_group"].items() if k in ("KCg", "KCab", "KCapbp")) == 6702
     assert s["p99_syn_count"] == 19.0 and s["channels"] == 54
     assert s["compartments"] == 35 and s["compartments_by_label"] == {"PAM": 14, "PPL1": 19, "mixed": 2}
     assert [c["glomerulus"] for c in domain.channels[:3]] == ["DP1m", "DM1", "DC1"] and domain.channels[-1]["glomerulus"] == "DL4"
@@ -98,6 +101,33 @@ def test_modulatory_fast_edges_are_excluded_only_in_this_domain(graph, domain) -
         dans = {int(row["root_id"]) for row in csv.DictReader(handle, delimiter="\t") if row["cell_class"] == "DAN"}
     reference_dans = [i for i, root in enumerate(reference.root_ids.tolist()) if root in dans]
     assert reference_dans and sum(reference.matrix[i].nnz for i in reference_dans) > 0
+
+
+def test_decision_13_only_drops_unconfident_apl_rows(graph, domain) -> None:
+    """Exactly the 7,337 unconfident APL output rows go; every confident APL row keeps its engine weight and sign."""
+    from scripts.neural_dynamics import _row_weights, _transmitter_signs
+    _, arrays = graph
+    config = load_config(sign_mode="transmitter")
+    apl_full = domain.full_indices[domain.groups == "APL"]
+    member = np.zeros(arrays["root_ids"].size, dtype=bool); member[domain.full_indices] = True
+    pre, post = np.asarray(arrays["edge_pre_index"]), np.asarray(arrays["edge_post_index"])
+    induced = np.flatnonzero(member[pre] & member[post])
+    signs, counts = _transmitter_signs(np.asarray(arrays["edge_transmitter_avg"][induced]), config)
+    weights, _ = _row_weights(np.asarray(arrays["edge_syn_count"][induced]), config)
+    probe = {**config, "transmitter": {**config["transmitter"], "fallback_sign": 0.0}}
+    confident = _transmitter_signs(np.asarray(arrays["edge_transmitter_avg"][induced]), probe)[0] != 0
+    apl = np.isin(pre[induced], apl_full)
+    assert int((apl & ~confident).sum()) == 7337 and int((apl & confident & (signs < 0)).sum()) > 0
+    local = {int(full): i for i, full in enumerate(domain.full_indices)}
+    expected: dict[tuple[int, int], float] = {}
+    for row in np.flatnonzero(apl & confident).tolist():
+        key = (local[int(pre[induced[row]])], local[int(post[induced[row]])])
+        expected[key] = expected.get(key, 0.0) + weights[row] * signs[row]
+    apl_rows = domain.matrix[np.flatnonzero(domain.groups == "APL")].tocoo()
+    apl_local = np.flatnonzero(domain.groups == "APL")
+    actual = {(int(apl_local[r]), int(c)): float(v) for r, c, v in zip(apl_rows.row, apl_rows.col, apl_rows.data)}
+    assert len(expected) > 4000 and set(actual) <= set(expected)  # no APL pair comes from an excluded row alone
+    assert all(np.isclose(actual.get(key, 0.0), value, rtol=1e-12, atol=1e-12) for key, value in expected.items())
 
 
 def test_no_drive_control_is_silent(domain) -> None:

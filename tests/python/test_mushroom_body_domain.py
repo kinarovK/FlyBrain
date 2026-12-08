@@ -10,8 +10,9 @@ import scipy.sparse as sp
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from mushroom_body_fixture import EDGES, client, write_fixture
+from mushroom_body_fixture import EDGES, NONE, client, write_fixture
 from scripts.mushroom_body_domain import CLUSTER_LABEL_SHARE, MODULATORY_GROUPS, golden_view, select_mushroom_body
+from scripts.whole_brain_scaling import _build_weighted_matrix
 from scripts.neural_dynamics import NeuralDynamicsError, _row_weights, _transmitter_signs, advance_dynamic_state, initialize_dynamic_state, load_config
 from scripts.whole_brain_scaling import load_whole_config
 
@@ -38,7 +39,7 @@ def test_modulatory_rows_are_excluded_from_propagation_only(tmp_path: Path) -> N
     induced = [e for e in EDGES if e[0] in local and e[1] in local]
     modulatory = [e for e in induced if domain.groups[local[e[0]]] in MODULATORY_GROUPS]
     assert len(modulatory) == 6 and domain.summary["excluded_modulatory_rows"] == 6
-    assert domain.summary["induced_rows"] == len(induced) and domain.row_edge_count == len(induced) - 6
+    assert domain.summary["induced_rows"] == len(induced) and domain.row_edge_count == len(induced) - 6 - 2
     for group in MODULATORY_GROUPS:
         for i in np.flatnonzero(domain.groups == group):
             assert domain.matrix[i].nnz == 0  # no fast output
@@ -58,10 +59,52 @@ def test_matrix_uses_the_engine_weight_transform_and_signs(tmp_path: Path) -> No
     rows = np.array([EDGES.index(e) for e in induced])
     weights, _ = _row_weights(graph[1]["edge_syn_count"][rows], config)
     signs, _ = _transmitter_signs(graph[1]["edge_transmitter_avg"][rows], config)
-    keep = np.array([domain.groups[local[e[0]]] not in MODULATORY_GROUPS for e in induced])
+    keep = np.array([domain.groups[local[e[0]]] not in MODULATORY_GROUPS and not (e[0] == 501 and e[3] == NONE) for e in induced])
     expected = sp.coo_matrix(((weights * signs)[keep], ([local[e[0]] for e, k in zip(induced, keep) if k], [local[e[1]] for e, k in zip(induced, keep) if k])), shape=domain.matrix.shape).tocsr()
     assert (domain.matrix != expected).nnz == 0
     assert domain.matrix[local[501], local[201]] < 0 < domain.matrix[local[201], local[301]]  # APL inhibits, KC excites
+
+
+def test_apl_rows_without_a_confident_transmitter_are_excluded_decision_13(tmp_path: Path) -> None:
+    domain, graph = build(tmp_path)
+    config = load_config(sign_mode="transmitter")
+    local = {int(root): i for i, root in enumerate(domain.root_ids)}
+    s = domain.summary
+    assert (s["excluded_apl_unconfident_rows"], s["excluded_apl_unconfident_synapses"]) == (2, 6 + 3)
+    assert s["excluded_apl_unconfident_rows_by_post_group"] == {"KCapbp": 1, "MBON": 1} and "decision 13" in s["excluded_apl_unconfident_reason"]
+    assert s["propagated_rows"] == s["induced_rows"] - s["excluded_modulatory_rows"] - 2 and "decision 13" in s["matrix_note"]
+    # Only the unconfident APL rows go: the GABA row of the same APL->KC pair stays (inhibitory) and the confident ACh APL row stays.
+    induced = [i for i, e in enumerate(EDGES) if e[0] in local and e[1] in local]
+    weights, _ = _row_weights(graph[1]["edge_syn_count"][induced], config)
+    gaba_row = [EDGES[i] for i in induced].index((501, 203, 15, 0))
+    assert domain.matrix[local[501], local[203]] == pytest.approx(-weights[gaba_row])
+    assert domain.matrix[local[501], local[301]] == 0 and domain.matrix[local[501], local[302]] > 0
+    # An unconfident row of another group keeps the fallback sign (+1) in this domain.
+    assert domain.matrix[local[303], local[201]] > 0
+    # The sign counts of the induced rows are unchanged by the exclusion (it is not a sign policy change).
+    assert s["sign_counts_induced_rows"] == _transmitter_signs(graph[1]["edge_transmitter_avg"][induced], config)[1]
+
+
+def test_other_domains_keep_the_fallback_apl_rows(tmp_path: Path) -> None:
+    """The exclusion is a mushroom_body construction choice: the whole-graph builder still propagates the rows (fallback +1)."""
+    domain, (_, arrays) = build(tmp_path)
+    index = {int(root): i for i, root in enumerate(arrays["root_ids"])}
+    local = {int(root): i for i, root in enumerate(domain.root_ids)}
+    matrix, rows, *_ = _build_weighted_matrix(arrays, np.arange(arrays["root_ids"].size), load_config(sign_mode="transmitter"), whole=True)
+    assert rows == len(EDGES)
+    assert matrix[index[501], index[301]] > 0 == domain.matrix[local[501], local[301]]  # APL -> MBON fallback row: +1 outside mushroom_body
+    assert matrix[index[501], index[203]] > domain.matrix[local[501], local[203]]  # the fallback row adds excitation to the GABA pair there
+
+
+def test_no_drive_control_is_silent_after_decision_13_and_apl_still_inhibits(tmp_path: Path) -> None:
+    domain, _ = build(tmp_path)
+    config = load_config(sign_mode="transmitter")
+    apl = int(np.flatnonzero(domain.groups == "APL")[0])
+    row = domain.matrix[apl]
+    kc = np.isin(domain.groups[row.indices], ("KCg", "KCab", "KCapbp"))
+    assert kc.any() and (row.data[kc] < 0).all()  # every propagated APL->KC pair is inhibitory in the fixture
+    state = initialize_dynamic_state(domain.root_ids.size, config)
+    assert sum(int(advance_dynamic_state(state, domain.matrix, 0.0, config)[0].sum()) for _ in range(1000)) == 0
 
 
 def test_unsigned_mode_is_refused(tmp_path: Path) -> None:

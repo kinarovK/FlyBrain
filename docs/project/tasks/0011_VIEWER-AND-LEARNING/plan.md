@@ -1,6 +1,6 @@
 # 0011 — 3D brain viewer and mushroom-body learning: implementation plan
 
-Status: **L1 done** (2026-12-08); L2 next. (L0 spec approved by the owner 2026-12-08.) Spec: [learning-spec.md](learning-spec.md), [ADR 0003](../../adr/0003-plasticity-mode.md). (V4 done 2026-12-07, Track V complete.) (G0 done 2026-11-25, V0 done 2026-11-26, V1 done 2026-12-03, V2 done 2026-12-05, V3 done 2026-12-06.)
+Status: **L2 blocked** (2026-12-08): calibration targets not met (see learning-spec.md 9.4; an owner decision on APL fallback rows is needed). L1 done 2026-12-08. (L0 spec approved by the owner 2026-12-08.) Spec: [learning-spec.md](learning-spec.md), [ADR 0003](../../adr/0003-plasticity-mode.md). (V4 done 2026-12-07, Track V complete.) (G0 done 2026-11-25, V0 done 2026-11-26, V1 done 2026-12-03, V2 done 2026-12-05, V3 done 2026-12-06.)
 
 Two tracks, done in this order:
 

@@ -14,4 +14,5 @@ Sprint status:
 - L0 learning specification and ADR 0003 — written and approved by the owner 2026-12-08
   (`docs/project/tasks/0011_VIEWER-AND-LEARNING/learning-spec.md`)
 - L1 mushroom-body domain — done 2026-12-08
-- L2 calibration of sparse KC coding — next
+- L2 calibration of sparse KC coding — **blocked** 2026-12-08: calibration targets not met (2 of the needed 10 odours);
+  recommendation and numbers in learning-spec.md section 9.4; awaiting an owner decision

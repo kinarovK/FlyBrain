@@ -738,6 +738,105 @@ half-year. It is reported as "this rule on this graph beat its controls in
 this period", never as evidence of market skill. Beating buy & hold is reported
 but not required.
 
+### 9.4 Calibration results (L2, 2026-12-08): targets not met
+
+**Status: L2 blocked.** No odour set meets the section 9.1 targets with the
+approved knobs. The fallbacks that would change the domain graph are not
+approved (decision 12), so this section reports the numbers and a
+recommendation. No result was loosened.
+
+**Method.**
+- Runner: `scripts/mb_calibration.py`. It drives stimuli through the shared
+  engine seam (`advance_dynamic_state`), applies the service's safety policy
+  (`evaluate_safety`) every step, and uses the unchanged `mushroom_body` domain.
+- Measurement: a KC is active if it spikes at least once in the drive + settle
+  window. Settle S = 50 ms.
+- Grid:
+  - amplitude A ∈ {2, 3, 5, 10, 20, 40, 100} mV/ms;
+  - drive duration D ∈ {20, 30, 40, 50, 60, 80} ms;
+  - per-odour amplitude factors {0.5 … 2.0}, tried at the three best settings
+    because fewer than 10 odours qualified.
+- Candidates: 32 odours with k = 4–8 glomeruli each, candidate seed 20261208.
+- The run is deterministic. The guarded test `FLYBRAIN_RUN_MB_CALIBRATION=1`
+  reproduces the result file byte for byte.
+- Result file:
+  `docs/project/tasks/0011_VIEWER-AND-LEARNING/calibration/mb-calibration-v1.diagnostic.json`.
+  It contains the domain fingerprint, grids, seeds, all 32 candidates, the
+  Part A table and the Part B grid. A run that misses the targets never writes
+  `modules/learning/config/mb-calibration-v1.json`.
+- Run time on the dev machine: 6–21 min with 12 worker processes.
+- No-drive control: 0 spikes. No run in the grid hit a safety stop.
+
+**Part A: single glomeruli (diagnostic).**
+- Best global setting: 100 mV/ms for 30 ms. 21 of 54 glomeruli land in the
+  2–10 % band.
+- With a per-glomerulus amplitude (diagnostic only), 28 of 54 do.
+- Their active KC sets overlap strongly: among the 21, the median pairwise
+  Jaccard is 0.53 and the maximum 0.91. Only 2 can be selected under the
+  overlap limits.
+
+**Part B: odour channels (decision 12).**
+- KC recruitment is close to all-or-none. An odour stays near 0 % until a
+  threshold and then jumps to about 8–12 %, rising quickly with more drive.
+- The best fixed-grid settings put 11–13 of the 32 odours in the band:
+
+  | Setting | Odours in band |
+  |---|---:|
+  | 5 mV/ms, 20 ms | 13 |
+  | 2 mV/ms, 30 ms | 12 |
+  | 3 mV/ms, 20 ms | 11 |
+
+- With per-odour factors, 18 are in the band, at 2 mV/ms for 60 ms.
+- The binding constraint is **overlap**. The in-band odours activate nearly
+  the same KCs:
+  - median pairwise Jaccard 0.78–0.88 and maximum 0.92–0.97 (limits: mean ≤ 0.20, max ≤ 0.40);
+  - between 20 and 219 KCs are active for every in-band odour;
+  - the union of all active KCs is only 523–667 KCs, about 75 % of them KCγ.
+- Greedy selection under the overlap limits keeps **2 odours** (odour-02:
+  VA6, VM3, V, DC4, 2.2 %; odour-21: VA7m, VL2p, V, VP1d, 5.5 %; Jaccard 0.17).
+  The minimum is 10, so the 3-odour combinations were not measured.
+
+**Cause.** The activity is a shared KC population, not an odour-specific code.
+Read-only checks on in-memory copies of the matrix were made in a scratch
+folder and not committed; the domain was unchanged. They point at the APL→KC
+rows that the transmitter policy signs +1 by fallback:
+- 6,702 of 24,693 APL→KC rows (27 %) are not confidently GABA or ACh, so
+  they get the fallback sign +1.
+- This leaves 854 APL→KC pairs net **excitatory** (section 2.4).
+- APL fires for every odour, so it excites the same KCs every time.
+
+| Variant (the 32 odours, best settings tried) | Odours in band | Selected | Mean / max Jaccard of the selected | Median KC fraction |
+|---|---:|---:|---|---:|
+| Domain as approved | 11–13 (18 with factors) | 2 | 0.17 / 0.17 | 7–10 % |
+| Without KC→KC rows | 5–30 | 1 | — (median of in-band 0.62–0.79) | 5–12 % |
+| Without KC→KC and MBON→KC rows | 18–31 | 1 | — (median of in-band 0.40–0.76) | 3–8 % |
+| All APL rows signed −1 | 0–2 | 2 | 0.02 / 0.02 | 0.1–0.7 % |
+| Net-excitatory APL→KC pairs removed | 16–22 | **16** | median / max of the in-band odours: 0.07–0.13 / 0.28–0.37 | 3–8 % |
+| **APL rows without a confident transmitter excluded (7,337 rows)** | 19–22 | **16** | **0.085 / 0.234** (20 mV/ms, 50 ms); 0.081 / 0.268 (100 mV/ms, 40 ms) | 2–3 % |
+
+Without APL excitation, every variant kept the no-drive control silent and
+had no unsafe status. Removing KC→KC or MBON→KC rows (the fallbacks named in
+section 10) does **not** fix the overlap.
+
+**Recommendation (needs an owner decision).** In the `mushroom_body` domain
+only, **exclude APL output rows that have no confident transmitter
+prediction**, instead of giving them the excitatory fallback sign.
+
+Why:
+- APL is GABAergic and inhibits KCs (Lin et al. 2014).
+- The existing policy already signs only confident GABA/ACh rows. Leaving out
+  the unconfident rows of a neuron known to be inhibitory is the narrowest
+  change that removes the artefact.
+- It is a domain-construction choice, like decision 1. It leaves LIF,
+  propagation, safety and the other domains alone.
+- It changes the mushroom-body golden counts (7,337 fewer propagated rows) and
+  the domain fingerprint.
+
+With it, 16 odours meet the band and both overlap limits. L2 would then rerun
+the full calibration, including the 3-odour check. An alternative is to remove
+only the net-excitatory APL→KC pairs (also 16 odours); it is less principled,
+because it acts on pairs rather than on the transmitter evidence of rows.
+
 ## 10. Risks and go/no-go points
 
 | Point | Failure | What we do |

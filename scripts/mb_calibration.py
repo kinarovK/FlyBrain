@@ -43,7 +43,10 @@ FORMAT = "flybrain-mb-calibration"
 VERSION = 1
 ARTIFACT = Path("modules") / "learning" / "config" / "mb-calibration-v1.json"
 # A run that does not meet the targets is kept as a diagnostic result, never as the calibration that L3+ reads.
-DIAGNOSTIC_ARTIFACT = Path("docs") / "project" / "tasks" / "0011_VIEWER-AND-LEARNING" / "calibration" / "mb-calibration-v1.diagnostic.json"
+# One file per domain version: the first (before owner decision 13) is kept as history.
+CALIBRATION_DIR = Path("docs") / "project" / "tasks" / "0011_VIEWER-AND-LEARNING" / "calibration"
+DIAGNOSTIC_ARTIFACT = CALIBRATION_DIR / "mb-calibration-v1.decision13.diagnostic.json"
+HISTORY_DIAGNOSTIC_ARTIFACTS = (CALIBRATION_DIR / "mb-calibration-v1.diagnostic.json",)
 
 # Targets (learning spec 9.1) - never loosened here.
 KC_FRACTION_MIN, KC_FRACTION_MAX = 0.02, 0.10
@@ -58,7 +61,10 @@ SETTLE_MS = 50                                              # settle S; window =
 FACTORS = (0.5, 0.63, 0.79, 1.0, 1.26, 1.59, 2.0)          # per-odour amplitude factor (only if needed)
 MAX_AMPLITUDE = 100.0
 CANDIDATE_SEED, CANDIDATE_COUNT, K_MIN, K_MAX = 20261208, 32, 4, 8
-TRIPLE_SEED, TRIPLE_COUNT = 20261209, 20
+# Triples (three odours driven together = one Trader hour, decision 7): all Trader token triples (odours 1-5 x 6-8 x 9-10)
+# plus a seeded sample of all triples of the selected set (every triple while there are at most TRIPLE_COUNT).
+TRIPLE_SEED, TRIPLE_COUNT = 20261209, 1000
+TRADER_TOKEN_GROUPS = ((0, 1, 2, 3, 4), (5, 6, 7), (8, 9))   # return 5 bins, trend 3 bins, volatility 2 bins (spec 3)
 NO_DRIVE_STEPS = 1000
 
 
@@ -336,28 +342,9 @@ def calibrate(domain: MushroomBodyDomain, config: dict[str, Any], *, workers: in
         selected = best["selected"]
 
         # Triples: three selected odours driven together (a Trader trial).
-        triples_report: dict[str, Any] = {"seed": TRIPLE_SEED, "target_max_fraction": TRIPLE_FRACTION_TARGET, "triples": []}
-        if len(selected) >= 3:
-            all_triples = list(combinations(range(len(selected)), 3))
-            rng = np.random.default_rng(TRIPLE_SEED)
-            picks = sorted(int(i) for i in rng.choice(len(all_triples), size=min(triple_count, len(all_triples)), replace=False))
-            tasks = []
-            for pick in picks:
-                external_roots: dict[int, float] = {}
-                for member in all_triples[pick]:
-                    o = selected[member]
-                    for root in odour_locals[o]:
-                        external_roots[int(root)] = max(external_roots.get(int(root), 0.0), amplitude * best["factors"][o])
-                roots = np.array(sorted(external_roots), dtype=np.int64)
-                tasks.append((roots, np.array([external_roots[int(r)] for r in roots]), [drive], settle_steps))
-            started = time.perf_counter()
-            flat = evaluator.map(tasks)
-            timings["triples_seconds"] = time.perf_counter() - started
-            fractions = []
-            for pick, result in zip(picks, flat):
-                fractions.append(result[0].kc_fraction)
-                triples_report["triples"].append({"odours": [f"odour-{selected[m] + 1:02d}" for m in all_triples[pick]], "kc_fraction": _fraction(result[0].kc_fraction), "kc_active": int(result[0].kc_active.size), "safety_status": result[0].safety_status})
-            triples_report.update({"count": len(fractions), "mean_fraction": _fraction(np.mean(fractions)), "max_fraction": _fraction(np.max(fractions)), "within_target": int(sum(f <= TRIPLE_FRACTION_TARGET for f in fractions))})
+        started = time.perf_counter()
+        triples_report = _triples(evaluator, selected, odour_locals, best["factors"], amplitude, drive, settle_steps, triple_count)
+        timings["triples_seconds"] = time.perf_counter() - started
     finally:
         evaluator.close()
 
@@ -382,13 +369,18 @@ def calibrate(domain: MushroomBodyDomain, config: dict[str, Any], *, workers: in
             "apl_active": result.apl_active,
             "safety_status": result.safety_status,
         })
-    met = len(selected) >= MIN_ODOURS and no_drive_spikes == 0
-    reasons = [] if met else ([f"only {len(selected)} odours meet the band and overlap limits (need {MIN_ODOURS})"] if len(selected) < MIN_ODOURS else []) + ([f"no-drive control produced {no_drive_spikes} spikes"] if no_drive_spikes else [])
+    reasons = ([f"only {len(selected)} odours meet the band and overlap limits (need {MIN_ODOURS})"] if len(selected) < MIN_ODOURS else []) + ([f"no-drive control produced {no_drive_spikes} spikes"] if no_drive_spikes else [])
+    if len(selected) >= MIN_ODOURS:
+        for name in ("trader", "sample"):
+            part = triples_report[name]
+            if part["count"] and (part["within_target"] < part["count"] or part["unsafe"]):
+                reasons.append(f"{name} triples: {part['count'] - part['within_target']} of {part['count']} above {TRIPLE_FRACTION_TARGET:.0%} of KCs, {part['unsafe']} unsafe")
+    met = not reasons
     artifact = {
         "format": FORMAT,
         "version": VERSION,
         "created_by": "scripts/mb_calibration.py",
-        "spec": "docs/project/tasks/0011_VIEWER-AND-LEARNING/learning-spec.md (sections 3, 9.1; owner decision 12)",
+        "spec": "docs/project/tasks/0011_VIEWER-AND-LEARNING/learning-spec.md (sections 3, 9.1, 9.4; owner decisions 12 and 13)",
         "note": "Calibration of a simplified model on structural connectivity. Odour channels are fixed glomerulus combinations, not real odours.",
         "result": "targets_met" if met else "targets_not_met",
         "reasons": reasons,
@@ -409,6 +401,62 @@ def calibrate(domain: MushroomBodyDomain, config: dict[str, Any], *, workers: in
         "part_a": part_a_summary,
     }
     return artifact, timings
+
+
+def _triple_stimulus(members: Sequence[int], odour_locals: Sequence[np.ndarray], factors: dict[int, float], amplitude: float) -> tuple[np.ndarray, np.ndarray]:
+    """PN roots and amplitudes of odours driven together; a PN shared by two odours gets the larger amplitude."""
+    external: dict[int, float] = {}
+    for o in members:
+        for root in odour_locals[o]:
+            external[int(root)] = max(external.get(int(root), 0.0), amplitude * factors[o])
+    roots = np.array(sorted(external), dtype=np.int64)
+    return roots, np.array([external[int(r)] for r in roots])
+
+
+def trader_triples(odour_count: int) -> list[tuple[int, int, int]]:
+    """Ranks (0-based) of the Trader token triples: one return, one trend and one volatility odour (spec 3, decision 7)."""
+    if odour_count < MIN_ODOURS:
+        return []
+    return [(r, t, v) for r in TRADER_TOKEN_GROUPS[0] for t in TRADER_TOKEN_GROUPS[1] for v in TRADER_TOKEN_GROUPS[2]]
+
+
+def sample_triples(odour_count: int, count: int, seed: int = TRIPLE_SEED) -> list[tuple[int, int, int]]:
+    """A seeded sample of rank triples (all of them when there are at most ``count``), in ascending order."""
+    everything = list(combinations(range(odour_count), 3))
+    if not everything:
+        return []
+    picks = np.random.default_rng(seed).choice(len(everything), size=min(count, len(everything)), replace=False)
+    return [everything[int(i)] for i in sorted(picks)]
+
+
+def _triples(evaluator: "Evaluator", selected: Sequence[int], odour_locals: Sequence[np.ndarray], factors: dict[int, float], amplitude: float, drive: int, settle_steps: int, count: int) -> dict[str, Any]:
+    trader, sample = trader_triples(len(selected)), sample_triples(len(selected), count)
+    unique = sorted(set(trader) | set(sample))
+    tasks = []
+    for ranks in unique:
+        roots, amplitudes = _triple_stimulus([selected[r] for r in ranks], odour_locals, factors, amplitude)
+        tasks.append((roots, amplitudes, [drive], settle_steps))
+    results = dict(zip(unique, (item[0] for item in evaluator.map(tasks)))) if tasks else {}
+
+    def entry(ranks):
+        result = results[ranks]
+        return {"odours": [f"odour-{selected[r] + 1:02d}" for r in ranks], "ranks": [r + 1 for r in ranks], "kc_fraction": _fraction(result.kc_fraction), "kc_active": int(result.kc_active.size), "safety_status": result.safety_status}
+
+    def stats(triples):
+        fractions = [results[t].kc_fraction for t in triples]
+        return {"count": len(triples), "within_target": int(sum(f <= TRIPLE_FRACTION_TARGET for f in fractions)), "unsafe": int(sum(not results[t].safe for t in triples)),
+                "mean_fraction": _fraction(np.mean(fractions)) if fractions else 0.0, "median_fraction": _fraction(np.median(fractions)) if fractions else 0.0,
+                "max_fraction": _fraction(np.max(fractions)) if fractions else 0.0, "min_fraction": _fraction(np.min(fractions)) if fractions else 0.0}
+
+    worst = sorted(sample, key=lambda t: (-results[t].kc_fraction, t))[:10]
+    digest = hashlib.sha256(json.dumps([[list(t), _fraction(results[t].kc_fraction), _set_sha(results[t].kc_active)] for t in sample]).encode("utf-8")).hexdigest()
+    return {
+        "seed": TRIPLE_SEED, "target_max_fraction": TRIPLE_FRACTION_TARGET,
+        "stimulus": "the PN roots of the three odours driven together for the selected drive duration, then the settle period; a PN shared by two odours gets the larger amplitude",
+        "trader": {"definition": "odours 1-5 (return bins) x 6-8 (trend bins) x 9-10 (volatility bins), learning spec section 3", **stats(trader), "triples": [entry(t) for t in trader]},
+        "sample": {"definition": f"seeded sample of all triples of the selected odours (every triple when there are at most {count})", "of": len(list(combinations(range(len(selected)), 3))),
+                   **stats(sample), "results_sha256": digest, "highest": [entry(t) for t in worst]},
+    }
 
 
 def _part_a_summary(domain: MushroomBodyDomain, results: dict, amplitudes: Sequence[float], durations_ms: Sequence[int]) -> dict[str, Any]:
@@ -463,7 +511,7 @@ def main(argv: list[str] | None = None) -> int:
     timings["total_seconds"] = time.perf_counter() - started
     selected = artifact["selected"]
     print(json.dumps({"result": artifact["result"], "reasons": artifact["reasons"], "selected": selected, "part_a_best": artifact["part_a"].get("best_global"),
-                      "part_a_per_glomerulus": artifact["part_a"].get("in_band_with_per_glomerulus_amplitude"), "triples": {k: v for k, v in artifact["triples"].items() if k != "triples"}, "timings": timings}, indent=1))
+                      "part_a_per_glomerulus": artifact["part_a"].get("in_band_with_per_glomerulus_amplitude"), "triples": {name: {k: v for k, v in artifact["triples"][name].items() if k not in ("triples", "highest")} for name in ("trader", "sample")}, "timings": timings}, indent=1))
     if args.write:
         path = repository_root() / (ARTIFACT if artifact["result"] == "targets_met" else DIAGNOSTIC_ARTIFACT)
         path.parent.mkdir(parents=True, exist_ok=True)

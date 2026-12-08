@@ -18,7 +18,7 @@ from scripts.mushroom_body_domain import select_mushroom_body
 from scripts.neural_dynamics import load_config, repository_root
 from scripts.whole_brain_scaling import load_whole_config
 
-ARTIFACTS = [path for path in (repository_root() / mb.ARTIFACT, repository_root() / mb.DIAGNOSTIC_ARTIFACT) if path.exists()]
+ARTIFACTS = [path for path in (repository_root() / mb.ARTIFACT, repository_root() / mb.DIAGNOSTIC_ARTIFACT, *(repository_root() / p for p in mb.HISTORY_DIAGNOSTIC_ARTIFACTS)) if path.exists()]
 
 
 def fixture_domain(tmp_path: Path):
@@ -81,6 +81,25 @@ def test_odour_candidates_are_seeded_unique_and_have_4_to_8_glomeruli() -> None:
         mb.generate_odours(2, count=2)
 
 
+def test_trader_triples_are_one_odour_per_token_group() -> None:
+    triples = mb.trader_triples(16)
+    assert len(triples) == 30 and len(set(triples)) == 30  # 5 return x 3 trend x 2 volatility bins
+    assert all(r in range(0, 5) and t in range(5, 8) and v in range(8, 10) for r, t, v in triples)
+    assert mb.trader_triples(9) == []  # Trader needs 10 odours
+
+
+def test_triple_sample_is_seeded_and_complete_for_small_sets() -> None:
+    assert mb.sample_triples(16, 1000) == list(combinations(range(16), 3))  # 560 <= 1000: every triple
+    sample = mb.sample_triples(16, 40)
+    assert len(sample) == 40 == len(set(sample)) and sample == sorted(sample) and sample == mb.sample_triples(16, 40)
+    assert sample != mb.sample_triples(16, 40, seed=1) and mb.sample_triples(2, 10) == []
+
+
+def test_triple_stimulus_drives_the_union_of_pn_roots_with_the_larger_amplitude() -> None:
+    roots, amplitudes = mb._triple_stimulus([0, 1], [np.array([1, 2]), np.array([2, 3])], {0: 1.0, 1: 2.0}, 10.0)
+    assert roots.tolist() == [1, 2, 3] and amplitudes.tolist() == [10.0, 20.0, 20.0]
+
+
 def test_calibration_artifact_is_deterministic_and_reports_unmet_targets(tmp_path: Path) -> None:
     domain, config = fixture_domain(tmp_path)
     kwargs = dict(amplitudes=(20.0, 100.0), durations_ms=(1, 2), settle_ms=1, factors=(0.5, 1.0, 2.0), candidate_count=1, triple_count=1)
@@ -125,3 +144,13 @@ def test_committed_artifact_schema_and_internal_consistency(path: Path) -> None:
         assert pairs.max() <= 0.40 and pairs.mean() <= 0.20 + 1e-6
         assert selected["max_jaccard"] == pytest.approx(pairs.max(), abs=1e-6) and selected["mean_jaccard"] == pytest.approx(pairs.mean(), abs=1e-6)
     assert len({tuple(c["glomeruli"]) for c in artifact["candidates"]["list"]}) == artifact["candidates"]["count"] == 32
+    if artifact["result"] == "targets_met":
+        # Three odours driven together (Trader hour): all 30 token triples and a seeded sample of >= 30 triples, all <= 20 % and safe.
+        triples = artifact["triples"]
+        assert triples["target_max_fraction"] == 0.20
+        trader, sample = triples["trader"], triples["sample"]
+        assert trader["count"] == len(trader["triples"]) == 30 and sample["count"] >= 30
+        for part in (trader, sample):
+            assert part["within_target"] == part["count"] and part["unsafe"] == 0 and part["max_fraction"] <= 0.20
+        assert all(t["ranks"][0] <= 5 < t["ranks"][1] <= 8 < t["ranks"][2] <= 10 and t["safety_status"] == "completed" for t in trader["triples"])
+        assert [o["rank"] for o in odours] == list(range(1, len(odours) + 1)) and len({o["odour_id"] for o in odours}) == len(odours)

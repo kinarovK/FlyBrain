@@ -40,6 +40,7 @@ $Steps = @(
     [pscustomobject]@{ Name = "build";        Command = "dotnet build FlyBrain.sln -c Debug -warnaserror (NuGet audit warnings excluded)" },
     [pscustomobject]@{ Name = "dotnet-test";  Command = "dotnet test FlyBrain.sln --no-build" },
     [pscustomobject]@{ Name = "pytest";       Command = ".venv\Scripts\python.exe -m pytest tests\python -q -p no:cacheprovider" },
+    [pscustomobject]@{ Name = "real-pytest";  Command = ".venv\Scripts\python.exe -m pytest tests\python\real -q with FLYBRAIN_REAL=1 (real FlyWire data, in-process service; no port)" },
     [pscustomobject]@{ Name = "js-test";      Command = "node --test tests/js/**/*.test.mjs (optional: skipped when Node is not on PATH)" },
     [pscustomobject]@{ Name = "brain-start";  Command = "python -m brain_service.server (port $Port), wait for /health/ready" },
     [pscustomobject]@{ Name = "real-tests";   Command = "dotnet test FlyBrain.sln --no-build -m:1 (sequential) with FLYBRAIN_REAL=1 (+ FLYBRAIN_UI=1 in an interactive session)" },
@@ -49,7 +50,7 @@ $Steps = @(
 if ($DryRun) {
     Write-Output "FlyBrain gate (dry run) - sprint $Sprint"
     foreach ($step in $Steps) {
-        $note = if ($step.Name -in @("brain-start", "real-tests", "brain-stop") -and -not $RunReal) { " [skipped: FlyWire data or .venv missing, or -NoReal]" }
+        $note = if ($step.Name -in @("real-pytest", "brain-start", "real-tests", "brain-stop") -and -not $RunReal) { " [skipped: FlyWire data or .venv missing, or -NoReal]" }
                 elseif ($step.Name -eq "js-test" -and -not $Node) { " [skipped: Node not on PATH]" }
                 else { "" }
         Write-Output ("STEP {0}: {1}{2}" -f $step.Name, $step.Command, $note)
@@ -128,6 +129,17 @@ try {
     } else {
         Add-Result "pytest" $false 0 "missing .venv (run the app's setup or python -m venv .venv)"
         $allOk = $false
+    }
+
+    if ($RunReal -and $allOk) {
+        # Real-data Python tests (task 0011 L1 onwards): run in-process against the local FlyWire data.
+        $env:FLYBRAIN_REAL = "1"
+        if ($RecordGolden) { $env:FLYBRAIN_RECORD_GOLDEN = "1" }
+        try {
+            $allOk = (Invoke-Step "real-pytest" { & $Python -m pytest tests\python\real -q -p no:cacheprovider } { param($t) Get-PytestSummary $t }) -and $allOk
+        } finally {
+            Remove-Item Env:FLYBRAIN_REAL, Env:FLYBRAIN_RECORD_GOLDEN -ErrorAction SilentlyContinue
+        }
     }
 
     if ($Node) {

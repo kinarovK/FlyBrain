@@ -11,7 +11,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[2]
 PS1 = ROOT / "scripts" / "gate.ps1"
 SH = ROOT / "scripts" / "gate.sh"
-STEPS = ("build", "dotnet-test", "pytest", "js-test", "brain-start", "real-tests", "brain-stop")
+STEPS = ("build", "dotnet-test", "pytest", "real-pytest", "js-test", "brain-start", "real-tests", "brain-stop")
 
 
 def test_gate_ps1_declares_every_step():

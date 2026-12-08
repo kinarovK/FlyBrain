@@ -1,0 +1,134 @@
+using System.Diagnostics;
+using System.Globalization;
+using FlyBrain.BrainClient;
+using FlyBrain.Common;
+using FlyBrain.TestSupport;
+using Xunit;
+using Xunit.Abstractions;
+
+namespace FlyBrain.Exploration.Tests;
+
+/// <summary>
+/// Task 0011 L1 real-brain checks (FLYBRAIN_REAL=1): the mushroom_body domain prepares within its memory budget,
+/// serves its 54 channels, and a 40 ms channel drive gives a Kenyon-cell active fraction that is reported (not yet
+/// asserted against the 2-10 % band; that is the L2 calibration). Values go to the gate report.
+/// </summary>
+public sealed class MushroomBodyRealBrainTests(ITestOutputHelper output)
+{
+    /// <summary>Memory budget for preparing the domain (spec estimate about 45 MB plus the annotation table).</summary>
+    private const long MemoryBudgetBytes = 512L * 1024 * 1024;
+
+    private const double DriveMillivoltsPerMs = 20.0;
+    private const int DriveSteps = 400;   // 40 ms
+    private const int SettleSteps = 500;  // 50 ms
+    private static readonly string[] TestedGlomeruli = ["DP1m", "DM1", "DC1", "DA1", "VA2", "DL4"];
+    private static readonly string Root = RepositoryLocator.FindRoot(AppContext.BaseDirectory);
+
+    [Fact]
+    [Trait("Category", "RealBrain")]
+    public async Task Domain_PreparesWithinTheMemoryBudget_AndServesItsChannels()
+    {
+        if (!RealBrainGate.IsEnabled())
+        {
+            return;
+        }
+
+        using var http = Http();
+        var client = new BrainServiceClient(http);
+        var stopwatch = Stopwatch.StartNew();
+        var domain = await client.GetMushroomBodyDomainAsync();
+        var firstCall = stopwatch.Elapsed;
+
+        Assert.Equal(5837, domain.Summary.GetProperty("neurons").GetInt32());
+        Assert.Equal(62261, domain.Summary.GetProperty("kc_mbon_pairs").GetInt32());
+        Assert.Equal(229, domain.NeuronsByGroup["PN"]);
+        Assert.Equal(35, domain.Compartments.Count);
+        Assert.True(domain.PreflightRequiredBytes < MemoryBudgetBytes, $"preflight {domain.PreflightRequiredBytes} B");
+        long? delta = domain.RssBeforeBytes is { } before && domain.RssAfterBytes is { } after ? after - before : null;
+        if (delta is { } growth)
+        {
+            Assert.True(growth < MemoryBudgetBytes, $"service working set grew by {growth / 1048576} MiB while preparing the domain");
+        }
+
+        var channels = await client.GetMushroomBodyChannelsAsync();
+        Assert.Equal(54, channels.ChannelCount);
+        Assert.Equal(["DP1m", "DM1", "DC1"], channels.Channels.Take(3).Select(c => c.Glomerulus));
+        Assert.Equal(229, channels.Channels.Sum(c => c.RootIds.Count));
+
+        var text = string.Create(CultureInfo.InvariantCulture,
+            $"preparation {domain.PreparationSeconds:0.0} s in the service (first API call {firstCall.TotalSeconds:0.0} s); preflight estimate {domain.PreflightRequiredBytes / 1048576.0:0.0} MiB; service working set {Mib(domain.RssBeforeBytes)} -> {Mib(domain.RssAfterBytes)} MiB (+{(delta is null ? "n/a" : (delta.Value / 1048576.0).ToString("0", CultureInfo.InvariantCulture))} MiB, budget {MemoryBudgetBytes / 1048576} MiB; peak so far {Mib(domain.PeakRssAfterBytes)} MiB)");
+        output.WriteLine(text);
+        GateMeasurements.Record("Mushroom-body domain preparation (5,837 neurons, 498,073 propagated pairs)", text);
+    }
+
+    [Fact]
+    [Trait("Category", "RealBrain")]
+    public async Task ChannelDrive_40ms_ReportsTheKenyonCellActiveFraction()
+    {
+        if (!RealBrainGate.IsEnabled())
+        {
+            return;
+        }
+
+        using var http = Http();
+        var client = new BrainServiceClient(http);
+        var channels = await client.GetMushroomBodyChannelsAsync();
+        var session = await client.CreateSessionAsync(new CreateBrainSessionRequest { ExecutionMode = BrainExecutionMode.MushroomBody, TransmitterMode = BrainTransmitterMode.Transmitter });
+        try
+        {
+            var layout = await client.GetFullSessionLayoutAsync(session.SessionId);
+            Assert.Equal(5837, layout.Count);
+            var isKc = layout.Select(entry => entry.CellClass == "Kenyon_Cell").ToArray();
+            var isMbon = layout.Select(entry => entry.CellClass == "MBON").ToArray();
+            var kcCount = isKc.Count(flag => flag);
+            Assert.Equal(5177, kcCount);
+
+            var lines = new List<string>();
+            foreach (var glomerulus in TestedGlomeruli)
+            {
+                var channel = channels.Find(glomerulus) ?? throw new InvalidOperationException($"no channel {glomerulus}");
+                await client.ResetSessionAsync(session.SessionId);
+                var spiked = new HashSet<int>();
+                var stopwatch = Stopwatch.StartNew();
+                string? stop = null;
+                var record = new BrainRecordRequest { EverySteps = 100, Roots = BrainRecordRoots.Session, Fields = [BrainRecordFields.Spikes] };
+                try
+                {
+                    foreach (var (steps, stimulus) in new[] { (DriveSteps, channel.RootIds.Select(root => new BrainStimulus(root, DriveMillivoltsPerMs)).ToArray()), (SettleSteps, Array.Empty<BrainStimulus>()) })
+                    {
+                        var (_, recording) = await client.StepWithRecordingAsync(session.SessionId, new BrainStepRequest { Steps = steps, Stimulus = stimulus, MaxReturnedEvents = 1 }, record);
+                        foreach (var frame in recording.Frames)
+                        {
+                            spiked.UnionWith(frame.SpikeIndices ?? []);
+                        }
+                    }
+                }
+                catch (BrainServiceException exception) when (exception.Code is "RUNAWAY_ACTIVITY" or "NUMERICAL_FAILURE")
+                {
+                    stop = exception.Code; // reported, never retried with other limits
+                }
+
+                var kcActive = spiked.Count(i => isKc[i]);
+                var mbonActive = spiked.Count(i => isMbon[i]);
+                var msPerStep = stopwatch.Elapsed.TotalMilliseconds / (DriveSteps + SettleSteps);
+                var line = string.Create(CultureInfo.InvariantCulture,
+                    $"{glomerulus} ({channel.RootIds.Count} PNs): {100.0 * kcActive / kcCount:0.00} % KCs ({kcActive}/{kcCount}), MBONs {mbonActive}/96, {msPerStep:0.0} ms/step{(stop is null ? string.Empty : $", STOPPED {stop}")}");
+                output.WriteLine(line);
+                lines.Add(line);
+                Assert.Contains(spiked, i => channel.RootIds.Contains(layout[i].RootId)); // the driven PNs spike
+            }
+
+            GateMeasurements.Record(
+                $"Mushroom body, KC active fraction (first look for L2; not asserted): channel at {DriveMillivoltsPerMs.ToString(CultureInfo.InvariantCulture)} mV/ms for 40 ms + 50 ms settle, any spike in 90 ms",
+                string.Join("; ", lines));
+        }
+        finally
+        {
+            await client.DeleteSessionAsync(session.SessionId);
+        }
+    }
+
+    private static string Mib(long? bytes) => bytes is null ? "n/a" : (bytes.Value / 1048576.0).ToString("0", CultureInfo.InvariantCulture);
+
+    private static HttpClient Http() => new() { BaseAddress = BrainServiceClientOptions.FromEnvironment().BaseAddress, Timeout = TimeSpan.FromMinutes(10) };
+}

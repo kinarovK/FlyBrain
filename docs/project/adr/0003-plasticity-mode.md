@@ -1,7 +1,7 @@
 # ADR 0003 — Plasticity only in an opt-in mode
 
-Status: proposed (2026-12-08, task 0011 sprint L0); accepted when the owner
-approves the [learning specification](../tasks/0011_VIEWER-AND-LEARNING/learning-spec.md).
+Status: accepted (2026-12-08; proposed in task 0011 sprint L0, approved by the owner
+together with the [learning specification](../tasks/0011_VIEWER-AND-LEARNING/learning-spec.md)).
 
 Not to be confused with the "ADR-0003" cited in `brain/configs/neural-v1.default.json`,
 which is a record from the former FlyTrader repository (bounded validation subgraph).
@@ -49,6 +49,12 @@ existing modes.
   - This is an approved extension of the engine for the new mode only. LIF
     ordering, propagation, the weight transform and the sign policy stay as
     they are.
+  - **Owner pre-approval for L3 (2026-12-08):** "the eligibility trace and
+    plastic KC->MBON weights may be added to the shared engine in
+    scripts/neural_dynamics.py on the condition that with plasticity off (and
+    in every existing mode) the engine produces bit-identical results, proven
+    by equality tests and the unchanged golden fingerprints." Any L3 change
+    that cannot meet this condition is stopped and reported.
 - **Learned weights are local state with provenance.**
   - They live under `data/learning/<module>/<run-id>/`, which is git-ignored.
   - Each run stores the weights, the domain fingerprint, rule and parameters,

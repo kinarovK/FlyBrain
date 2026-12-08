@@ -85,11 +85,13 @@ deleted when you leave the tab, close the panel, stop the brain or close the app
    `modules/explore/README.md`): *single root pulse* (type a root id, or click a
    neuron in the 3D view and press *Use clicked neuron*), *Topo token* (Topo's
    channel roots with your own amplitude/duration), *cell-type burst* (all roots of
-   a cell type, e.g. `ORN_DA1`, with repetitions and gaps) or *strong propagation*.
+   a cell type, e.g. `ORN_DA1`, with repetitions and gaps), *strong propagation*
+   or *glomerulus channel (mushroom body)*.
 2. Edit amplitude (mV/ms), pulse steps, repetitions, gap and settle steps, and
    choose the domain: `reference` (912 neurons, every step of every neuron) or
    `whole` (139,255 neurons; the first whole session prepares the whole domain;
-   the 20,000 most changed neurons are recorded every 5 steps).
+   the 20,000 most changed neurons are recorded every 5 steps) or `mushroom_body`
+   (5,837 neurons, transmitter mode; all neurons recorded every 5 steps).
 3. The red line lists anything a request would violate (amplitude, stimulus
    entries, steps, frames, recorded roots, snapshot memory, whole-session limit)
    with the limit; such a preset is **not sent**. Unsafe dynamics
@@ -104,6 +106,18 @@ deleted when you leave the tab, close the panel, stop the brain or close the app
 Strong propagation (reference, ORN_DA1 at 100 mV/ms for 50 steps, 50 settle
 steps): spiking neurons per domain hop 16/16, 116/128, 203/256, 11/512 — the
 signal reaches hop 3. The 1-step Topo pulse only reaches hop 1.
+
+Mushroom body (task 0011 L1): the *glomerulus channel* preset selects the
+`mushroom_body` domain and drives all projection neurons of one glomerulus
+(default DA1) at 20 mV/ms for 400 steps (40 ms), then settles for 500 steps.
+- The sandbox creates the session in transmitter mode and loads the 54 channels
+  from `GET /api/v1/brain/domains/mushroom_body/channels`.
+- Domain hops are 0 for projection neurons, 1 for Kenyon cells and APL, and 2 for
+  MBONs, DANs and DPM.
+- Kenyon cells need sustained input. In the L1 gate a 40 ms drive activated
+  between 0 % and about 28 % of the Kenyon cells, depending on the channel (see
+  `gates/L1.md`). Sprint L2 calibrates amplitude and duration.
+- Weights are fixed: there is no learning yet.
 
 ### Whole-brain viewing and level of detail
 

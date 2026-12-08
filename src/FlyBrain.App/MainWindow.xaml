@@ -155,7 +155,7 @@
                     <TextBlock Text="Preset" Foreground="#AAB7C5" VerticalAlignment="Center" Margin="0,0,6,0"/>
                     <ComboBox x:Name="ExplorePresetBox" Width="170" ItemsSource="{Binding Presets}" SelectedItem="{Binding SelectedPreset}" DisplayMemberPath="Name"/>
                     <TextBlock Text="Domain" Foreground="#AAB7C5" VerticalAlignment="Center" Margin="12,0,6,0"/>
-                    <ComboBox x:Name="ExploreDomainBox" Width="95" ItemsSource="{Binding Domains}" SelectedItem="{Binding Domain}"/>
+                    <ComboBox x:Name="ExploreDomainBox" Width="120" ItemsSource="{Binding Domains}" SelectedItem="{Binding Domain}"/>
                     <Button x:Name="ExploreRunButton" Margin="10,0,0,0" Padding="14,3" Content="RUN" FontWeight="SemiBold" Command="{Binding RunCommand}"/>
                     <Button Margin="6,0,0,0" Padding="10,3" Content="CANCEL" Command="{Binding CancelCommand}"/>
                   </WrapPanel>
@@ -173,6 +173,11 @@
                     <TextBlock Text="Cell type" Foreground="#AAB7C5" VerticalAlignment="Center" Margin="0,0,6,0"/>
                     <TextBox Width="140" Text="{Binding CellType, UpdateSourceTrigger=PropertyChanged}"/>
                   </WrapPanel>
+                  <WrapPanel Margin="0,4,0,0" Visibility="{Binding IsGlomerulusChannel, Converter={StaticResource BoolToVisibility}}">
+                    <TextBlock Text="Glomerulus" Foreground="#AAB7C5" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                    <TextBox x:Name="ExploreGlomerulusBox" Width="80" Text="{Binding Glomerulus, UpdateSourceTrigger=PropertyChanged}"/>
+                    <TextBlock Text="(54 channels: DP1m, DM1, DC1, VM5d, DM2, DA1, ...)" Foreground="#8EA1B6" FontSize="11" VerticalAlignment="Center" Margin="6,0,0,0"/>
+                  </WrapPanel>
                   <WrapPanel Margin="0,4,0,0">
                     <TextBlock Text="mV/ms" Foreground="#AAB7C5" VerticalAlignment="Center" Margin="0,0,4,0"/>
                     <TextBox Width="48" Text="{Binding Amplitude, UpdateSourceTrigger=PropertyChanged}"/>
@@ -189,6 +194,9 @@
                   <TextBlock Margin="0,4,0,0" Foreground="#F2C14E" FontSize="11" TextWrapping="Wrap"
                              Visibility="{Binding IsWholeDomain, Converter={StaticResource BoolToVisibility}}"
                              Text="{x:Static ex:ExploreViewModel.WholeDomainWarning}"/>
+                  <TextBlock Margin="0,4,0,0" Foreground="#9FD8A6" FontSize="11" TextWrapping="Wrap"
+                             Visibility="{Binding IsMushroomBodyDomain, Converter={StaticResource BoolToVisibility}}"
+                             Text="{x:Static ex:ExploreViewModel.MushroomBodyNote}"/>
                   <TextBlock x:Name="ExploreValidation" Margin="0,4,0,0" Foreground="#FF8E8E" FontSize="11" TextWrapping="Wrap" Text="{Binding Validation}"/>
                   <TextBlock x:Name="ExploreStatus" Margin="0,4,0,0" Foreground="#E7EDF5" FontSize="11" TextWrapping="Wrap" Text="{Binding Status}"/>
                   <ListView x:Name="HopTable" Margin="0,4,0,0" MaxHeight="120" ItemsSource="{Binding HopTable}" Background="#121A23" Foreground="#E7EDF5" BorderThickness="0" FontSize="11">

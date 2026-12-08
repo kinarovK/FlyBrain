@@ -10,7 +10,25 @@ public static class ExplorationKinds
     public const string TopoToken = "topo_token";
     public const string CellType = "cell_type";
 
-    public static IReadOnlyList<string> All { get; } = [SingleRoot, TopoToken, CellType];
+    /// <summary>All PN roots of one glomerulus channel of the mushroom_body domain (task 0011 L1).</summary>
+    public const string GlomerulusChannel = "glomerulus_channel";
+
+    public static IReadOnlyList<string> All { get; } = [SingleRoot, TopoToken, CellType, GlomerulusChannel];
+}
+
+/// <summary>Execution modes the sandbox can run in.</summary>
+public static class ExplorationDomains
+{
+    public const string Reference = "reference";
+    public const string Whole = "whole";
+
+    /// <summary>The mushroom-body domain (5,837 neurons, transmitter mode only).</summary>
+    public const string MushroomBody = "mushroom_body";
+
+    public static IReadOnlyList<string> All { get; } = [Reference, Whole, MushroomBody];
+
+    /// <summary>The known domain name, or "reference" for anything else.</summary>
+    public static string Normalize(string? domain) => All.Contains(domain ?? string.Empty) ? domain! : Reference;
 }
 
 /// <summary>One stimulus preset of the EXPLORE sandbox (modules/explore/config/exploration-presets-v1.json).</summary>
@@ -23,6 +41,10 @@ public sealed record ExplorationPreset
     [JsonPropertyName("root_id")] public long? RootId { get; init; }
     [JsonPropertyName("token")] public string? Token { get; init; }
     [JsonPropertyName("cell_type")] public string? CellType { get; init; }
+    [JsonPropertyName("glomerulus")] public string? Glomerulus { get; init; }
+
+    /// <summary>Domain the preset is meant for (selected with the preset), or null for any.</summary>
+    [JsonPropertyName("domain")] public string? Domain { get; init; }
     [JsonPropertyName("amplitude")] public double Amplitude { get; init; }
     [JsonPropertyName("pulse_steps")] public int PulseSteps { get; init; }
     [JsonPropertyName("repetitions")] public int Repetitions { get; init; } = 1;
@@ -37,6 +59,7 @@ public sealed record ExplorationDefaults
     [JsonPropertyName("record_every_steps")] public int RecordEverySteps { get; init; } = 1;
     [JsonPropertyName("whole_record_every_steps")] public int WholeRecordEverySteps { get; init; } = 5;
     [JsonPropertyName("whole_top_changed")] public int WholeTopChanged { get; init; } = 20000;
+    [JsonPropertyName("mushroom_body_record_every_steps")] public int MushroomBodyRecordEverySteps { get; init; } = 5;
     [JsonPropertyName("max_hops")] public int MaxHops { get; init; } = 6;
 }
 
@@ -71,6 +94,11 @@ public sealed record ExplorationPresetFile
 
         foreach (var preset in file.Presets)
         {
+            if (preset.Domain is not null && !ExplorationDomains.All.Contains(preset.Domain))
+            {
+                throw new InvalidOperationException($"Preset {preset.Id}: unknown domain '{preset.Domain}'.");
+            }
+
             var problems = ExplorationValidator.ValidateShape(preset);
             if (problems.Count > 0)
             {
@@ -78,7 +106,7 @@ public sealed record ExplorationPresetFile
             }
         }
 
-        if (file.Defaults.RecordEverySteps < 1 || file.Defaults.WholeRecordEverySteps < 1 || file.Defaults.WholeTopChanged < 1 || file.Defaults.MaxHops is < 1 or > 16)
+        if (file.Defaults.RecordEverySteps < 1 || file.Defaults.WholeRecordEverySteps < 1 || file.Defaults.MushroomBodyRecordEverySteps < 1 || file.Defaults.WholeTopChanged < 1 || file.Defaults.MaxHops is < 1 or > 16)
         {
             throw new InvalidOperationException("Invalid exploration defaults.");
         }

@@ -27,7 +27,9 @@ FlyBrain.App (WPF shell)
 - At startup the service prepares the `reference` domain (912 neurons). The
   `whole` domain (139,255 neurons, ~1.4 GB) is prepared at startup only with
   `eager_whole_domain` / `FLYBRAIN_EAGER_WHOLE=1` (the shell checkbox), and
-  otherwise on the first whole-session request.
+  otherwise on the first whole-session request. The `mushroom_body` domain (task 0011
+  L1: 5,837 neurons, transmitter mode only, DAN/DPM outputs not propagated) is
+  also prepared on first use, in about 5–10 s and about +180 MiB.
 - The shell tells the active module when the brain becomes ready or goes away
   (`OnBrainAvailabilityChangedAsync`) and deactivates the old module before
   showing another one. Modules must create their sessions on "ready" and delete
@@ -79,7 +81,8 @@ dotnet run --project src\Topo.Experiments      # long Topo Phase 9 benchmark (br
 ```
 
 Sprint gate (task 0011 onwards): `.\scripts\gate.ps1 -Sprint <id>` builds with
-warnings as errors, runs all .NET and Python tests, starts a fresh brain, runs
+warnings as errors, runs all .NET and Python tests, runs the real-data Python
+tests in `tests/python/real` (`real-pytest`, in-process), starts a fresh brain, runs
 every real-brain test sequentially with `FLYBRAIN_REAL=1` (including the frozen
 Topo/Trader fingerprints in `tests/golden/`), stops the brain, checks that no
 process is left and writes `docs/project/tasks/<task>/gates/<id>.md`.

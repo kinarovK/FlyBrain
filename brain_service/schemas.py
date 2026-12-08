@@ -25,7 +25,7 @@ class StimulusEntry(PublicModel):
 
 
 class CreateSessionRequest(PublicModel):
-    execution_mode: Literal["reference", "whole"] = "reference"
+    execution_mode: Literal["reference", "whole", "mushroom_body"] = "reference"
     transmitter_mode: Literal["unsigned", "transmitter"] = "unsigned"
 
 
@@ -33,7 +33,7 @@ class ResolvedConfigIdentity(PublicModel):
     neural_format: str
     neural_version: int
     transmitter_mode: Literal["unsigned", "transmitter"]
-    execution_mode: Literal["reference", "whole"]
+    execution_mode: Literal["reference", "whole", "mushroom_body"]
 
 
 RecordField = Literal["membrane", "spikes"]
@@ -101,7 +101,7 @@ class CreateSessionResponse(PublicModel):
     api_version: str
     session_id: str
     status: str
-    execution_mode: Literal["reference", "whole"]
+    execution_mode: Literal["reference", "whole", "mushroom_body"]
     neuron_count: int
     transmitter_mode: str
     resolved_configuration: ResolvedConfigIdentity
@@ -110,7 +110,7 @@ class CreateSessionResponse(PublicModel):
 class SessionResponse(PublicModel):
     session_id: str
     status: str
-    execution_mode: Literal["reference", "whole"]
+    execution_mode: Literal["reference", "whole", "mushroom_body"]
     simulation_step: int
     neuron_count: int
     resolved_configuration: ResolvedConfigIdentity
@@ -319,6 +319,54 @@ class HopsResponse(PublicModel):
     graph_hops_i8_b64: str = Field(description="Directed synaptic distance from the source roots per session root (int8, base64); -1 when not reached within max_hops.")
     hop_counts: list[int] = Field(description="Number of roots at graph distance 0..max_hops.")
     domain_hops_i8_b64: str | None = Field(default=None, description="Hop label of each root in the domain metadata (reference: distance from the ORN_DA1 input roots used to select the domain); -1 when unknown. Null when the domain has no hop labels.")
+
+
+class GlomerulusChannel(PublicModel):
+    channel_id: str = Field(description="Stable id 'glom-<glomerulus>'.")
+    rank: int = Field(description="1-based position in the channel order (PN->KC synapses descending, then glomerulus name).")
+    glomerulus: str
+    pn_cell_types: list[str]
+    root_ids: list[RootId] = Field(description="The channel's projection-neuron roots, ascending. Stimulate a channel by sending the same amplitude to all of them.")
+    pn_kc_synapses: int
+    kcs_contacted: int
+
+
+class MushroomBodyChannelsResponse(PublicModel):
+    domain: Literal["mushroom_body"]
+    rule_version: str
+    order: str
+    channel_count: int
+    channels: list[GlomerulusChannel]
+    note: str
+
+
+class MushroomBodyCompartment(PublicModel):
+    compartment: str = Field(description="Compartment = MBON cell type (both hemispheres pooled).")
+    mbon_count: int
+    kc_mbon_synapses: int
+    kc_input_synapses: dict[str, int] = Field(description="KC->MBON synapses by KC subtype (KCg, KCab, KCapbp).")
+    kc_input_neuropils: dict[str, int] = Field(description="KC->MBON synapses by neuropil (hemisphere suffix removed).")
+    dan_mbon_synapses: int
+    dan_synapses: dict[str, int] = Field(description="DAN->MBON synapses by cluster (PAM, PPL1, PPL2).")
+    share_pam: float
+    share_ppl1: float
+    share_ppl2: float
+    label: Literal["PAM", "PPL1", "mixed"]
+    main_dan_types: list[str]
+
+
+class MushroomBodyDomainResponse(PublicModel):
+    domain: Literal["mushroom_body"]
+    rule_version: str
+    required_transmitter_mode: Literal["transmitter"]
+    summary: dict[str, Any] = Field(description="Data-derived counts (neurons per group, induced/propagated rows, synapses and pairs, excluded modulatory rows, KC->MBON pairs, checksums).")
+    compartments: list[MushroomBodyCompartment]
+    preparation_seconds: float
+    preflight_required_bytes: int
+    rss_before_bytes: int | None = Field(default=None, description="Service process working set before the domain was prepared (Windows; null elsewhere).")
+    rss_after_bytes: int | None = Field(default=None, description="Service process working set right after preparation.")
+    peak_rss_after_bytes: int | None = Field(default=None, description="Peak working set of the service process so far, read right after preparation.")
+    note: str
 
 
 BrainInfoResponse.model_rebuild()

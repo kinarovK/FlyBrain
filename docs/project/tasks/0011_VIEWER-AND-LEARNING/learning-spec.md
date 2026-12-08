@@ -1,8 +1,8 @@
 # 0011 Track L — learning specification (sprint L0)
 
-Status: **draft for owner approval** (written 2026-12-08). Nothing in Track L
-is implemented until the owner approves this document and the "Decisions
-needed" list (section 11). Decision record: [ADR 0003](../../adr/0003-plasticity-mode.md).
+Status: **approved by the owner on 2026-12-08** (decisions 1-11 as recommended,
+with a clarification to decision 8; see section 11, "Owner decisions").
+Written 2026-12-08. Decision record: [ADR 0003](../../adr/0003-plasticity-mode.md).
 
 Every parameter below is labelled **literature** (with a citation from
 section 12, all checked on 2026-12-08) or **modelling assumption** (with a
@@ -669,15 +669,28 @@ of t+1, with the same trading rules: 10,000 USDT, all-in/all-out, 0.1 % fee.
 
 **Reward without look-ahead.**
 
-- `R_{t+1}` = log return from the open of t+1 to the open of t+2.
-- `pos_t` = +1 if long after decision t, −1 if flat (opportunity sign).
-- `r_t = clip(pos_t · R_{t+1} / (2 · σ24_t), −1, 1)`, where σ24_t is the 24 h
-  hourly volatility known at t.
-- Order of operations: decision t is computed and logged first. The reward
-  for t is applied at the open of t+2, *before* decision t+2 and *after*
-  decision t+1. So no decision ever uses a return it could not have known.
-- Eligibility of trial t is kept, not reset, until its reward is applied. To
-  make this possible the trial loop runs as "trial t → reward t−1 → reset" (decision 8).
+(Amended by the owner decision of 2026-12-08, see section 11.)
+
+- `R_{t+1}` = log return of hour t+1: from the open of t+1 (where decision t
+  is executed) to the open of t+2, which is the close of hour t+1.
+- `r_t = clip(R_{t+1} / (2 · σ24_t), −1, 1)`, where σ24_t is the 24 h hourly
+  volatility known at t.
+- **The reward does not depend on the action taken.** It is the market outcome
+  of the state (the token combination) shown in trial t. Positive outcomes
+  depress the avoid group (PAM compartments) for that state's KC pattern, and
+  negative outcomes depress the approach group (PPL1 compartments).
+- **Order of operations, one trial per hour:**
+  1. reset (weights kept);
+  2. run trial t;
+  3. read V and log decision t;
+  4. once hour t+1 has closed, apply the reward `r_t` to the session;
+  5. only then reset and run trial t+1.
+- The eligibility traces therefore still belong to trial t when its reward
+  arrives, and are cleared by the reset before trial t+1.
+- No look-ahead: decision t uses only data up to the close of hour t. `R_{t+1}`
+  is known at the close of hour t+1, which is exactly when decision t+1 is
+  made. So the reward is applied no earlier than its data exists, and every
+  decision is logged before any later return is used.
 - A test on synthetic data checks this ordering (gate addition already in the plan).
 
 **Baselines and controls** (same test half and costs):
@@ -738,13 +751,32 @@ but not required.
    trial per decision, three times cheaper, and closer to an odour mixture.
 8. **Trader reward:** `clip(pos · R_{t+1} / (2σ24), −1, 1)` every hour, with
    eligibility kept until the next-hour reward. *Recommended: yes.*
-   Alternative: reward only on trade hours.
+   Alternative: reward only on trade hours. (Clarified by the owner below:
+   the reward is action-independent and applied before trial t+1.)
 9. **Seeds and threshold:** 12 seeds, Holm-corrected one-sided Wilcoxon,
    α = 0.01, ≥ 10/12 positive. *Recommended: yes.*
 10. **Default parameters:** τe = 50 ms, η = 0.05, e_max = 5, calibration band
     2–10 %, overlap mean ≤ 0.20 / max ≤ 0.40. *Recommended: approve as defaults.*
 11. **Both hemispheres in one domain.** *Recommended: yes.* Channels already
     pair left and right PNs of one glomerulus.
+
+### Owner decisions, 2026-12-08
+
+Recorded verbatim:
+
+- Decisions 1-11 are approved as recommended.
+- Clarification to decision 8 (L6): the reward for trial t (next-hour return) must be applied to the session BEFORE trial
+  t+1 is run, so the eligibility traces still belong to trial t. The reward does not depend on the action taken (it is the
+  state's market outcome). Write this into the L6 protocol section.
+- Pre-approval for L3: the eligibility trace and plastic KC->MBON weights may be added to the shared engine in
+  scripts/neural_dynamics.py on the condition that with plasticity off (and in every existing mode) the engine produces
+  bit-identical results, proven by equality tests and the unchanged golden fingerprints. Record this in ADR 0003.
+
+Consequences recorded in this document:
+
+- Section 9.3 (L6 reward) is amended: `r_t = clip(R_{t+1} / (2σ24_t), −1, 1)`,
+  with no position factor, applied before trial t+1.
+- The L3 engine pre-approval is in ADR 0003.
 
 ## 12. Sources (checked 2026-12-08)
 

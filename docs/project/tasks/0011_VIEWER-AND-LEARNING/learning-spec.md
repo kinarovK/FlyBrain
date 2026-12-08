@@ -279,17 +279,26 @@ glomerulus name. The top 16, with PNs / PN→KC synapses / KCs contacted:
 The remaining 38 glomeruli range down to DL4 (747 synapses, 111 KCs). L1 writes
 all 54 to the channel file.
 
-The **usable channel set** is the ordered list after L2, minus any channel that
-fails the L2 criteria. It is stored in
-`modules/learning/config/mb-calibration-v1.json` with amplitude and duration.
+**Odour channels (owner decision 12, 2026-12-08).** The input of a module is an
+**odour channel**: a fixed combination of k glomerulus channels, with k between
+4 and 8. It is chosen deterministically from a recorded seed and driven
+together, which is closer to a real odour than one glomerulus is.
+
+- Single-glomerulus channels stay available for EXPLORE and diagnostics.
+- The **calibrated odour set** comes out of L2: the odours that meet the
+  section 9.1 targets.
+- The odour set is stored in `modules/learning/config/mb-calibration-v1.json`,
+  together with the glomeruli of each odour, the drive amplitude, any per-odour
+  amplitude factor, the duration and the measured values (see "Calibration
+  results").
 
 **Module mapping.** These are application choices, documented in each module's config:
 
 | Module | Tokens | Mapping |
 |---|---|---|
-| Conditioning (L5) | "odour A" and "odour B" | Two usable channels, chosen per seed (section 9.2) |
-| Trader (L6) | 10 tokens: return 5 bins, trend 3 bins, volatility 2 bins | Usable channels 1–10, in token order. One market hour = the three channels of its tokens driven **together** (decision 7) |
-| Topo (L7) | Tokens of the hot/cold variant | Mapped onto the next free usable channels; specified in L7 |
+| Conditioning (L5) | "odour A" and "odour B" | Two calibrated odours, chosen per seed (section 9.2) |
+| Trader (L6) | 10 tokens: return 5 bins, trend 3 bins, volatility 2 bins | Calibrated odours 1–10, in token order. One market hour = the three odours of its tokens driven **together** (decision 7); the combined KC fraction of three odours is reported in "Calibration results" |
+| Topo (L7) | Tokens of the hot/cold variant | Mapped onto the next free calibrated odours; specified in L7 |
 
 ## 4. Transmitter mode
 
@@ -505,7 +514,7 @@ This is the same definition as the Trader pool score (`PoolOverlay`, V4), with
 Why this mapping: MBONs signal whether to approach or avoid, and the combined
 MBON activity biases the choice. Local dopamine changes the balance for one
 stimulus (Aso et al. 2014b). In this model, reward depresses the avoid-group
-response to the paired channel, so V for that channel rises. Calling the
+response to the paired odour channel, so V for that odour rises. Calling the
 PAM-compartment MBONs "avoid" follows this logic. It is a labelled
 application choice, not a claim about each individual MBON type (decision 6).
 
@@ -581,17 +590,28 @@ responses are unchanged, and OpenAPI tests cover the new schemas.
 
 | Target | Value | Source |
 |---|---|---|
-| KC active fraction per channel (≥ 1 spike in the test window) | **2 %–10 %** | Literature: "~5–10 %" of KCs respond to a given odour (Lin et al. 2014). The lower bound of 2 % is a modelling assumption: one glomerulus is weaker input than an odour, which activates several. |
-| Channel overlap: Jaccard index of the active KC sets of every channel pair | **mean ≤ 0.20, max ≤ 0.40** | Modelling assumption, based on: different odours activate distinct KC patterns (Honegger et al. 2011), and KCs sample glomeruli in apparently random combinations (Caron et al. 2013). |
+| KC active fraction per odour channel (≥ 1 spike in the test window) | **2 %–10 %** | Literature: "~5–10 %" of KCs respond to a given odour (Lin et al. 2014). The lower bound of 2 % is a modelling assumption. |
+| Overlap: Jaccard index of the active KC sets of every pair of selected odours | **mean ≤ 0.20, max ≤ 0.40** | Modelling assumption, based on: different odours activate distinct KC patterns (Honegger et al. 2011), and KCs sample glomeruli in apparently random combinations (Caron et al. 2013). |
 | Safety | No `RUNAWAY_ACTIVITY` or safety stop. No-drive control silent (0 spikes in 1,000 steps). | Existing invariants |
 | Determinism | Replay gives identical active sets | Existing invariant |
 
-- Knobs: channel amplitude (≤ 100 mV/ms, the service limit), drive duration,
-  and test window. One shared value for all channels is preferred. Per-channel
-  values are allowed only if listed in the calibration file.
-- **Usable channel set:** channels in the band, then greedily dropped in
-  channel order until the overlap limits hold.
-- **Go:** at least 10 usable channels (Trader needs 10).
+- **Odour candidates (decision 12):** N = 32 odours of k = 4–8 glomeruli each,
+  drawn with a recorded seed, with no duplicate combinations.
+- **Knobs:**
+  - drive amplitude (≤ 100 mV/ms, the service limit), searched over one global grid;
+  - drive duration (20–80 ms), on the same grid;
+  - a fixed settle period, so the test window is drive plus settle.
+  - Only if fewer than 10 odours reach the band: one amplitude factor per
+    odour (0.5–2.0), recorded in the calibration file.
+- **Calibrated odour set:** odours in the band, selected greedily in candidate
+  order while the overlap limits hold. Aim for 16.
+- **Go:** at least 10 calibrated odours (Trader needs 10).
+- **Also reported, not a gate criterion:**
+  - three odours driven together (a Trader trial), with a target of ≤ 20 % of KCs;
+  - single glomeruli (Part A, diagnostic).
+- **No graph changes:** the spec fallbacks (removing KC→KC or MBON→KC rows, an
+  APL gain, any change to the domain graph) are not approved (decision 12). If
+  the targets cannot be met, L2 stops and reports.
 
 ### 9.2 L5 Conditioning
 
@@ -600,14 +620,14 @@ any, use seeds 1001+ and are reported separately.
 
 A seed `s` deterministically picks:
 
-- an ordered pair (A, B) of distinct usable channels, drawn without
-  replacement with `numpy.random.default_rng(s)` from the usable set;
+- an ordered pair (A, B) of distinct calibrated odours, drawn without
+  replacement with `numpy.random.default_rng(s)` from the calibrated odour set;
 - the training order (a random interleaving of 10 A and 10 B trials).
 
 **Trial.**
 
 1. `reset` (weights kept).
-2. Drive the channel for the calibrated duration, then settle for the rest of the 500-step trial.
+2. Drive the odour (all PN roots of its glomeruli, at its calibrated amplitude) for the calibrated duration, then settle for the calibrated settle period.
 3. Read V over the calibrated test window.
 4. Reward call if the protocol says so.
 
@@ -662,7 +682,7 @@ Anything else is a **fail**, reported as a negative result.
 | Test | Jul–Dec 2024 | Weights exported at the end of June and imported with plasticity **off**. No tuning on the test half. |
 
 **Token encoding.** Same tokens as the frozen Trader (past data only, 745-hour
-warm-up), mapped to channels as in section 3.
+warm-up), mapped to calibrated odours as in section 3 (decision 12).
 
 **Decision.** At the close of hour t, on V (section 7). Executed at the open
 of t+1, with the same trading rules: 10,000 USDT, all-in/all-out, 0.1 % fee.
@@ -723,7 +743,7 @@ but not required.
 | Point | Failure | What we do |
 |---|---|---|
 | L1 domain | Counts differ from section 2, preflight fails, or frozen fingerprints change | Stop and report. Frozen-fingerprint changes are never accepted. |
-| **L2 calibration (go/no-go 1)** | Fewer than 10 channels meet the band and overlap limits | Stop and report with the measured fractions. Options to put to the owner (each a new modelling assumption needing a spec amendment): (a) remove KC→KC and MBON→KC rows (the pilot gives 0.15–7.7 %); (b) an APL→KC gain factor; (c) raise the confidence policy for APL rows only; (d) accept fewer channels and drop L6. Never adjust silently. |
+| **L2 calibration (go/no-go 1)** | Fewer than 10 odour channels meet the band and overlap limits | Stop and report with the measured fractions; the fallbacks below are **not approved** (decision 12). Options to put to the owner (each a new modelling assumption needing a spec amendment): (a) remove KC→KC and MBON→KC rows (the pilot gives 0.15–7.7 %); (b) an APL→KC gain factor; (c) raise the confidence policy for APL rows only; (d) accept fewer channels and drop L6. Never adjust silently. |
 | L3 engine | Plasticity-off or zero-reward state not bit-identical; replay not deterministic | Stop; fix before L4. |
 | **L5 learning (go/no-go 2)** | Pass criteria in 9.2 not met | Report the negative result in the module and the status file. L6/L7 do not start. At most one amendment round: new τe/η chosen **only** on pilot seeds 1001+, written into this spec, then a fresh evaluation on seeds 1–12. A second failure ends Track L with a written negative result. |
 | L6 | Negative result | Reported as such; no parameter search on the test half. |
@@ -777,6 +797,20 @@ Consequences recorded in this document:
 - Section 9.3 (L6 reward) is amended: `r_t = clip(R_{t+1} / (2σ24_t), −1, 1)`,
   with no position factor, applied before trial t+1.
 - The L3 engine pre-approval is in ADR 0003.
+
+### Owner decision 12, 2026-12-08
+
+Recorded verbatim:
+
+- An "odour" input channel is a fixed combination of several glomerulus groups (k glomeruli, chosen deterministically with a
+  recorded seed, k in 4-8), not a single glomerulus. Single-glomerulus channels stay available (EXPLORE, diagnostics).
+- Trader tokens (L6) and Conditioning odours A/B (L5) map to these odour channels. Update the spec sections 3, 7 and 9 accordingly.
+- The spec fallbacks (removing KC->KC or MBON->KC edges, APL gain, any change to the domain graph) are NOT approved yet:
+  if calibration cannot reach the targets, stop and report the numbers with a recommendation.
+
+Consequences: sections 3 (odour channels, module mapping), 7 (readout wording)
+and 9 (9.1 targets and knobs, 9.2 trial, 9.3 token encoding) are updated.
+Section 10's L2 fallbacks need a new owner decision.
 
 ## 12. Sources (checked 2026-12-08)
 

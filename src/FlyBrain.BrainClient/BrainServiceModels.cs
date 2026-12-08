@@ -167,6 +167,7 @@ public sealed class MushroomBodyDomainInfo
     [JsonPropertyName("preflight_required_bytes")] public required long PreflightRequiredBytes { get; init; }
     [JsonPropertyName("rss_before_bytes")] public long? RssBeforeBytes { get; init; }
     [JsonPropertyName("rss_after_bytes")] public long? RssAfterBytes { get; init; }
+    [JsonPropertyName("peak_rss_after_bytes")] public long? PeakRssAfterBytes { get; init; }
     [JsonPropertyName("note")] public string Note { get; init; } = string.Empty;
 
     /// <summary>Neurons per group (PN, KCg, KCab, KCapbp, MBON, PAM, PPL1, PPL2, APL, DPM).</summary>

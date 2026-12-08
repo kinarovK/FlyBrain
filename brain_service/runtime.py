@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 import time
 from dataclasses import dataclass
 from pathlib import Path
@@ -11,9 +12,35 @@ from brain_service.config import ServiceConfig
 from brain_service.errors import ServiceError
 from brain_service.layout import LayoutProvider
 from scripts.brain_positions import BrainPositions
-from scripts.neural_dynamics import NeuralDynamicsError, _load_graph, _rss_bytes, default_config_path, default_data_dir, load_config, validate_config
+from scripts.neural_dynamics import NeuralDynamicsError, _load_graph, default_config_path, default_data_dir, load_config, validate_config
 from scripts.mushroom_body_domain import DOMAIN_NAME as MUSHROOM_BODY, REQUIRED_TRANSMITTER_MODE as MUSHROOM_BODY_TRANSMITTER_MODE, MushroomBodyDomain, select_mushroom_body
 from scripts.whole_brain_scaling import WHOLE_NODES, WholeTier, load_whole_config, select_tier
+
+
+def process_memory_bytes() -> dict[str, int] | None:
+    """Working set and peak working set of this process (Windows; None elsewhere or on failure). Diagnostics only."""
+    if os.name != "nt":
+        return None
+    try:
+        import ctypes
+        from ctypes import wintypes
+
+        class Counters(ctypes.Structure):
+            _fields_ = [("cb", wintypes.DWORD), ("PageFaultCount", wintypes.DWORD), ("PeakWorkingSetSize", ctypes.c_size_t), ("WorkingSetSize", ctypes.c_size_t),
+                        ("QuotaPeakPagedPoolUsage", ctypes.c_size_t), ("QuotaPagedPoolUsage", ctypes.c_size_t), ("QuotaPeakNonPagedPoolUsage", ctypes.c_size_t),
+                        ("QuotaNonPagedPoolUsage", ctypes.c_size_t), ("PagefileUsage", ctypes.c_size_t), ("PeakPagefileUsage", ctypes.c_size_t)]
+
+        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        kernel32.GetCurrentProcess.restype = wintypes.HANDLE
+        query = kernel32.K32GetProcessMemoryInfo
+        query.argtypes = [wintypes.HANDLE, ctypes.POINTER(Counters), wintypes.DWORD]
+        query.restype = wintypes.BOOL
+        counters = Counters(); counters.cb = ctypes.sizeof(counters)
+        if not query(kernel32.GetCurrentProcess(), ctypes.byref(counters), counters.cb):
+            return None
+        return {"working_set": int(counters.WorkingSetSize), "peak_working_set": int(counters.PeakWorkingSetSize)}
+    except (OSError, AttributeError):
+        return None
 
 
 @dataclass(frozen=True)
@@ -111,7 +138,7 @@ class BrainRuntime:
         """Lazily prepares the mushroom_body domain (learning spec sections 2-5); transmitter mode only."""
         if transmitter_mode != MUSHROOM_BODY_TRANSMITTER_MODE:
             raise ServiceError("UNSUPPORTED_MODE", "The mushroom_body domain requires transmitter_mode 'transmitter': in unsigned mode APL feedback excites Kenyon cells and sparse coding is lost.", 422, {"execution_mode": MUSHROOM_BODY, "required_transmitter_mode": MUSHROOM_BODY_TRANSMITTER_MODE})
-        rss_before = _rss_bytes()
+        before = process_memory_bytes()
         try:
             phase4 = load_config(default_config_path(), sign_mode=transmitter_mode)
             built = select_mushroom_body(self.data_dir, phase4, self.whole_config, graph=self._graph)
@@ -124,7 +151,12 @@ class BrainRuntime:
             csr_pair_count=built.csr_pair_count, phase4_config=phase4, hop=built.hop, mushroom_body=built,
         )
         self._domains[(MUSHROOM_BODY, transmitter_mode)] = domain
-        self.preparation_memory[MUSHROOM_BODY] = {"rss_before_bytes": rss_before, "rss_after_bytes": _rss_bytes()}
+        after = process_memory_bytes()
+        self.preparation_memory[MUSHROOM_BODY] = {
+            "rss_before_bytes": None if before is None else before["working_set"],
+            "rss_after_bytes": None if after is None else after["working_set"],
+            "peak_rss_after_bytes": None if after is None else after["peak_working_set"],
+        }
         return domain
 
     def mushroom_body(self) -> PreparedDomain:

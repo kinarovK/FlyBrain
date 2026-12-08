@@ -365,6 +365,7 @@ class MushroomBodyDomainResponse(PublicModel):
     preflight_required_bytes: int
     rss_before_bytes: int | None = Field(default=None, description="Service process working set before the domain was prepared (Windows; null elsewhere).")
     rss_after_bytes: int | None = Field(default=None, description="Service process working set right after preparation.")
+    peak_rss_after_bytes: int | None = Field(default=None, description="Peak working set of the service process so far, read right after preparation.")
     note: str
 
 

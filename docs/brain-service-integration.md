@@ -51,8 +51,10 @@ Create a session with `POST /api/v1/brain/sessions`:
 }
 ```
 
-`execution_mode` is either `reference` or `whole`; `transmitter_mode` is
-either `unsigned` or `transmitter`. The result is `201` and includes an opaque
+`execution_mode` is `reference`, `whole` or `mushroom_body`; `transmitter_mode` is
+either `unsigned` or `transmitter`. `mushroom_body` (task 0011 L1) requires
+`transmitter`; `unsigned` is refused with `422 UNSUPPORTED_MODE`. Without signed
+transmitters, APL feedback excites Kenyon cells and sparse coding is lost. The result is `201` and includes an opaque
 `session_id`, selected mode, neuron count, and resolved configuration identity.
 Never derive meaning from a session ID or use a filesystem path as one.
 
@@ -249,6 +251,37 @@ directed synaptic distance of every session root from the sources (int8 base64
 in `/roots` order, -1 not reached) and the domain's own hop labels if it has
 them (reference: distance from the 16 ORN_DA1 inputs that define the domain). It
 is read-only and uses the session's domain matrix.
+
+### Mushroom-body domain (task 0011 L1)
+
+`mushroom_body` holds 5,837 neurons, selected deterministically from the FlyWire
+annotations (learning spec section 2):
+
+| Group | Neurons |
+|---|---:|
+| Uniglomerular cholinergic projection neurons with KC output | 229 |
+| Kenyon cells | 5,177 |
+| MBONs | 96 |
+| DANs (PAM, PPL1, PPL2) | 331 |
+| APL | 2 |
+| DPM | 2 |
+
+Graph:
+- The induced graph uses the engine's weight transform and signs.
+- In this domain only, DAN and DPM output rows (63,071) are excluded from fast
+  propagation. These neurons are drawn and receive input, but do not drive others.
+- Propagation therefore uses 622,813 rows and 498,073 pairs.
+- The domain is prepared on first use, in about 5–10 s.
+- The counts are pinned by `tests/golden/mushroom-body-domain-v1.json`.
+
+| Request | Result |
+|---|---|
+| `GET /api/v1/brain/domains/mushroom_body` | Counts (`summary`), the 35 compartments (MBON cell type, DAN→MBON synapse shares, label `PAM`/`PPL1`/`mixed`), preparation seconds, preflight estimate and the service working set around preparation. |
+| `GET /api/v1/brain/domains/mushroom_body/channels` | The 54 glomerulus channels, ordered by PN→KC synapses (descending) then glomerulus name: `channel_id` (`glom-<glomerulus>`), `rank`, `glomerulus`, `pn_cell_types`, `root_ids`, `pn_kc_synapses`, `kcs_contacted`. |
+
+Stimulate a channel by sending the same amplitude to all of its `root_ids`
+through the usual `/step`; the step contract is unchanged. Weights are fixed:
+there is no plasticity before sprint L3 (ADR 0003).
 
 Encoding history: the first V1 version (task 0011, sprint V1) sent absolute
 float16 membrane (`membrane_f16_b64`, `baseline_membrane_f16_b64`,

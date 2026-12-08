@@ -22,7 +22,11 @@ Create with `POST /api/v1/brain/sessions`:
 ```
 
 The response supplies an opaque `session_id`. `reference` is the accepted
-Phase 4 912-neuron domain; `whole` is exactly the 139,255-root Phase 3 domain.
+Phase 4 912-neuron domain; `whole` is exactly the 139,255-root Phase 3 domain;
+`mushroom_body` (task 0011 L1, transmitter mode only) is the 5,837-neuron
+mushroom-body domain of the learning spec. Its channels and compartments are
+served read-only by `GET /api/v1/brain/domains/mushroom_body[/channels]`; see
+`brain-service-integration.md`.
 The graph/CSR domain is immutable and process-shared; session state is private
 and is lost on service restart.
 
@@ -96,7 +100,7 @@ Defaults are max four sessions, one whole-brain session, 1,000 steps/request,
 256 stimulus entries, and 10,000 returned events. A same-session concurrent
 mutation returns `409 SESSION_BUSY`; resource limits return `429
 RESOURCE_LIMIT_EXCEEDED`. Other stable error codes include `GRAPH_NOT_READY`, `LAYOUT_NOT_READY`,
-`SESSION_NOT_FOUND`, `UNKNOWN_ROOT_ID`, `INVALID_CONFIGURATION`,
+`SESSION_NOT_FOUND`, `UNKNOWN_ROOT_ID`, `INVALID_CONFIGURATION`, `UNSUPPORTED_MODE`,
 `INVALID_STEP_COUNT`, `RECORDING_LIMIT_EXCEEDED`, `NUMERICAL_FAILURE`, `RUNAWAY_ACTIVITY`, and
 `INTERNAL_ERROR`. Errors use `{"error":{"code", "message", "details"}}`
 and do not expose paths or tracebacks.

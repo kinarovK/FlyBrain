@@ -6,6 +6,10 @@ Start here. This merges the former FlyTrader brain handoff
 layer. Task record: [0010_FLYBRAIN-MERGE](project/tasks/0010_FLYBRAIN-MERGE/plan.md),
 decision: [ADR 0002](project/adr/0002-flybrain-monorepo.md).
 
+Task 0011 (viewer and learning): [plan](project/tasks/0011_VIEWER-AND-LEARNING/plan.md),
+[3D brain viewer](brain-viewer.md), [learning specification](project/tasks/0011_VIEWER-AND-LEARNING/learning-spec.md)
+(sprint L0, awaiting owner approval) and [ADR 0003 — plasticity only in an opt-in mode](project/adr/0003-plasticity-mode.md).
+
 ## Runtime picture
 
 ```text

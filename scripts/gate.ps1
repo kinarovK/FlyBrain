@@ -37,7 +37,7 @@ $Node = Get-Command node -ErrorAction SilentlyContinue
 $RunUi = [Environment]::UserInteractive -and -not $NoUi
 
 $Steps = @(
-    [pscustomobject]@{ Name = "build";        Command = "dotnet build FlyBrain.sln -c Debug -warnaserror (NuGet audit warnings excluded)" },
+    [pscustomobject]@{ Name = "build";        Command = "dotnet build FlyBrain.sln -c Debug -warnaserror -nodeReuse:false (NuGet audit warnings excluded; binlog in the log folder)" },
     [pscustomobject]@{ Name = "dotnet-test";  Command = "dotnet test FlyBrain.sln --no-build" },
     [pscustomobject]@{ Name = "pytest";       Command = ".venv\Scripts\python.exe -m pytest tests\python -q -p no:cacheprovider" },
     [pscustomobject]@{ Name = "real-pytest";  Command = ".venv\Scripts\python.exe -m pytest tests\python\real -q with FLYBRAIN_REAL=1 (real FlyWire data, in-process service; no port)" },
@@ -117,7 +117,9 @@ Push-Location $Root
 try {
     $allOk = $true
     $allOk = (Invoke-Step "build" {
-        dotnet build FlyBrain.sln -c Debug -warnaserror "-p:WarningsNotAsErrors=NU1901%3BNU1902%3BNU1903%3BNU1904"
+        # -nodeReuse:false: do not attach to idle MSBuild nodes left by earlier builds (one gate build took 297 s
+        # in L1 and was not reproducible: 13 s full rebuild); the binlog keeps per-target timings if it happens again.
+        dotnet build FlyBrain.sln -c Debug -warnaserror -nodeReuse:false "-p:WarningsNotAsErrors=NU1901%3BNU1902%3BNU1903%3BNU1904" "-bl:$(Join-Path $LogDir 'build.binlog')"
     } { param($t) if ($t -match "(\d+) Warning\(s\)") { "$($Matches[1]) warnings" } else { "" } }) -and $allOk
 
     if ($allOk) {

@@ -340,6 +340,33 @@ class MushroomBodyChannelsResponse(PublicModel):
     note: str
 
 
+class CalibratedOdour(PublicModel):
+    odour_id: str = Field(description="Stable id 'odour-NN' (NN = candidate index in the calibration run).")
+    rank: int = Field(description="1-based position in the calibrated odour set (Trader uses odours 1-10 in token order, learning spec section 3).")
+    glomeruli: list[str] = Field(description="The 4-8 glomerulus channels of the odour (owner decision 12).")
+    channel_ids: list[str]
+    pn_root_ids: list[RootId] = Field(description="All projection-neuron roots of the odour, ascending. Drive them together with amplitude_mV_per_ms.")
+    amplitude_factor: float
+    amplitude_mV_per_ms: float = Field(description="Drive amplitude of this odour (global amplitude x amplitude_factor).")
+    kc_fraction: float = Field(description="Measured fraction of Kenyon cells with at least one spike in the drive + settle window.")
+    kc_active: int
+
+
+class MushroomBodyOdoursResponse(PublicModel):
+    domain: Literal["mushroom_body"]
+    rule_version: str
+    domain_fingerprint: str = Field(description="Fingerprint of the prepared domain; equal to the one recorded in the calibration artifact.")
+    calibration_artifact: str
+    drive_ms: float
+    drive_steps: int = Field(description="Steps to drive the odour's PN roots.")
+    settle_steps: int = Field(description="Steps without drive after the drive (measurement window = drive + settle).")
+    mean_jaccard: float
+    max_jaccard: float
+    odour_count: int
+    odours: list[CalibratedOdour]
+    note: str
+
+
 class MushroomBodyCompartment(PublicModel):
     compartment: str = Field(description="Compartment = MBON cell type (both hemispheres pooled).")
     mbon_count: int

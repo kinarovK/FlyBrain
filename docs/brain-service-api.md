@@ -101,8 +101,9 @@ Defaults are max four sessions, one whole-brain session, 1,000 steps/request,
 mutation returns `409 SESSION_BUSY`; resource limits return `429
 RESOURCE_LIMIT_EXCEEDED`. Other stable error codes include `GRAPH_NOT_READY`, `LAYOUT_NOT_READY`,
 `SESSION_NOT_FOUND`, `UNKNOWN_ROOT_ID`, `INVALID_CONFIGURATION`, `UNSUPPORTED_MODE`,
-`INVALID_STEP_COUNT`, `RECORDING_LIMIT_EXCEEDED`, `NUMERICAL_FAILURE`, `RUNAWAY_ACTIVITY`, and
-`INTERNAL_ERROR`. Errors use `{"error":{"code", "message", "details"}}`
+`INVALID_STEP_COUNT`, `RECORDING_LIMIT_EXCEEDED`, `NUMERICAL_FAILURE`, `RUNAWAY_ACTIVITY`,
+`CALIBRATION_NOT_READY`, `CALIBRATION_MISMATCH` (mushroom-body odours, see
+brain-service-integration.md), and `INTERNAL_ERROR`. Errors use `{"error":{"code", "message", "details"}}`
 and do not expose paths or tracebacks.
 
 Delete with `DELETE /api/v1/brain/sessions/{session_id}`. Shutdown rejects new

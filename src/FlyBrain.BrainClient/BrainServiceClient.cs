@@ -98,6 +98,9 @@ public sealed class BrainServiceClient : IBrainServiceClient
     public Task<MushroomBodyChannels> GetMushroomBodyChannelsAsync(CancellationToken cancellationToken = default) =>
         SendForJsonAsync<MushroomBodyChannels>(new HttpRequestMessage(HttpMethod.Get, "api/v1/brain/domains/mushroom_body/channels"), cancellationToken);
 
+    public Task<MushroomBodyOdours> GetMushroomBodyOdoursAsync(CancellationToken cancellationToken = default) =>
+        SendForJsonAsync<MushroomBodyOdours>(new HttpRequestMessage(HttpMethod.Get, "api/v1/brain/domains/mushroom_body/odours"), cancellationToken);
+
     public Task<MushroomBodyDomainInfo> GetMushroomBodyDomainAsync(CancellationToken cancellationToken = default) =>
         SendForJsonAsync<MushroomBodyDomainInfo>(new HttpRequestMessage(HttpMethod.Get, "api/v1/brain/domains/mushroom_body"), cancellationToken);
 

@@ -143,6 +143,11 @@ public static class ExplorationValidator
             problems.Add("a glomerulus-channel preset needs glomerulus");
         }
 
+        if (preset.Kind == ExplorationKinds.CalibratedOdour && string.IsNullOrWhiteSpace(preset.Odour))
+        {
+            problems.Add("a calibrated-odour preset needs odour (id or rank)");
+        }
+
         if (!double.IsFinite(preset.Amplitude) || preset.Amplitude == 0)
         {
             problems.Add("amplitude must be a finite, non-zero number (mV/ms)");
@@ -185,6 +190,11 @@ public static class ExplorationValidator
         if (plan.Preset.Kind == ExplorationKinds.GlomerulusChannel && plan.Domain != ExplorationDomains.MushroomBody)
         {
             problems.Add("glomerulus channels exist only in the mushroom_body domain");
+        }
+
+        if (plan.Preset.Kind == ExplorationKinds.CalibratedOdour && plan.Domain != ExplorationDomains.MushroomBody)
+        {
+            problems.Add("calibrated odours exist only in the mushroom_body domain");
         }
 
         if (plan.Domain == "whole" && limits.MaxWholeBrainSessions < 1)

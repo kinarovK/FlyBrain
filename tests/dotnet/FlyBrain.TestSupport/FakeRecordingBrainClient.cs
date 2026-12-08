@@ -63,6 +63,32 @@ public sealed class FakeRecordingBrainClient : IBrainServiceClient
         return MushroomBodyChannels is null ? throw new NotSupportedException() : Task.FromResult(MushroomBodyChannels);
     }
 
+    /// <summary>Returned by <see cref="GetMushroomBodyOdoursAsync"/>; null = a client without odour support.</summary>
+    public MushroomBodyOdours? MushroomBodyOdours { get; set; }
+
+    public int OdourRequests { get; private set; }
+
+    public Task<MushroomBodyOdours> GetMushroomBodyOdoursAsync(CancellationToken cancellationToken = default)
+    {
+        OdourRequests++;
+        return MushroomBodyOdours is null ? throw new NotSupportedException() : Task.FromResult(MushroomBodyOdours);
+    }
+
+    /// <summary>Calibrated odours over consecutive fake roots: odour i owns <paramref name="rootsPerOdour"/> roots.</summary>
+    public static MushroomBodyOdours OdoursOver(IReadOnlyList<long> roots, int odourCount, int rootsPerOdour, double amplitude = 20.0, int driveSteps = 300, int settleSteps = 500)
+    {
+        var odours = Enumerable.Range(0, odourCount).Select(i => new CalibratedOdour
+        {
+            OdourId = $"odour-{i + 1:00}", Rank = i + 1, Glomeruli = ["DA1", "VA2", "DL1", "DM2"], ChannelIds = ["glom-DA1", "glom-VA2", "glom-DL1", "glom-DM2"],
+            PnRootIds = roots.Skip(i * rootsPerOdour).Take(rootsPerOdour).ToList(), AmplitudeFactor = 1.0, AmplitudeMillivoltsPerMs = amplitude, KcFraction = 0.05, KcActive = 259,
+        }).ToList();
+        return new MushroomBodyOdours
+        {
+            Domain = "mushroom_body", RuleVersion = "mushroom-body-domain-v1", DomainFingerprint = new string('a', 64), CalibrationArtifact = "modules/learning/config/mb-calibration-v1.json",
+            DriveMs = driveSteps / 10.0, DriveSteps = driveSteps, SettleSteps = settleSteps, MeanJaccard = 0.08, MaxJaccard = 0.25, OdourCount = odours.Count, Odours = odours,
+        };
+    }
+
     /// <summary>Channels with the given glomeruli, each owning consecutive fake roots (first root of the fake first).</summary>
     public static MushroomBodyChannels ChannelsOver(IReadOnlyList<long> roots, params (string Glomerulus, int Count)[] channels)
     {

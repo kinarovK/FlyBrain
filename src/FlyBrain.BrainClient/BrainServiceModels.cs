@@ -141,6 +141,45 @@ public sealed class MushroomBodyChannels
     public GlomerulusChannel? Find(string glomerulus) => Channels.FirstOrDefault(channel => channel.Glomerulus == glomerulus);
 }
 
+/// <summary>One calibrated odour channel (task 0011 L2): 4-8 glomeruli driven together. Not a real odour.</summary>
+public sealed class CalibratedOdour
+{
+    [JsonPropertyName("odour_id")] public required string OdourId { get; init; }
+    [JsonPropertyName("rank")] public required int Rank { get; init; }
+    [JsonPropertyName("glomeruli")] public required List<string> Glomeruli { get; init; }
+    [JsonPropertyName("channel_ids")] public required List<string> ChannelIds { get; init; }
+    [JsonPropertyName("pn_root_ids")] public required List<long> PnRootIds { get; init; }
+    [JsonPropertyName("amplitude_factor")] public required double AmplitudeFactor { get; init; }
+    [JsonPropertyName("amplitude_mV_per_ms")] public required double AmplitudeMillivoltsPerMs { get; init; }
+    [JsonPropertyName("kc_fraction")] public required double KcFraction { get; init; }
+    [JsonPropertyName("kc_active")] public required int KcActive { get; init; }
+}
+
+/// <summary>
+/// GET /api/v1/brain/domains/mushroom_body/odours: the calibrated odour set of the L2 artifact
+/// (served only when the artifact's domain fingerprint matches the prepared domain).
+/// </summary>
+public sealed class MushroomBodyOdours
+{
+    [JsonPropertyName("domain")] public required string Domain { get; init; }
+    [JsonPropertyName("rule_version")] public required string RuleVersion { get; init; }
+    [JsonPropertyName("domain_fingerprint")] public required string DomainFingerprint { get; init; }
+    [JsonPropertyName("calibration_artifact")] public required string CalibrationArtifact { get; init; }
+    [JsonPropertyName("drive_ms")] public required double DriveMs { get; init; }
+    [JsonPropertyName("drive_steps")] public required int DriveSteps { get; init; }
+    [JsonPropertyName("settle_steps")] public required int SettleSteps { get; init; }
+    [JsonPropertyName("mean_jaccard")] public required double MeanJaccard { get; init; }
+    [JsonPropertyName("max_jaccard")] public required double MaxJaccard { get; init; }
+    [JsonPropertyName("odour_count")] public required int OdourCount { get; init; }
+    [JsonPropertyName("odours")] public required List<CalibratedOdour> Odours { get; init; }
+    [JsonPropertyName("note")] public string Note { get; init; } = string.Empty;
+
+    /// <summary>The odour with this id (e.g. "odour-07") or 1-based rank as text (e.g. "1"), or null.</summary>
+    public CalibratedOdour? Find(string idOrRank) =>
+        Odours.FirstOrDefault(odour => odour.OdourId == idOrRank)
+        ?? (int.TryParse(idOrRank, out var rank) ? Odours.FirstOrDefault(odour => odour.Rank == rank) : null);
+}
+
 /// <summary>One compartment (MBON cell type) with its DAN coverage (learning spec section 5).</summary>
 public sealed class MushroomBodyCompartment
 {

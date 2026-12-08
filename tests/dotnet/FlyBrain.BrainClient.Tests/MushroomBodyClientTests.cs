@@ -71,11 +71,49 @@ public sealed class MushroomBodyClientTests
     }
 
     [Fact]
+    public async Task GetMushroomBodyOdours_ReadsTheCalibratedOdourSet()
+    {
+        var client = Client((request, _) =>
+        {
+            Assert.Equal((HttpMethod.Get, "/api/v1/brain/domains/mushroom_body/odours"), (request.Method, request.RequestUri!.AbsolutePath));
+            return Task.FromResult(Json("""
+                {"domain":"mushroom_body","rule_version":"mushroom-body-domain-v1","domain_fingerprint":"abc","calibration_artifact":"modules/learning/config/mb-calibration-v1.json",
+                 "drive_ms":50.0,"drive_steps":500,"settle_steps":500,"mean_jaccard":0.085,"max_jaccard":0.234,"odour_count":2,
+                 "odours":[{"odour_id":"odour-02","rank":1,"glomeruli":["VA6","VM3","V","DC4"],"channel_ids":["glom-VA6","glom-VM3","glom-V","glom-DC4"],"pn_root_ids":[720575940604407468,720575940623001298],"amplitude_factor":1.0,"amplitude_mV_per_ms":20.0,"kc_fraction":0.0222,"kc_active":115},
+                           {"odour_id":"odour-07","rank":2,"glomeruli":["DA1","VA2","DL1","DM2","DM4"],"channel_ids":["glom-DA1","glom-VA2","glom-DL1","glom-DM2","glom-DM4"],"pn_root_ids":[720575940601000001],"amplitude_factor":1.26,"amplitude_mV_per_ms":25.2,"kc_fraction":0.05,"kc_active":259}],
+                 "note":"not real odours"}
+                """));
+        });
+
+        var odours = await client.GetMushroomBodyOdoursAsync();
+
+        Assert.Equal((2, 500, 500), (odours.OdourCount, odours.DriveSteps, odours.SettleSteps));
+        Assert.Equal(720575940623001298, odours.Odours[0].PnRootIds[1]);
+        Assert.Equal(25.2, odours.Find("odour-07")!.AmplitudeMillivoltsPerMs);
+        Assert.Equal("odour-07", odours.Find("2")!.OdourId);
+        Assert.Null(odours.Find("odour-99"));
+    }
+
+    [Fact]
+    public async Task GetMushroomBodyOdours_SurfacesTheCalibrationErrorCodes()
+    {
+        var client = Client((_, _) => Task.FromResult(new HttpResponseMessage(HttpStatusCode.Conflict)
+        {
+            Content = new StringContent("""{"error":{"code":"CALIBRATION_MISMATCH","message":"other domain","details":{"domain_fingerprint":"a","artifact_fingerprint":"b"}}}""", Encoding.UTF8, "application/json"),
+        }));
+
+        var error = await Assert.ThrowsAsync<BrainServiceException>(() => client.GetMushroomBodyOdoursAsync());
+
+        Assert.Equal((HttpStatusCode.Conflict, "CALIBRATION_MISMATCH"), (error.StatusCode, error.Code));
+    }
+
+    [Fact]
     public async Task ClientsWithoutSupportThrowNotSupported()
     {
         IBrainServiceClient minimal = new MinimalClient();
         await Assert.ThrowsAsync<NotSupportedException>(() => minimal.GetMushroomBodyChannelsAsync());
         await Assert.ThrowsAsync<NotSupportedException>(() => minimal.GetMushroomBodyDomainAsync());
+        await Assert.ThrowsAsync<NotSupportedException>(() => minimal.GetMushroomBodyOdoursAsync());
     }
 
     private static BrainServiceClient Client(Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> responder) =>

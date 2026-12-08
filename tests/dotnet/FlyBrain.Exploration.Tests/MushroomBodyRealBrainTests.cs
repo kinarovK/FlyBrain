@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Globalization;
+using System.Text.Json;
 using FlyBrain.BrainClient;
 using FlyBrain.Common;
 using FlyBrain.TestSupport;
@@ -58,7 +59,7 @@ public sealed class MushroomBodyRealBrainTests(ITestOutputHelper output)
         var text = string.Create(CultureInfo.InvariantCulture,
             $"preparation {domain.PreparationSeconds:0.0} s in the service (first API call {firstCall.TotalSeconds:0.0} s); preflight estimate {domain.PreflightRequiredBytes / 1048576.0:0.0} MiB; service working set {Mib(domain.RssBeforeBytes)} -> {Mib(domain.RssAfterBytes)} MiB (+{(delta is null ? "n/a" : (delta.Value / 1048576.0).ToString("0", CultureInfo.InvariantCulture))} MiB, budget {MemoryBudgetBytes / 1048576} MiB; peak so far {Mib(domain.PeakRssAfterBytes)} MiB)");
         output.WriteLine(text);
-        GateMeasurements.Record("Mushroom-body domain preparation (5,837 neurons, 498,073 propagated pairs)", text);
+        GateMeasurements.Record("Mushroom-body domain preparation (5,837 neurons, 497,641 propagated pairs)", text);
     }
 
     [Fact]
@@ -120,6 +121,73 @@ public sealed class MushroomBodyRealBrainTests(ITestOutputHelper output)
 
             GateMeasurements.Record(
                 $"Mushroom body, KC active fraction (first look for L2; not asserted): channel at {DriveMillivoltsPerMs.ToString(CultureInfo.InvariantCulture)} mV/ms for 40 ms + 50 ms settle, any spike in 90 ms",
+                string.Join("; ", lines));
+        }
+        finally
+        {
+            await client.DeleteSessionAsync(session.SessionId);
+        }
+    }
+
+    [Fact]
+    [Trait("Category", "RealBrain")]
+    public async Task CalibratedOdours_AreServedForThisDomain_AndReproduceTheirKcCounts()
+    {
+        if (!RealBrainGate.IsEnabled())
+        {
+            return;
+        }
+
+        var artifactPath = Path.Combine(Root, "modules", "learning", "config", "mb-calibration-v1.json");
+        if (!File.Exists(artifactPath))
+        {
+            // No calibration meets the targets yet (L2 blocked): the service answers 503 CALIBRATION_NOT_READY.
+            using var plain = Http();
+            var error = await Assert.ThrowsAsync<BrainServiceException>(() => new BrainServiceClient(plain).GetMushroomBodyOdoursAsync());
+            Assert.Equal("CALIBRATION_NOT_READY", error.Code);
+            return;
+        }
+
+        using var artifact = JsonDocument.Parse(File.ReadAllText(artifactPath));
+        using var http = Http();
+        var client = new BrainServiceClient(http);
+        var odours = await client.GetMushroomBodyOdoursAsync();
+        Assert.Equal(artifact.RootElement.GetProperty("domain").GetProperty("fingerprint").GetString(), odours.DomainFingerprint);
+        Assert.True(odours.OdourCount >= 10, $"{odours.OdourCount} odours");
+        Assert.All(odours.Odours, odour => Assert.InRange(odour.KcFraction, 0.02, 0.10));
+        Assert.True(odours.MaxJaccard <= 0.40 && odours.MeanJaccard <= 0.20);
+
+        var session = await client.CreateSessionAsync(new CreateBrainSessionRequest { ExecutionMode = BrainExecutionMode.MushroomBody, TransmitterMode = BrainTransmitterMode.Transmitter });
+        try
+        {
+            var layout = await client.GetFullSessionLayoutAsync(session.SessionId);
+            var isKc = layout.Select(entry => entry.CellClass == "Kenyon_Cell").ToArray();
+            var lines = new List<string>();
+            foreach (var odour in odours.Odours.Take(3))
+            {
+                await client.ResetSessionAsync(session.SessionId);
+                var spiked = new HashSet<int>();
+                var record = new BrainRecordRequest { EverySteps = 100, Roots = BrainRecordRoots.Session, Fields = [BrainRecordFields.Spikes] };
+                var stopwatch = Stopwatch.StartNew();
+                foreach (var (steps, stimulus) in new[] { (odours.DriveSteps, odour.PnRootIds.Select(root => new BrainStimulus(root, odour.AmplitudeMillivoltsPerMs)).ToArray()), (odours.SettleSteps, Array.Empty<BrainStimulus>()) })
+                {
+                    var (_, recording) = await client.StepWithRecordingAsync(session.SessionId, new BrainStepRequest { Steps = steps, Stimulus = stimulus, MaxReturnedEvents = 1 }, record);
+                    foreach (var frame in recording.Frames)
+                    {
+                        spiked.UnionWith(frame.SpikeIndices ?? []);
+                    }
+                }
+
+                var kcActive = spiked.Count(i => isKc[i]);
+                Assert.Equal(odour.KcActive, kcActive); // the same KC count as the calibration run
+                var line = string.Create(CultureInfo.InvariantCulture,
+                    $"{odour.OdourId} ({string.Join("+", odour.Glomeruli)}, {odour.PnRootIds.Count} PNs, {odour.AmplitudeMillivoltsPerMs:0.##} mV/ms): {100.0 * kcActive / 5177:0.00} % KCs, {stopwatch.Elapsed.TotalSeconds:0.0} s");
+                output.WriteLine(line);
+                lines.Add(line);
+            }
+
+            GateMeasurements.Record(
+                string.Create(CultureInfo.InvariantCulture, $"Mushroom body, calibrated odours via the .NET client ({odours.OdourCount} odours, {odours.DriveMs:0} ms drive + {odours.SettleSteps / 10} ms settle, mean/max Jaccard {odours.MeanJaccard:0.000}/{odours.MaxJaccard:0.000})"),
                 string.Join("; ", lines));
         }
         finally

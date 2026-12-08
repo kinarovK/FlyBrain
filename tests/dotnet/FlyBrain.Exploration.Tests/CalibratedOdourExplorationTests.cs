@@ -1,0 +1,95 @@
+using FlyBrain.BrainClient;
+using FlyBrain.Common;
+using FlyBrain.TestSupport;
+using Xunit;
+
+namespace FlyBrain.Exploration.Tests;
+
+/// <summary>
+/// Task 0011 L2: the calibrated-odour EXPLORE kind, driven by the odours the service serves from the L2 artifact
+/// (fake brain). The preset entry is added to exploration-presets-v1.json once a calibration meets its targets.
+/// </summary>
+public sealed class CalibratedOdourExplorationTests
+{
+    private static readonly string Root = RepositoryLocator.FindRoot(AppContext.BaseDirectory);
+
+    private static ExplorationPresetFile Presets() => ExplorationPresetFile.LoadFromFile(ExplorationPresetFile.DefaultPath(Root));
+
+    private static ExplorationPreset Odour() => new()
+    {
+        Id = "calibrated-odour", Name = "Calibrated odour (mushroom body)", Kind = ExplorationKinds.CalibratedOdour, Domain = "mushroom_body", Odour = "1",
+        Description = "A calibrated odour channel (not a real odour).", Amplitude = 20.0, PulseSteps = 500, Repetitions = 1, GapSteps = 0, SettleSteps = 500,
+    };
+
+    [Fact]
+    public void CalibratedOdoursAreRefusedOutsideTheMushroomBodyDomain()
+    {
+        var file = Presets();
+        Assert.Contains("calibrated odours exist only in the mushroom_body domain", ExplorationValidator.Validate(ExplorationPlan.Create(Odour(), "reference", [1], file.Defaults), BrainServiceLimits.Defaults));
+        Assert.Empty(ExplorationValidator.Validate(ExplorationPlan.Create(Odour(), "mushroom_body", [1], file.Defaults), BrainServiceLimits.Defaults));
+        Assert.Contains("needs odour", ExplorationValidator.ValidateShape(Odour() with { Odour = "" }).Single());
+    }
+
+    [Fact]
+    public async Task SessionRunsTheOdourWithItsCalibratedAmplitudeAndSteps()
+    {
+        var client = new FakeRecordingBrainClient(40);
+        client.MushroomBodyChannels = FakeRecordingBrainClient.ChannelsOver(client.RootIds, ("DA1", 2));
+        var odours = FakeRecordingBrainClient.OdoursOver(client.RootIds, odourCount: 3, rootsPerOdour: 4, amplitude: 25.0, driveSteps: 20, settleSteps: 10);
+        client.MushroomBodyOdours = odours;
+        await using var session = new ExplorationSession(client, repositoryRoot: Root);
+        await session.EnsureSessionAsync("mushroom_body");
+        Assert.Equal(1, client.OdourRequests);
+
+        // Edited values are replaced by the calibration; the odour can be named by rank or id.
+        var effective = session.Effective(Odour() with { Odour = "2", Amplitude = 99, PulseSteps = 1, Repetitions = 3, GapSteps = 5, SettleSteps = 0 });
+        Assert.Equal(("odour-02", 25.0, 20, 1, 0, 10), (effective.Odour, effective.Amplitude, effective.PulseSteps, effective.Repetitions, effective.GapSteps, effective.SettleSteps));
+        Assert.Equal(session.ResolveStimulusRoots(effective), session.ResolveStimulusRoots(Odour() with { Odour = "odour-02" }));
+        var roots = session.ResolveStimulusRoots(effective);
+        Assert.Equal(client.RootIds.Skip(4).Take(4), roots);
+        Assert.Contains("odour-01, odour-02, odour-03", Assert.Throws<ExplorationException>(() => session.Effective(Odour() with { Odour = "9" })).Message);
+
+        var result = await session.RunAsync(ExplorationPlan.Create(effective, "mushroom_body", roots, Presets().Defaults));
+        Assert.Equal(6, result.Run.Frames.Count); // 30 steps recorded every 5
+        var stimulated = client.StepRequests.Select(r => r.Stimulus ?? []).Where(stimulus => stimulus.Count > 0).ToList();
+        Assert.Equal(20, client.StepRequests.Where(r => (r.Stimulus ?? []).Count > 0).Sum(r => r.Steps));
+        Assert.All(stimulated.SelectMany(stimulus => stimulus), s => Assert.Equal(25.0, s.Amplitude));
+        Assert.All(stimulated, stimulus => Assert.Equal(roots, stimulus.Select(s => s.RootId)));
+    }
+
+    [Fact]
+    public async Task WithoutACalibrationTheChannelsStillWorkAndTheOdourPresetExplainsWhy()
+    {
+        var client = new FakeRecordingBrainClient(20);
+        client.MushroomBodyChannels = FakeRecordingBrainClient.ChannelsOver(client.RootIds, ("DA1", 2));
+        await using var session = new ExplorationSession(client, repositoryRoot: Root);
+        await session.EnsureSessionAsync("mushroom_body");
+        Assert.Null(session.Odours);
+        Assert.NotEmpty(session.ResolveStimulusRoots(Presets().Presets.Single(p => p.Id == "glomerulus-channel")));
+        Assert.Contains("No calibrated odours are available", Assert.Throws<ExplorationException>(() => session.ResolveStimulusRoots(Odour())).Message);
+
+        await session.EnsureSessionAsync("reference");
+        Assert.Contains("only in the mushroom_body domain", Assert.Throws<ExplorationException>(() => session.Effective(Odour())).Message);
+    }
+
+    [Fact]
+    public async Task ViewModelRunsTheCalibratedOdourAndShowsTheCalibratedValues()
+    {
+        var client = new FakeRecordingBrainClient(40);
+        client.MushroomBodyChannels = FakeRecordingBrainClient.ChannelsOver(client.RootIds, ("DA1", 2));
+        client.MushroomBodyOdours = FakeRecordingBrainClient.OdoursOver(client.RootIds, odourCount: 2, rootsPerOdour: 3, amplitude: 30.0, driveSteps: 15, settleSteps: 10);
+        var file = Presets();
+        await using var viewModel = new ExploreViewModel(client, file with { Presets = [.. file.Presets, Odour()] }, repositoryRoot: Root);
+
+        viewModel.SelectedPreset = viewModel.Presets.Single(p => p.Id == "calibrated-odour");
+        Assert.True(viewModel.IsCalibratedOdour && viewModel.IsMushroomBodyDomain && !viewModel.IsGlomerulusChannel);
+        Assert.Equal("1", viewModel.Odour);
+        viewModel.Odour = "odour-02";
+        viewModel.Amplitude = 5;
+
+        await viewModel.RunAsync();
+        Assert.StartsWith("Done:", viewModel.Status);
+        Assert.Equal((30.0, 15, 10), (viewModel.Amplitude, viewModel.PulseSteps, viewModel.SettleSteps));
+        Assert.Equal("mushroom_body", viewModel.LatestRun!.Domain);
+    }
+}

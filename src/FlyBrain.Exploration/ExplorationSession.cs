@@ -54,6 +54,12 @@ public sealed class ExplorationSession(IBrainServiceClient client, LayoutDiskCac
     /// <summary>Glomerulus channels of the mushroom_body domain (loaded with a mushroom_body session), or null.</summary>
     public MushroomBodyChannels? Channels { get; private set; }
 
+    /// <summary>Calibrated odours of the mushroom_body domain (L2 artifact via the service), or null.</summary>
+    public MushroomBodyOdours? Odours { get; private set; }
+
+    /// <summary>Why <see cref="Odours"/> is null in a mushroom_body session (no artifact, other domain, old service).</summary>
+    public string? OdoursUnavailableReason { get; private set; }
+
     /// <summary>Creates (or reuses) the sandbox session for <paramref name="domain"/> and loads its layout.</summary>
     public async Task EnsureSessionAsync(string domain, IProgress<string>? progress = null, CancellationToken cancellationToken = default)
     {
@@ -111,6 +117,20 @@ public sealed class ExplorationSession(IBrainServiceClient client, LayoutDiskCac
             {
                 throw new ExplorationException($"The mushroom-body channels could not be loaded: {exception.Message}", exception);
             }
+
+            try
+            {
+                Odours = await client.GetMushroomBodyOdoursAsync(cancellationToken);
+            }
+            catch (BrainServiceException exception)
+            {
+                // Optional: glomerulus channels still work without a calibration.
+                OdoursUnavailableReason = $"{exception.Code}: {exception.Message}";
+            }
+            catch (NotSupportedException)
+            {
+                OdoursUnavailableReason = "this brain client does not serve calibrated odours";
+            }
         }
 
         progress?.Report($"Loading positions of {session.NeuronCount:N0} neurons...");
@@ -141,9 +161,50 @@ public sealed class ExplorationSession(IBrainServiceClient client, LayoutDiskCac
                         : $"No glomerulus channel '{preset.Glomerulus}'. Channels: {string.Join(", ", Channels.Channels.Select(c => c.Glomerulus))}.");
                 var inLayout = layout.Select(entry => entry.RootId).ToHashSet();
                 return channel.RootIds.Where(inLayout.Contains).ToArray();
+            case ExplorationKinds.CalibratedOdour:
+                var odour = FindOdour(preset.Odour);
+                var layoutRoots = layout.Select(entry => entry.RootId).ToHashSet();
+                return odour.PnRootIds.Where(layoutRoots.Contains).ToArray();
             default:
                 throw new ExplorationException($"Unknown preset kind '{preset.Kind}'.");
         }
+    }
+
+    /// <summary>
+    /// The preset as it runs: a calibrated odour always uses its calibrated drive (amplitude x factor, drive steps,
+    /// one pulse, settle steps) from the L2 artifact; every other kind is returned unchanged.
+    /// </summary>
+    public ExplorationPreset Effective(ExplorationPreset preset)
+    {
+        ArgumentNullException.ThrowIfNull(preset);
+        if (preset.Kind != ExplorationKinds.CalibratedOdour)
+        {
+            return preset;
+        }
+
+        var odour = FindOdour(preset.Odour);
+        return preset with
+        {
+            Odour = odour.OdourId,
+            Amplitude = odour.AmplitudeMillivoltsPerMs,
+            PulseSteps = Odours!.DriveSteps,
+            Repetitions = 1,
+            GapSteps = 0,
+            SettleSteps = Odours.SettleSteps,
+        };
+    }
+
+    private CalibratedOdour FindOdour(string? idOrRank)
+    {
+        if (Odours is null)
+        {
+            throw new ExplorationException(Domain != ExplorationDomains.MushroomBody
+                ? "Calibrated odours exist only in the mushroom_body domain."
+                : $"No calibrated odours are available ({OdoursUnavailableReason ?? "unknown reason"}).");
+        }
+
+        return Odours.Find(idOrRank ?? string.Empty)
+            ?? throw new ExplorationException($"No calibrated odour '{idOrRank}'. Use an id or rank 1-{Odours.OdourCount}: {string.Join(", ", Odours.Odours.Select(o => o.OdourId))}.");
     }
 
     /// <summary>
@@ -252,6 +313,8 @@ public sealed class ExplorationSession(IBrainServiceClient client, LayoutDiskCac
         Domain = null;
         Layout = null;
         Channels = null;
+        Odours = null;
+        OdoursUnavailableReason = null;
         if (sessionId is null)
         {
             return;

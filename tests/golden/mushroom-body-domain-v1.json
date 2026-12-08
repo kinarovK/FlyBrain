@@ -23,11 +23,25 @@
   "induced_rows": 685884,
   "induced_synapses": 1545788,
   "induced_pairs": 554489,
-  "propagated_rows": 622813,
-  "propagated_synapses": 1447182,
-  "propagated_pairs": 498073,
+  "propagated_rows": 615476,
+  "propagated_synapses": 1417850,
+  "propagated_pairs": 497641,
   "excluded_modulatory_rows": 63071,
   "excluded_modulatory_synapses": 98606,
+  "excluded_apl_unconfident_rows": 7337,
+  "excluded_apl_unconfident_synapses": 29332,
+  "excluded_apl_unconfident_rows_by_post_group": {
+   "PN": 56,
+   "KCg": 3725,
+   "KCab": 2132,
+   "KCapbp": 845,
+   "MBON": 179,
+   "PAM": 333,
+   "PPL1": 47,
+   "PPL2": 3,
+   "DPM": 17
+  },
+  "excluded_apl_unconfident_reason": "Owner decision 13: APL output rows without a confident transmitter prediction are excluded instead of getting the excitatory fallback sign (calibration/domain-construction choice, not a biological claim). Confident GABA/ACh APL rows keep the existing policy.",
   "p99_syn_count": 19.0,
   "sign_counts_induced_rows": {
    "unsigned": 0,
@@ -47,7 +61,7 @@
   },
   "root_ids_sha256": "a8639911ba9629d5a2bf744c1b98d7174a3c934853eb31ede75d51fb3c75359e",
   "kc_mbon_pairs_sha256": "a096892c94fb8984980cc09ebbaff88d0ed88883f647274f0f91fcf796d40976",
-  "matrix_note": "DAN (PAM, PPL1, PPL2) and DPM output rows are excluded from fast propagation in this domain (spec decision 1)."
+  "matrix_note": "DAN (PAM, PPL1, PPL2) and DPM output rows are excluded from fast propagation in this domain (spec decision 1), and so are APL output rows without a confident transmitter prediction (owner decision 13)."
  },
  "channels": [
   {

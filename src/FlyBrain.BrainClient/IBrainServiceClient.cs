@@ -51,4 +51,12 @@ public interface IBrainServiceClient
     /// <summary>Directed graph distance from source roots (read-only, sprint V4). Clients without support throw.</summary>
     Task<BrainHops> GetHopsAsync(string sessionId, BrainHopsRequest request, CancellationToken cancellationToken = default) =>
         throw new NotSupportedException("This brain client does not support hop queries.");
+
+    /// <summary>Glomerulus channels of the mushroom_body domain (read-only, task 0011 L1). Clients without support throw.</summary>
+    Task<MushroomBodyChannels> GetMushroomBodyChannelsAsync(CancellationToken cancellationToken = default) =>
+        throw new NotSupportedException("This brain client does not support mushroom-body channels.");
+
+    /// <summary>Counts, compartments and preparation cost of the mushroom_body domain (prepares it on first use).</summary>
+    Task<MushroomBodyDomainInfo> GetMushroomBodyDomainAsync(CancellationToken cancellationToken = default) =>
+        throw new NotSupportedException("This brain client does not support mushroom-body domain metadata.");
 }

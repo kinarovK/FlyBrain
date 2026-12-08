@@ -8,6 +8,9 @@ public enum BrainExecutionMode
 {
     Reference,
     Whole,
+
+    /// <summary>Mushroom-body domain (task 0011 L1): requires <see cref="BrainTransmitterMode.Transmitter"/>.</summary>
+    MushroomBody,
 }
 
 public enum BrainTransmitterMode
@@ -110,6 +113,65 @@ public sealed class BrainHops
     public sbyte[]? DomainHops() => DomainHopsBase64 is null ? null : Decode(DomainHopsBase64);
 
     private static sbyte[] Decode(string base64) => (sbyte[])(Array)Convert.FromBase64String(base64);
+}
+
+/// <summary>One glomerulus ("odour") channel of the mushroom_body domain: stimulate all of its PN roots together.</summary>
+public sealed class GlomerulusChannel
+{
+    [JsonPropertyName("channel_id")] public required string ChannelId { get; init; }
+    [JsonPropertyName("rank")] public required int Rank { get; init; }
+    [JsonPropertyName("glomerulus")] public required string Glomerulus { get; init; }
+    [JsonPropertyName("pn_cell_types")] public required List<string> PnCellTypes { get; init; }
+    [JsonPropertyName("root_ids")] public required List<long> RootIds { get; init; }
+    [JsonPropertyName("pn_kc_synapses")] public required int PnKcSynapses { get; init; }
+    [JsonPropertyName("kcs_contacted")] public required int KcsContacted { get; init; }
+}
+
+/// <summary>GET /api/v1/brain/domains/mushroom_body/channels: channels in the spec order (PN->KC synapses descending).</summary>
+public sealed class MushroomBodyChannels
+{
+    [JsonPropertyName("domain")] public required string Domain { get; init; }
+    [JsonPropertyName("rule_version")] public required string RuleVersion { get; init; }
+    [JsonPropertyName("order")] public required string Order { get; init; }
+    [JsonPropertyName("channel_count")] public required int ChannelCount { get; init; }
+    [JsonPropertyName("channels")] public required List<GlomerulusChannel> Channels { get; init; }
+    [JsonPropertyName("note")] public string Note { get; init; } = string.Empty;
+
+    /// <summary>The channel of a glomerulus (case-sensitive, e.g. "DA1"), or null.</summary>
+    public GlomerulusChannel? Find(string glomerulus) => Channels.FirstOrDefault(channel => channel.Glomerulus == glomerulus);
+}
+
+/// <summary>One compartment (MBON cell type) with its DAN coverage (learning spec section 5).</summary>
+public sealed class MushroomBodyCompartment
+{
+    [JsonPropertyName("compartment")] public required string Compartment { get; init; }
+    [JsonPropertyName("mbon_count")] public required int MbonCount { get; init; }
+    [JsonPropertyName("kc_mbon_synapses")] public required int KcMbonSynapses { get; init; }
+    [JsonPropertyName("dan_mbon_synapses")] public required int DanMbonSynapses { get; init; }
+    [JsonPropertyName("share_pam")] public required double SharePam { get; init; }
+    [JsonPropertyName("share_ppl1")] public required double SharePpl1 { get; init; }
+    [JsonPropertyName("share_ppl2")] public required double SharePpl2 { get; init; }
+    [JsonPropertyName("label")] public required string Label { get; init; }
+    [JsonPropertyName("main_dan_types")] public required List<string> MainDanTypes { get; init; }
+}
+
+/// <summary>GET /api/v1/brain/domains/mushroom_body: counts, compartments and preparation cost.</summary>
+public sealed class MushroomBodyDomainInfo
+{
+    [JsonPropertyName("domain")] public required string Domain { get; init; }
+    [JsonPropertyName("rule_version")] public required string RuleVersion { get; init; }
+    [JsonPropertyName("required_transmitter_mode")] public required string RequiredTransmitterMode { get; init; }
+    [JsonPropertyName("summary")] public required System.Text.Json.JsonElement Summary { get; init; }
+    [JsonPropertyName("compartments")] public required List<MushroomBodyCompartment> Compartments { get; init; }
+    [JsonPropertyName("preparation_seconds")] public required double PreparationSeconds { get; init; }
+    [JsonPropertyName("preflight_required_bytes")] public required long PreflightRequiredBytes { get; init; }
+    [JsonPropertyName("rss_before_bytes")] public long? RssBeforeBytes { get; init; }
+    [JsonPropertyName("rss_after_bytes")] public long? RssAfterBytes { get; init; }
+    [JsonPropertyName("note")] public string Note { get; init; } = string.Empty;
+
+    /// <summary>Neurons per group (PN, KCg, KCab, KCapbp, MBON, PAM, PPL1, PPL2, APL, DPM).</summary>
+    public IReadOnlyDictionary<string, int> NeuronsByGroup =>
+        Summary.GetProperty("neurons_by_group").EnumerateObject().ToDictionary(p => p.Name, p => p.Value.GetInt32());
 }
 
 public sealed class BrainSourceBiology

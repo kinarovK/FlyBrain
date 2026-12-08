@@ -42,6 +42,8 @@ from scripts.whole_brain_scaling import load_whole_config
 FORMAT = "flybrain-mb-calibration"
 VERSION = 1
 ARTIFACT = Path("modules") / "learning" / "config" / "mb-calibration-v1.json"
+# A run that does not meet the targets is kept as a diagnostic result, never as the calibration that L3+ reads.
+DIAGNOSTIC_ARTIFACT = Path("docs") / "project" / "tasks" / "0011_VIEWER-AND-LEARNING" / "calibration" / "mb-calibration-v1.diagnostic.json"
 
 # Targets (learning spec 9.1) - never loosened here.
 KC_FRACTION_MIN, KC_FRACTION_MAX = 0.02, 0.10
@@ -259,7 +261,7 @@ def _set_sha(values: np.ndarray) -> str:
     return hashlib.sha256(np.ascontiguousarray(values, dtype=np.int32).tobytes()).hexdigest()
 
 
-def calibrate(domain: MushroomBodyDomain, config: dict[str, Any], *, workers: int = 1, amplitudes: Sequence[float] = AMPLITUDES, durations_ms: Sequence[int] = DURATIONS_MS, settle_ms: int = SETTLE_MS, factors: Sequence[float] = FACTORS, candidate_count: int = CANDIDATE_COUNT, triple_count: int = TRIPLE_COUNT, progress=None) -> tuple[dict[str, Any], dict[str, float]]:
+def calibrate(domain: MushroomBodyDomain, config: dict[str, Any], *, workers: int = 1, amplitudes: Sequence[float] = AMPLITUDES, durations_ms: Sequence[int] = DURATIONS_MS, settle_ms: int = SETTLE_MS, factors: Sequence[float] = FACTORS, candidate_count: int = CANDIDATE_COUNT, triple_count: int = TRIPLE_COUNT, progress=None, skip_part_a: bool = False, diagnostics: dict[str, Any] | None = None) -> tuple[dict[str, Any], dict[str, float]]:
     """Runs Parts A and B and returns (artifact, timings). Deterministic for the same domain, config and grids."""
     say = progress or (lambda message: None)
     timings: dict[str, float] = {}
@@ -275,12 +277,14 @@ def calibrate(domain: MushroomBodyDomain, config: dict[str, Any], *, workers: in
         timings["no_drive_seconds"] = time.perf_counter() - started
 
         # Part A: single glomeruli (diagnostic).
-        started = time.perf_counter(); say(f"Part A: {len(channel_locals)} glomeruli x {len(amplitudes)} amplitudes x {len(drive_steps)} durations")
-        tasks = [(roots, np.full(roots.size, amplitude), drive_steps, settle_steps) for roots in channel_locals for amplitude in amplitudes]
-        flat = evaluator.map(tasks)
-        part_a = {(g, a, d): flat[g * len(amplitudes) + a][d] for g in range(len(channel_locals)) for a in range(len(amplitudes)) for d in range(len(drive_steps))}
-        timings["part_a_seconds"] = time.perf_counter() - started
-        part_a_summary = _part_a_summary(domain, part_a, amplitudes, durations_ms)
+        part_a_summary: dict[str, Any] = {"skipped": True}
+        if not skip_part_a:
+            started = time.perf_counter(); say(f"Part A: {len(channel_locals)} glomeruli x {len(amplitudes)} amplitudes x {len(drive_steps)} durations")
+            tasks = [(roots, np.full(roots.size, amplitude), drive_steps, settle_steps) for roots in channel_locals for amplitude in amplitudes]
+            flat = evaluator.map(tasks)
+            part_a = {(g, a, d): flat[g * len(amplitudes) + a][d] for g in range(len(channel_locals)) for a in range(len(amplitudes)) for d in range(len(drive_steps))}
+            timings["part_a_seconds"] = time.perf_counter() - started
+            part_a_summary = _part_a_summary(domain, part_a, amplitudes, durations_ms)
 
         # Part B: seeded odour candidates.
         started = time.perf_counter()
@@ -289,6 +293,8 @@ def calibrate(domain: MushroomBodyDomain, config: dict[str, Any], *, workers: in
         say(f"Part B: {len(combos)} odours x {len(amplitudes)} amplitudes x {len(drive_steps)} durations")
         flat = evaluator.map([(roots, np.full(roots.size, amplitude), drive_steps, settle_steps) for roots in odour_locals for amplitude in amplitudes])
         grid = {(o, a, d): flat[o * len(amplitudes) + a][d] for o in range(len(combos)) for a in range(len(amplitudes)) for d in range(len(drive_steps))}
+        if diagnostics is not None:
+            diagnostics["part_b_fractions"] = {f"{amplitudes[a]}|{durations_ms[d]}": [[_fraction(grid[(o, a, d)].kc_fraction), grid[(o, a, d)].safety_status] for o in range(len(combos))] for a in range(len(amplitudes)) for d in range(len(drive_steps))}
         settings = []
         for a in range(len(amplitudes)):
             for d in range(len(drive_steps)):
@@ -437,20 +443,29 @@ def load_domain(data_dir: Path | None = None) -> tuple[MushroomBodyDomain, dict[
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Calibrate sparse KC coding of the mushroom_body domain (task 0011 L2).")
-    parser.add_argument("--write", action="store_true", help=f"write {ARTIFACT.as_posix()}")
+    parser.add_argument("--write", action="store_true", help=f"write {ARTIFACT.as_posix()} when the targets are met, otherwise {DIAGNOSTIC_ARTIFACT.as_posix()}")
     parser.add_argument("--workers", type=int, default=max(1, min(12, (os.cpu_count() or 2) - 2)))
     parser.add_argument("--timings", type=Path, help="also write the timings as JSON to this file (not part of the artifact)")
+    parser.add_argument("--diagnostics", type=Path, help="write the full Part B fraction grid and the artifact to this file (exploration; never the artifact)")
+    parser.add_argument("--skip-part-a", action="store_true", help="exploration only: skip the single-glomerulus grid (not allowed with --write)")
+    parser.add_argument("--amplitudes", type=float, nargs="+", help="exploration only: override the amplitude grid (not allowed with --write)")
     args = parser.parse_args(argv)
+    if args.write and (args.skip_part_a or args.amplitudes):
+        parser.error("--write uses the full, fixed grids")
     started = time.perf_counter()
     domain, config = load_domain()
     print(f"domain prepared in {time.perf_counter() - started:.1f} s", flush=True)
-    artifact, timings = calibrate(domain, config, workers=args.workers, progress=lambda message: print(message, flush=True))
+    diagnostics: dict[str, Any] = {}
+    artifact, timings = calibrate(domain, config, workers=args.workers, progress=lambda message: print(message, flush=True), skip_part_a=args.skip_part_a,
+                                  amplitudes=tuple(args.amplitudes) if args.amplitudes else AMPLITUDES, diagnostics=diagnostics)
+    if args.diagnostics:
+        args.diagnostics.write_text(json.dumps({"artifact": artifact, **diagnostics}, indent=1), encoding="utf-8")
     timings["total_seconds"] = time.perf_counter() - started
     selected = artifact["selected"]
-    print(json.dumps({"result": artifact["result"], "reasons": artifact["reasons"], "selected": selected, "part_a_best": artifact["part_a"]["best_global"],
-                      "part_a_per_glomerulus": artifact["part_a"]["in_band_with_per_glomerulus_amplitude"], "triples": {k: v for k, v in artifact["triples"].items() if k != "triples"}, "timings": timings}, indent=1))
+    print(json.dumps({"result": artifact["result"], "reasons": artifact["reasons"], "selected": selected, "part_a_best": artifact["part_a"].get("best_global"),
+                      "part_a_per_glomerulus": artifact["part_a"].get("in_band_with_per_glomerulus_amplitude"), "triples": {k: v for k, v in artifact["triples"].items() if k != "triples"}, "timings": timings}, indent=1))
     if args.write:
-        path = repository_root() / ARTIFACT
+        path = repository_root() / (ARTIFACT if artifact["result"] == "targets_met" else DIAGNOSTIC_ARTIFACT)
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(dumps(artifact), encoding="utf-8", newline="\n")
         print(f"wrote {path}")

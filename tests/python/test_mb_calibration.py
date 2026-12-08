@@ -18,7 +18,7 @@ from scripts.mushroom_body_domain import select_mushroom_body
 from scripts.neural_dynamics import load_config, repository_root
 from scripts.whole_brain_scaling import load_whole_config
 
-ARTIFACT = repository_root() / mb.ARTIFACT
+ARTIFACTS = [path for path in (repository_root() / mb.ARTIFACT, repository_root() / mb.DIAGNOSTIC_ARTIFACT) if path.exists()]
 
 
 def fixture_domain(tmp_path: Path):
@@ -101,9 +101,11 @@ def test_domain_fingerprint_follows_the_matrix(tmp_path: Path) -> None:
     assert mb.domain_fingerprint(domain) == base and len(base["fingerprint"]) == 64
 
 
-@pytest.mark.skipif(not ARTIFACT.exists(), reason="calibration artifact not written yet")
-def test_committed_artifact_schema_and_internal_consistency() -> None:
-    artifact = json.loads(ARTIFACT.read_text(encoding="utf-8"))
+@pytest.mark.parametrize("path", ARTIFACTS, ids=lambda path: path.name)
+def test_committed_artifact_schema_and_internal_consistency(path: Path) -> None:
+    artifact = json.loads(path.read_text(encoding="utf-8"))
+    # Only a run that meets the targets may be the calibration that later sprints read.
+    assert (artifact["result"] == "targets_met") == (path.name == mb.ARTIFACT.name)
     assert (artifact["format"], artifact["version"]) == (mb.FORMAT, mb.VERSION)
     targets = artifact["targets"]
     assert (targets["kc_fraction_min"], targets["kc_fraction_max"], targets["mean_jaccard_max"], targets["max_jaccard_max"]) == (0.02, 0.10, 0.20, 0.40)

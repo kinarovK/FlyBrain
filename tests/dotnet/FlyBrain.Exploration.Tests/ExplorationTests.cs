@@ -18,11 +18,11 @@ public sealed class ExplorationTests
     public void ShippedPresetsLoadAndFitTheDefaultServiceLimits()
     {
         var file = Presets();
-        Assert.Equal(["single-root", "topo-token", "cell-type-burst", "strong-propagation", "glomerulus-channel"], file.Presets.Select(p => p.Id));
+        Assert.Equal(["single-root", "topo-token", "cell-type-burst", "strong-propagation", "glomerulus-channel", "calibrated-odour"], file.Presets.Select(p => p.Id));
         Assert.Contains("never applied to Topo or Trader", file.ModellingNote);
         foreach (var preset in file.Presets)
         {
-            var domains = preset.Kind == ExplorationKinds.GlomerulusChannel ? new[] { "mushroom_body" } : new[] { "reference", "whole", "mushroom_body" };
+            var domains = preset.Kind is ExplorationKinds.GlomerulusChannel or ExplorationKinds.CalibratedOdour ? new[] { "mushroom_body" } : new[] { "reference", "whole", "mushroom_body" };
             foreach (var domain in domains)
             {
                 var plan = ExplorationPlan.Create(preset, domain, Enumerable.Range(1, 41).Select(i => (long)i).ToArray(), file.Defaults);

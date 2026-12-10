@@ -153,7 +153,7 @@ public sealed class MushroomBodyRealBrainTests(ITestOutputHelper output)
         var client = new BrainServiceClient(http);
         var odours = await client.GetMushroomBodyOdoursAsync();
         Assert.Equal(artifact.RootElement.GetProperty("domain").GetProperty("fingerprint").GetString(), odours.DomainFingerprint);
-        Assert.True(odours.OdourCount >= 10, $"{odours.OdourCount} odours");
+        Assert.True(odours.OdourCount >= 15, $"{odours.OdourCount} odours"); // learning Trader: 15 states (owner decision 14)
         Assert.All(odours.Odours, odour => Assert.InRange(odour.KcFraction, 0.02, 0.10));
         Assert.True(odours.MaxJaccard <= 0.40 && odours.MeanJaccard <= 0.20);
 
@@ -194,6 +194,37 @@ public sealed class MushroomBodyRealBrainTests(ITestOutputHelper output)
         {
             await client.DeleteSessionAsync(session.SessionId);
         }
+    }
+
+    [Fact]
+    [Trait("Category", "RealBrain")]
+    public async Task CalibratedOdourPreset_RunsInTheExploreSandbox_WithTheCalibratedDrive()
+    {
+        if (!RealBrainGate.IsEnabled() || !File.Exists(Path.Combine(Root, "modules", "learning", "config", "mb-calibration-v1.json")))
+        {
+            return;
+        }
+
+        using var http = Http();
+        var client = new BrainServiceClient(http);
+        await using var session = new ExplorationSession(client, repositoryRoot: Root);
+        await session.EnsureSessionAsync("mushroom_body");
+        Assert.NotNull(session.Odours);
+        var presets = ExplorationPresetFile.LoadFromFile(ExplorationPresetFile.DefaultPath(Root));
+        var preset = session.Effective(presets.Presets.Single(p => p.Id == "calibrated-odour"));
+        var odour = session.Odours!.Odours[0];
+        Assert.Equal((odour.OdourId, odour.AmplitudeMillivoltsPerMs, session.Odours.DriveSteps, session.Odours.SettleSteps), (preset.Odour, preset.Amplitude, preset.PulseSteps, preset.SettleSteps));
+        var plan = ExplorationPlan.Create(preset, "mushroom_body", session.ResolveStimulusRoots(preset), presets.Defaults);
+        Assert.Empty(ExplorationValidator.Validate(plan, session.Limits));
+        Assert.Equal(odour.PnRootIds.Order(), plan.StimulusRoots.Order());
+
+        var result = await session.RunAsync(plan);
+
+        Assert.Null(result.UnsafeStatus);
+        Assert.Contains(result.HopsWithSpikes, hop => hop > 0);
+        var record = string.Create(CultureInfo.InvariantCulture, $"{odour.OdourId}: {plan.TotalSteps} steps in {result.Elapsed.TotalSeconds:0.0} s, {result.Run.Frames.Count} frames, spikes at hops {string.Join(", ", result.HopsWithSpikes)}");
+        output.WriteLine(record);
+        GateMeasurements.Record("EXPLORE calibrated-odour preset (mushroom body)", record);
     }
 
     private static string Mib(long? bytes) => bytes is null ? "n/a" : (bytes.Value / 1048576.0).ToString("0", CultureInfo.InvariantCulture);

@@ -7,7 +7,7 @@ namespace FlyBrain.Exploration.Tests;
 
 /// <summary>
 /// Task 0011 L2: the calibrated-odour EXPLORE kind, driven by the odours the service serves from the L2 artifact
-/// (fake brain). The preset entry is added to exploration-presets-v1.json once a calibration meets its targets.
+/// (fake brain). The shipped preset entry (exploration-presets-v1.json) uses the calibrated values of the written artifact.
 /// </summary>
 public sealed class CalibratedOdourExplorationTests
 {
@@ -15,11 +15,19 @@ public sealed class CalibratedOdourExplorationTests
 
     private static ExplorationPresetFile Presets() => ExplorationPresetFile.LoadFromFile(ExplorationPresetFile.DefaultPath(Root));
 
-    private static ExplorationPreset Odour() => new()
+    private static ExplorationPreset Odour() => Presets().Presets.Single(p => p.Id == "calibrated-odour");
+
+    [Fact]
+    public void ShippedPresetMatchesTheCalibrationArtifact()
     {
-        Id = "calibrated-odour", Name = "Calibrated odour (mushroom body)", Kind = ExplorationKinds.CalibratedOdour, Domain = "mushroom_body", Odour = "1",
-        Description = "A calibrated odour channel (not a real odour).", Amplitude = 20.0, PulseSteps = 500, Repetitions = 1, GapSteps = 0, SettleSteps = 500,
-    };
+        var preset = Odour();
+        Assert.Equal((ExplorationKinds.CalibratedOdour, "mushroom_body", "1"), (preset.Kind, preset.Domain, preset.Odour));
+        using var artifact = System.Text.Json.JsonDocument.Parse(File.ReadAllText(Path.Combine(Root, "modules", "learning", "config", "mb-calibration-v1.json")));
+        var selected = artifact.RootElement.GetProperty("selected");
+        Assert.Equal("targets_met", artifact.RootElement.GetProperty("result").GetString());
+        Assert.Equal((selected.GetProperty("amplitude_mV_per_ms").GetDouble(), selected.GetProperty("drive_steps").GetInt32(), selected.GetProperty("settle_steps").GetInt32()),
+            (preset.Amplitude, preset.PulseSteps, preset.SettleSteps));
+    }
 
     [Fact]
     public void CalibratedOdoursAreRefusedOutsideTheMushroomBodyDomain()
@@ -79,7 +87,7 @@ public sealed class CalibratedOdourExplorationTests
         client.MushroomBodyChannels = FakeRecordingBrainClient.ChannelsOver(client.RootIds, ("DA1", 2));
         client.MushroomBodyOdours = FakeRecordingBrainClient.OdoursOver(client.RootIds, odourCount: 2, rootsPerOdour: 3, amplitude: 30.0, driveSteps: 15, settleSteps: 10);
         var file = Presets();
-        await using var viewModel = new ExploreViewModel(client, file with { Presets = [.. file.Presets, Odour()] }, repositoryRoot: Root);
+        await using var viewModel = new ExploreViewModel(client, file, repositoryRoot: Root);
 
         viewModel.SelectedPreset = viewModel.Presets.Single(p => p.Id == "calibrated-odour");
         Assert.True(viewModel.IsCalibratedOdour && viewModel.IsMushroomBodyDomain && !viewModel.IsGlomerulusChannel);

@@ -70,6 +70,19 @@
       "repetitions": 1,
       "gap_steps": 0,
       "settle_steps": 500
+    },
+    {
+      "id": "calibrated-odour",
+      "name": "Calibrated odour (mushroom body)",
+      "kind": "calibrated_odour",
+      "domain": "mushroom_body",
+      "description": "One calibrated odour channel of the L2 calibration (modules/learning/config/mb-calibration-v1.json, served by the brain service): the projection neurons of its 4-8 glomeruli driven together. Enter an odour id (odour-07) or rank (1-16). Amplitude, drive and settle always come from the calibration (40 mV/ms for 800 steps, then 500 settle steps); edited values are replaced. Not a real odour.",
+      "odour": "1",
+      "amplitude": 40.0,
+      "pulse_steps": 800,
+      "repetitions": 1,
+      "gap_steps": 0,
+      "settle_steps": 500
     }
   ]
 }

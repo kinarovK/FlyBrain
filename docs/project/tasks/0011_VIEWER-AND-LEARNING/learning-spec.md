@@ -763,7 +763,94 @@ half-year. It is reported as "this rule on this graph beat its controls in
 this period", never as evidence of market skill. Beating buy & hold is reported
 but not required.
 
-### 9.4 Calibration results (L2, 2026-12-08): targets not met
+### 9.4 Calibration results (after decision 13, 2026-12-09): triple target not met
+
+**Status: L2 blocked.** On the decision-13 domain, 16 odours meet the band and
+both overlap limits, so the go criterion (≥ 10 odours) is met. But the owner's L2
+instruction also requires three odours driven together (one Trader hour,
+decision 7) to activate ≤ 20 % of KCs, and **no measured triple meets it** at
+the selected setting. `modules/learning/config/mb-calibration-v1.json` is
+therefore not written, the calibrated-odour endpoint answers
+`503 CALIBRATION_NOT_READY`, and the EXPLORE preset entry is not added. No
+target was loosened.
+
+**Method.** Same runner, seeds and grids as before (section "History" below):
+candidate seed 20261208, triple seed 20261209, A ∈ {2, 3, 5, 10, 20, 40, 100}
+mV/ms, D ∈ {20, 30, 40, 50, 60, 80} ms, settle 50 ms. Domain fingerprint
+`81cf4032…` (5,837 neurons, 5,177 KCs). Triples are driven by the union of the
+three odours' PNs for the selected drive duration, then the settle period. Two
+sets are measured: all 30 Trader token triples (odours 1–5 × 6–8 × 9–10,
+section 3) and all 560 triples of the 16 selected odours. Result file:
+`calibration/mb-calibration-v1.decision13.diagnostic.json` (reproduced byte for
+byte by `FLYBRAIN_RUN_MB_CALIBRATION=1`, about 35 min with 12 workers).
+
+**Results.**
+- No-drive control: 0 spikes. No run hit a safety stop, triples included.
+- Part A (single glomeruli, diagnostic): best global setting 20 mV/ms for 50 ms,
+  6 of 54 glomeruli in the band (6 with a per-glomerulus amplitude).
+- Part B: 16 odours selected without per-odour factors. Selected setting:
+  40 mV/ms, 80 ms, which has the most odours in the band (25). Mean / max
+  Jaccard of the selected odours: **0.084 / 0.293** (limits 0.20 / 0.40).
+- Triples at the selected setting:
+
+  | Set | Count | Within 20 % | Min | Median | Max |
+  |---|---:|---:|---:|---:|---:|
+  | Trader token triples | 30 | 0 | 55.5 % | 73.1 % | 82.7 % |
+  | All triples of the 16 odours | 560 | 0 | 33.3 % | 79.6 % | 86.5 % |
+
+**Check over the whole grid (exploration, not committed).** Choosing the
+setting differently does not fix the triples. A scratch script measured the
+30 Trader triples at every grid setting that selects ≥ 10 odours (same
+candidates, same selection rule):
+
+| Setting | Selected | Single odour median / max | Trader triples within 20 % | Triple min / median / max |
+|---|---:|---|---:|---|
+| 20 mV/ms, 40 ms | 13 | 3.5 % / 7.8 % | 0 | 23.9 / 66.9 / 78.5 % |
+| 20 mV/ms, 50 ms | 16 | 2.9 % / 9.7 % | 0 | 59.1 / 76.2 / 79.5 % |
+| 20 mV/ms, 60 ms | 16 | 3.0 % / 6.0 % | 0 | 66.0 / 78.6 / 80.3 % |
+| 20 mV/ms, 80 ms | 16 | 3.3 % / 6.4 % | 0 | 59.1 / 79.1 / 82.2 % |
+| 40 mV/ms, 30 ms | 14 | 3.0 % / 7.9 % | 0 | 30.7 / 62.4 / 77.6 % |
+| 40 mV/ms, 40 ms | 16 | 3.3 % / 6.4 % | 0 | 28.8 / 63.2 / 79.1 % |
+| 40 mV/ms, 50 ms | 16 | 3.7 % / 7.1 % | 0 | 43.6 / 71.8 / 80.2 % |
+| 40 mV/ms, 60 ms | 16 | 4.0 % / 7.9 % | 0 | 55.3 / 78.3 / 81.8 % |
+| 40 mV/ms, 80 ms (selected) | 16 | 3.5 % / 8.7 % | 0 | 55.5 / 73.1 / 82.7 % |
+| 100 mV/ms, 30 ms | 16 | 3.2 % / 9.6 % | 2 | 15.4 / 64.9 / 74.3 % |
+| 100 mV/ms, 40 ms | 16 | 3.8 % / 7.1 % | 0 | 37.3 / 68.8 / 79.7 % |
+| 100 mV/ms, 50 ms | 16 | 3.6 % / 8.4 % | 0 | 33.5 / 65.7 / 78.6 % |
+| 100 mV/ms, 60 ms | 16 | 3.7 % / 9.4 % | 0 | 49.2 / 69.6 / 81.5 % |
+| 100 mV/ms, 80 ms | 16 | 3.8 % / 9.9 % | 0 | 61.1 / 79.3 / 83.6 % |
+
+Settings with A ≤ 10 mV/ms select at most 9 odours. All 14 settings stayed
+safe.
+
+**Cause.** KC recruitment is strongly supralinear. Three odours that each
+activate about 3–4 % of KCs together activate 60–80 %. Their summed PN input
+pushes many KCs over threshold, and recurrent excitation within the domain
+spreads it further. Decision 13 removed the shared population of a single
+odour. It does not give the domain enough inhibition to keep a mixture sparse:
+only confident APL rows stay, and these inhibit too little at mixture drive.
+
+**Options for the owner (each needs a decision; none is applied).**
+1. **Drive the three tokens at a reduced amplitude** (for example A/3 per
+   odour, or a mixture amplitude calibrated to the 20 % target). This is an
+   encoding choice; the domain is unchanged. It needs a measurement before it
+   is adopted.
+2. **Present the three tokens one after another** instead of together, so each
+   trial stays in the single-odour band. This reverses decision 7 (three
+   times the trial cost).
+3. **Accept a weaker triple target** or drop it as a gate criterion (section
+   9.1 lists it as "reported, not a gate criterion"; the L2 instruction made it
+   a stop condition).
+4. Graph changes (an APL gain, removing KC→KC rows) remain unapproved.
+
+Recommendation: option 1 first. It touches neither the domain nor the
+targets, and it can be measured with the existing runner.
+
+#### History: calibration before decision 13 (2026-12-08)
+
+The domain at the time still signed the unconfident APL rows +1. Kept as history
+(owner decision 13: keep the full variant table).
+
 
 **Status: L2 blocked.** No odour set meets the section 9.1 targets with the
 approved knobs. The fallbacks that would change the domain graph are not

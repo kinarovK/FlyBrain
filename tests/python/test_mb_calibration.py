@@ -81,28 +81,22 @@ def test_odour_candidates_are_seeded_unique_and_have_4_to_8_glomeruli() -> None:
         mb.generate_odours(2, count=2)
 
 
-def test_trader_triples_are_one_odour_per_token_group() -> None:
-    triples = mb.trader_triples(16)
-    assert len(triples) == 30 and len(set(triples)) == 30  # 5 return x 3 trend x 2 volatility bins
-    assert all(r in range(0, 5) and t in range(5, 8) and v in range(8, 10) for r, t, v in triples)
-    assert mb.trader_triples(9) == []  # Trader needs 10 odours
-
-
-def test_triple_sample_is_seeded_and_complete_for_small_sets() -> None:
-    assert mb.sample_triples(16, 1000) == list(combinations(range(16), 3))  # 560 <= 1000: every triple
-    sample = mb.sample_triples(16, 40)
-    assert len(sample) == 40 == len(set(sample)) and sample == sorted(sample) and sample == mb.sample_triples(16, 40)
-    assert sample != mb.sample_triples(16, 40, seed=1) and mb.sample_triples(2, 10) == []
-
-
-def test_triple_stimulus_drives_the_union_of_pn_roots_with_the_larger_amplitude() -> None:
-    roots, amplitudes = mb._triple_stimulus([0, 1], [np.array([1, 2]), np.array([2, 3])], {0: 1.0, 1: 2.0}, 10.0)
-    assert roots.tolist() == [1, 2, 3] and amplitudes.tolist() == [10.0, 20.0, 20.0]
+def test_trader_learning_states_map_return_x_trend_to_15_distinct_odours() -> None:
+    ids = [f"odour-{i:02d}" for i in range(1, 17)]
+    mapping = mb.trader_learning_states(ids)
+    states = mapping["states"]
+    assert mapping["available"] and len(states) == 15 and len({s["odour_id"] for s in states}) == 15
+    assert [s["state_index"] for s in states] == list(range(15)) and [s["odour_rank"] for s in states] == list(range(1, 16))
+    assert states[0] == {"state_index": 0, "return_token": "ReturnStrongDown", "trend_token": "TrendDown", "odour_id": "odour-01", "odour_rank": 1}
+    assert states[4]["return_token"] == "ReturnDown" and states[4]["trend_token"] == "TrendFlat"  # index = 3 x return + trend
+    assert states[14] == {"state_index": 14, "return_token": "ReturnStrongUp", "trend_token": "TrendUp", "odour_id": "odour-15", "odour_rank": 15}
+    assert mapping["spare_odour_ids"] == ["odour-16"] and mb.trader_learning_states(ids) == mapping
+    assert mb.trader_learning_states(ids[:14]) == {"available": False, "reason": "15 odours needed, 14 calibrated"}
 
 
 def test_calibration_artifact_is_deterministic_and_reports_unmet_targets(tmp_path: Path) -> None:
     domain, config = fixture_domain(tmp_path)
-    kwargs = dict(amplitudes=(20.0, 100.0), durations_ms=(1, 2), settle_ms=1, factors=(0.5, 1.0, 2.0), candidate_count=1, triple_count=1)
+    kwargs = dict(amplitudes=(20.0, 100.0), durations_ms=(1, 2), settle_ms=1, factors=(0.5, 1.0, 2.0), candidate_count=1)
     first, _ = mb.calibrate(domain, config, **kwargs)
     second, _ = mb.calibrate(domain, config, **kwargs)
     assert mb.dumps(first) == mb.dumps(second)
@@ -110,6 +104,8 @@ def test_calibration_artifact_is_deterministic_and_reports_unmet_targets(tmp_pat
     assert first["domain"]["fingerprint"] == mb.domain_fingerprint(domain)["fingerprint"] and first["measurement"]["no_drive_spikes"] == 0
     assert first["grids"]["durations_ms"] == [1, 2] and len(first["part_b_grid"]) == 4 and first["part_a"]["best_global"]["of"] == 2
     assert first["candidates"]["list"][0]["glomeruli"] == ["VA2", "DA1"]
+    assert "triples" not in first and "triple_fraction_target" not in first["targets"] and first["targets"]["min_odours"] == 15  # decision 14
+    assert first["trader_learning_states"]["available"] is False
 
 
 def test_domain_fingerprint_follows_the_matrix(tmp_path: Path) -> None:
@@ -145,12 +141,18 @@ def test_committed_artifact_schema_and_internal_consistency(path: Path) -> None:
         assert selected["max_jaccard"] == pytest.approx(pairs.max(), abs=1e-6) and selected["mean_jaccard"] == pytest.approx(pairs.mean(), abs=1e-6)
     assert len({tuple(c["glomeruli"]) for c in artifact["candidates"]["list"]}) == artifact["candidates"]["count"] == 32
     if artifact["result"] == "targets_met":
-        # Three odours driven together (Trader hour): all 30 token triples and a seeded sample of >= 30 triples, all <= 20 % and safe.
-        triples = artifact["triples"]
-        assert triples["target_max_fraction"] == 0.20
-        trader, sample = triples["trader"], triples["sample"]
-        assert trader["count"] == len(trader["triples"]) == 30 and sample["count"] >= 30
-        for part in (trader, sample):
-            assert part["within_target"] == part["count"] and part["unsafe"] == 0 and part["max_fraction"] <= 0.20
-        assert all(t["ranks"][0] <= 5 < t["ranks"][1] <= 8 < t["ranks"][2] <= 10 and t["safety_status"] == "completed" for t in trader["triples"])
+        # Owner decision 14: one market hour = one calibrated odour; 15 (return, trend) states on 15 distinct odours.
+        assert len(odours) >= 15 and "triples" not in artifact
         assert [o["rank"] for o in odours] == list(range(1, len(odours) + 1)) and len({o["odour_id"] for o in odours}) == len(odours)
+        mapping = artifact["trader_learning_states"]
+        assert mapping == mb.trader_learning_states([o["odour_id"] for o in odours])
+        assert len({s["odour_id"] for s in mapping["states"]}) == 15 and {s["odour_id"] for s in mapping["states"]} <= {o["odour_id"] for o in odours}
+        assert {(s["return_token"], s["trend_token"]) for s in mapping["states"]} == {(r, t) for r in mb.TRADER_RETURN_TOKENS for t in mb.TRADER_TREND_TOKENS}
+
+
+def test_trader_token_names_follow_the_frozen_trader_enum() -> None:
+    import re
+    source = (repository_root() / "src" / "Trader.Core" / "MarketTokens.cs").read_text(encoding="utf-8")
+    body = source[source.index("public enum MarketToken"):]
+    names = re.findall(r"^\s+(\w+),", body[body.index("{"):body.index("}")], re.MULTILINE)
+    assert tuple(names[:5]) == mb.TRADER_RETURN_TOKENS and tuple(names[5:8]) == mb.TRADER_TREND_TOKENS

@@ -4,8 +4,9 @@ The odours recorded in the calibration artifact (or, without one, in the
 diagnostic artifact) are re-measured through the service API on the real
 mushroom_body domain: same KC sets, no unsafe status, silent no-drive control,
 identical replay. When the artifact says the targets are met, the band, the
-overlap limits and the highest Trader triple (<= 20 % of KCs) are asserted. FLYBRAIN_RUN_MB_CALIBRATION=1 additionally re-runs the whole
-calibration (about 20 minutes) and compares it byte for byte.
+overlap limits and the learning Trader's 15-state mapping (15 distinct
+calibrated odours, owner decision 14) are asserted. FLYBRAIN_RUN_MB_CALIBRATION=1
+additionally re-runs the whole calibration and compares it byte for byte.
 """
 from __future__ import annotations
 
@@ -46,14 +47,13 @@ def api():
         yield client
 
 
-def measure(api, session: str, odour: dict | list[dict], selected: dict, kc_roots: set[int], order: list[int]) -> tuple[list[int], str]:
-    """Reset, drive the PN roots of one odour (or several together, larger amplitude on shared PNs), settle; return the KC active roots and the safety status."""
+def measure(api, session: str, odour: dict, selected: dict, kc_roots: set[int], order: list[int]) -> tuple[list[int], str]:
+    """Reset, drive the PN roots of one odour, settle; return the KC active roots and the safety status."""
     assert api.post(f"/api/v1/brain/sessions/{session}/reset").status_code == 200
     spiked: set[int] = set()
     drive: dict[int, float] = {}
-    for item in (odour if isinstance(odour, list) else [odour]):
-        for root in item["pn_root_ids"]:
-            drive[root] = max(drive.get(root, 0.0), item["amplitude_mV_per_ms"])
+    for root in odour["pn_root_ids"]:
+        drive[root] = odour["amplitude_mV_per_ms"]
     stimulus = [{"root_id": root, "amplitude": amplitude} for root, amplitude in sorted(drive.items())]
     status = "completed"
     for steps, stim in ((selected["drive_steps"], stimulus), (selected["settle_steps"], [])):
@@ -103,14 +103,13 @@ def test_recorded_odours_replay_identically_through_the_service(api, artifact) -
         assert all(0.02 <= odour["kc_fraction"] <= 0.10 for odour in odours)
         pairs = [len(sets[a] & sets[b]) / len(sets[a] | sets[b]) for a, b in combinations(sets, 2)]
         assert max(pairs) <= 0.40 and float(np.mean(pairs)) <= 0.20
-        # The highest Trader triple (three odours driven together) is reproduced through the service and stays <= 20 %.
-        by_id = {odour["odour_id"]: odour for odour in odours}
-        worst = max(artifact["triples"]["trader"]["triples"], key=lambda t: t["kc_fraction"])
-        active, status = measure(api, session, [by_id[o] for o in worst["odours"]], selected, kc_roots, roots)
-        assert status == "completed" and len(active) == worst["kc_active"] and len(active) / 5177 <= 0.20
+        # Learning Trader (decision 14): 15 (return, trend) states on 15 distinct odours of the measured set.
+        states = artifact["trader_learning_states"]["states"]
+        assert len(states) == 15 and len({s["odour_id"] for s in states}) == 15 and {s["odour_id"] for s in states} <= set(sets)
+        assert len({(s["return_token"], s["trend_token"]) for s in states}) == 15
 
 
-@pytest.mark.skipif(os.environ.get("FLYBRAIN_RUN_MB_CALIBRATION") != "1", reason="full calibration run (about 20 minutes): set FLYBRAIN_RUN_MB_CALIBRATION=1")
+@pytest.mark.skipif(os.environ.get("FLYBRAIN_RUN_MB_CALIBRATION") != "1", reason="full calibration run (about 15 minutes): set FLYBRAIN_RUN_MB_CALIBRATION=1")
 def test_full_calibration_reproduces_the_artifact_byte_for_byte(artifact) -> None:
     domain, config = mb.load_domain()
     rerun, _ = mb.calibrate(domain, config, workers=max(1, min(12, (os.cpu_count() or 2) - 2)))

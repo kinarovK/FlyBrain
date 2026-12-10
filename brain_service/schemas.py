@@ -342,7 +342,7 @@ class MushroomBodyChannelsResponse(PublicModel):
 
 class CalibratedOdour(PublicModel):
     odour_id: str = Field(description="Stable id 'odour-NN' (NN = candidate index in the calibration run).")
-    rank: int = Field(description="1-based position in the calibrated odour set (Trader uses odours 1-10 in token order, learning spec section 3).")
+    rank: int = Field(description="1-based position in the calibrated odour set (the learning Trader maps its 15 return x trend states to ranks 1-15, learning spec section 3, owner decision 14).")
     glomeruli: list[str] = Field(description="The 4-8 glomerulus channels of the odour (owner decision 12).")
     channel_ids: list[str]
     pn_root_ids: list[RootId] = Field(description="All projection-neuron roots of the odour, ascending. Drive them together with amplitude_mV_per_ms.")

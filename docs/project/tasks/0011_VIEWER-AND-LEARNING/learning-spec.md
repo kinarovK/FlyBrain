@@ -777,8 +777,12 @@ but not required.
 **Compute estimate (measured 2026-12-11 on the dev machine: 20 logical CPUs, 32 GB).**
 
 - **One trial** is reset, 800 drive steps and 500 settle steps (1,300 steps of
-  0.1 ms). It takes **2.6 s** in the engine (`TrialRunner`) and **3.3 s**
-  through the service API, measured on 6 calibrated odours.
+  0.1 ms). Two measurements:
+  - **1.1–1.5 s** in the running brain service, from the .NET client in the
+    L2 gate (3 odours, spikes recorded every 100 steps);
+  - 2.6 s in the engine and 3.3 s through an in-process test client
+    (`TrialRunner` / FastAPI `TestClient`, 6 odours). This is slower, so it
+    is used as the upper bound.
 - **Trials per run.**
   - Train half: Jan–Jun 2024 = 4,368 hourly trials.
   - Test half: Jul–Dec 2024 = 4,416 hours. With weights frozen and a reset
@@ -794,16 +798,18 @@ but not required.
     the learning domain.
   - In total 6 × 4,368 + 7 × 15 ≈ **26,300 trials**.
 - **Total.**
-  - Sequential through the service: 26,300 × 3.3 s ≈ **24 h**.
+  - Sequential through the service: 26,300 × 1.4 s ≈ **10 h** (upper bound
+    26,300 × 3.3 s ≈ 24 h).
   - The 6 runs are independent. As 6 parallel processes (about 1 GB each),
-    one run takes 4,383 × 3.3 s ≈ **4 h** of wall time, which fits one night.
+    one run takes 4,383 × 1.4 s ≈ **1.7 h** of wall time (upper bound 4 h),
+    which fits one night.
 
 **Keeping the gate fast.**
 - **Gate (L6 sprint):**
   - fake-client tests of the protocol: no look-ahead, reward before trial t+1,
     15-state mapping, test-half caching;
   - one **reduced real-brain run**: the first 24 train hours of the learning
-    fly plus the 15 cached test states, about 39 trials ≈ **2–3 min**. It
+    fly plus the 15 cached test states, about 39 trials ≈ **1 min** (upper bound 2–3 min). It
     asserts that it completes, that weights change only on rewarded trials,
     and that a replay is identical.
 - **Overnight, outside the gate:**

@@ -1,6 +1,6 @@
 # 0011 — 3D brain viewer and mushroom-body learning: implementation plan
 
-Status: **L2 blocked** (2026-12-10): after owner decision 13, 16 odours meet the band and overlap limits, but every three-odour combination is above 20 % of KCs at every grid setting (see learning-spec.md 9.4; an owner decision on the Trader-trial encoding is needed). Before decision 13 (2026-12-08): 2 odours met the targets. L1 done 2026-12-08. (L0 spec approved by the owner 2026-12-08.) Spec: [learning-spec.md](learning-spec.md), [ADR 0003](../../adr/0003-plasticity-mode.md). (V4 done 2026-12-07, Track V complete.) (G0 done 2026-11-25, V0 done 2026-11-26, V1 done 2026-12-03, V2 done 2026-12-05, V3 done 2026-12-06.)
+Status: **L2 done (2026-12-11); L3 next.** 16 calibrated odours (owner decisions 13 and 14; learning-spec.md 9.4). L1 done 2026-12-08. (L0 spec approved by the owner 2026-12-08.) Spec: [learning-spec.md](learning-spec.md), [ADR 0003](../../adr/0003-plasticity-mode.md). (V4 done 2026-12-07, Track V complete.) (G0 done 2026-11-25, V0 done 2026-11-26, V1 done 2026-12-03, V2 done 2026-12-05, V3 done 2026-12-06.)
 
 Two tracks, done in this order:
 

@@ -2,6 +2,7 @@
 
 Status: **approved by the owner on 2026-12-08** (decisions 1-11 as recommended,
 with a clarification to decision 8; see section 11, "Owner decisions").
+Amended by owner decisions 12 and 13 (2026-12-08) and 14 (2026-12-10).
 Written 2026-12-08. Decision record: [ADR 0003](../../adr/0003-plasticity-mode.md).
 
 Every parameter below is labelled **literature** (with a citation from
@@ -148,6 +149,23 @@ Two reasons:
 This is a **modelling assumption**. It is a domain-construction rule in the
 L1 tier selection; the LIF, propagation and weight code is unchanged.
 
+**APL rows without a confident transmitter (owner decision 13, 2026-12-08).**
+APL output rows that have no confident transmitter prediction (the rows that
+the sign policy would give the excitatory fallback sign +1) are also
+**excluded from propagation**: 7,337 rows, 29,332 synapses (data). Of these,
+6,702 go onto KCs (section 2.4); the other 635 go onto MBONs (179), DANs (383),
+PNs (56) and DPM (17). Confident GABA (−1) and ACh (+1) APL rows are
+propagated as before.
+
+- Reason: the fallback-signed rows made a shared KC population that was
+  active for every odour, so odours were not separable (section 9.4).
+- This is a **calibration and domain-construction choice, not a biological
+  claim**. It sits next to decision 1 in `scripts/mushroom_body_domain.py`.
+  The domain summary records `excluded_apl_unconfident_rows`, the synapses,
+  the rows per target group and the reason.
+- The induced counts above are unchanged. Propagated (data, after decisions 1
+  and 13): 615,476 rows, 1,417,850 synapses, 497,641 pairs.
+
 ### 2.3 Estimated memory and step time
 
 Memory, using the existing preflight formula in
@@ -279,17 +297,27 @@ glomerulus name. The top 16, with PNs / PN→KC synapses / KCs contacted:
 The remaining 38 glomeruli range down to DL4 (747 synapses, 111 KCs). L1 writes
 all 54 to the channel file.
 
-The **usable channel set** is the ordered list after L2, minus any channel that
-fails the L2 criteria. It is stored in
-`modules/learning/config/mb-calibration-v1.json` with amplitude and duration.
+**Odour channels (owner decision 12, 2026-12-08).** The input of a module is an
+**odour channel**: a fixed combination of k glomerulus channels, with k between
+4 and 8. It is chosen deterministically from a recorded seed and driven
+together, which is closer to a real odour than one glomerulus is.
+
+- Single-glomerulus channels stay available for EXPLORE and diagnostics.
+- The **calibrated odour set** comes out of L2: the odours that meet the
+  section 9.1 targets.
+- The odour set is stored in `modules/learning/config/mb-calibration-v1.json`,
+  together with the glomeruli of each odour, the drive amplitude, any per-odour
+  amplitude factor, the duration and the measured values (see "Calibration
+  results").
 
 **Module mapping.** These are application choices, documented in each module's config:
 
 | Module | Tokens | Mapping |
 |---|---|---|
-| Conditioning (L5) | "odour A" and "odour B" | Two usable channels, chosen per seed (section 9.2) |
-| Trader (L6) | 10 tokens: return 5 bins, trend 3 bins, volatility 2 bins | Usable channels 1–10, in token order. One market hour = the three channels of its tokens driven **together** (decision 7) |
-| Topo (L7) | Tokens of the hot/cold variant | Mapped onto the next free usable channels; specified in L7 |
+| Conditioning (L5) | "odour A" and "odour B" | Two distinct odours drawn per seed from the 16 calibrated odours (section 9.2, decision 14) |
+| Trader (L6, learning mode) | State = (return token, trend token): 5 × 3 = **15 states** | One market hour = **one** calibrated odour (decision 14). State index = 3 × return index + trend index, in the order of `Trader.Core.MarketToken` (return: StrongDown, Down, Flat, Up, StrongUp; trend: Down, Flat, Up). State i uses the odour of rank i + 1, so 15 distinct odours; rank 16 is spare. The volatility token is not used in learning mode. The table is stored in the calibration file (`trader_learning_states`) and listed in section 9.4. |
+| Trader (frozen) | 10 tokens, 30 states | Unchanged: the frozen Trader keeps its own channels, token order and golden fingerprint. Decision 7 (three tokens together) is superseded for learning mode by decision 14. |
+| Topo (L7) | Tokens of the hot/cold variant | Mapped onto the next free calibrated odours; specified in L7 |
 
 ## 4. Transmitter mode
 
@@ -312,9 +340,17 @@ Why:
 Unsigned mode would therefore remove KC sparsening, and with it the basis for
 odour-specific learning.
 
-Known limitation (modelling assumption): 27 % of APL→KC rows (6,702) fall back
-to +1. The confidence policy is left unchanged. If L2 cannot reach the sparse
-band, see section 10.
+Known limitations (modelling assumptions):
+
+- 27 % of APL→KC rows (6,702) have no confident transmitter prediction. The
+  confidence policy is left unchanged. In the `mushroom_body` domain these
+  rows, and the other unconfident APL output rows (7,337 in all), are left
+  out of propagation instead of getting the fallback sign +1 (owner decision 13,
+  section 2.2). APL inhibition then rests on the 17,848 confident GABA rows
+  (and 143 confident ACh rows stay excitatory).
+- Signing **all** APL rows −1, the variant closest to "APL is GABAergic", was
+  too sparse at the tested drives: only 0–2 of the 32 odours reached the band
+  (section 9.4). It was not adopted.
 
 ## 5. Compartments
 
@@ -505,7 +541,7 @@ This is the same definition as the Trader pool score (`PoolOverlay`, V4), with
 Why this mapping: MBONs signal whether to approach or avoid, and the combined
 MBON activity biases the choice. Local dopamine changes the balance for one
 stimulus (Aso et al. 2014b). In this model, reward depresses the avoid-group
-response to the paired channel, so V for that channel rises. Calling the
+response to the paired odour channel, so V for that odour rises. Calling the
 PAM-compartment MBONs "avoid" follows this logic. It is a labelled
 application choice, not a claim about each individual MBON type (decision 6).
 
@@ -514,7 +550,7 @@ application choice, not a claim about each individual MBON type (decision 6).
 | Module | Readout |
 |---|---|
 | Conditioning | "approach" if V > 0, else "avoid"; V is also reported as a number. |
-| Trader | BUY if V > +δ, SELL if V < −δ, otherwise HOLD. δ = 10 % of `score(approach) + score(avoid)` (absolute values), the same dead-zone idea as the frozen Trader. |
+| Trader | One trial per hour on the odour of the hour's (return, trend) state (section 3, decision 14). BUY if V > +δ, SELL if V < −δ, otherwise HOLD. δ = 10 % of `score(approach) + score(avoid)` (absolute values), the same dead-zone idea as the frozen Trader. Because each state has its own odour, learning acts per state: a reward depresses the KC→MBON pairs of that state's KC pattern only (overlaps ≤ 0.40). |
 | Topo hot/cold (L7) | "warmer" if V > 0 for the proposed move. Details in L7. |
 
 ## 8. API sketch for L1/L3 (versioned `/api/v1`, additive only)
@@ -581,17 +617,32 @@ responses are unchanged, and OpenAPI tests cover the new schemas.
 
 | Target | Value | Source |
 |---|---|---|
-| KC active fraction per channel (≥ 1 spike in the test window) | **2 %–10 %** | Literature: "~5–10 %" of KCs respond to a given odour (Lin et al. 2014). The lower bound of 2 % is a modelling assumption: one glomerulus is weaker input than an odour, which activates several. |
-| Channel overlap: Jaccard index of the active KC sets of every channel pair | **mean ≤ 0.20, max ≤ 0.40** | Modelling assumption, based on: different odours activate distinct KC patterns (Honegger et al. 2011), and KCs sample glomeruli in apparently random combinations (Caron et al. 2013). |
+| KC active fraction per odour channel (≥ 1 spike in the test window) | **2 %–10 %** | Literature: "~5–10 %" of KCs respond to a given odour (Lin et al. 2014). The lower bound of 2 % is a modelling assumption. |
+| Overlap: Jaccard index of the active KC sets of every pair of selected odours | **mean ≤ 0.20, max ≤ 0.40** | Modelling assumption, based on: different odours activate distinct KC patterns (Honegger et al. 2011), and KCs sample glomeruli in apparently random combinations (Caron et al. 2013). |
 | Safety | No `RUNAWAY_ACTIVITY` or safety stop. No-drive control silent (0 spikes in 1,000 steps). | Existing invariants |
 | Determinism | Replay gives identical active sets | Existing invariant |
 
-- Knobs: channel amplitude (≤ 100 mV/ms, the service limit), drive duration,
-  and test window. One shared value for all channels is preferred. Per-channel
-  values are allowed only if listed in the calibration file.
-- **Usable channel set:** channels in the band, then greedily dropped in
-  channel order until the overlap limits hold.
-- **Go:** at least 10 usable channels (Trader needs 10).
+- **Odour candidates (decision 12):** N = 32 odours of k = 4–8 glomeruli each,
+  drawn with a recorded seed, with no duplicate combinations.
+- **Knobs:**
+  - drive amplitude (≤ 100 mV/ms, the service limit), searched over one global grid;
+  - drive duration (20–80 ms), on the same grid;
+  - a fixed settle period, so the test window is drive plus settle.
+  - Only if fewer than 10 odours reach the band: one amplitude factor per
+    odour (0.5–2.0), recorded in the calibration file.
+- **Calibrated odour set:** odours in the band, selected greedily in candidate
+  order while the overlap limits hold. Aim for 16.
+- **Go:** at least 15 calibrated odours (the learning Trader needs 15
+  distinct odours, one per state; decision 14). Before decision 14 the
+  minimum was 10.
+- **Also reported, not a gate criterion:** single glomeruli (Part A, diagnostic).
+- **No longer a target (decision 14):** three odours driven together. One
+  market hour is now one odour, so the combined fraction of three odours is
+  not used. The measurements stay in section 9.4 as history: KC recruitment is
+  strongly supra-linear (3–4 % per odour, 33–86 % for triples).
+- **No graph changes:** the spec fallbacks (removing KC→KC or MBON→KC rows, an
+  APL gain, any change to the domain graph) are not approved (decision 12). If
+  the targets cannot be met, L2 stops and reports.
 
 ### 9.2 L5 Conditioning
 
@@ -600,14 +651,15 @@ any, use seeds 1001+ and are reported separately.
 
 A seed `s` deterministically picks:
 
-- an ordered pair (A, B) of distinct usable channels, drawn without
-  replacement with `numpy.random.default_rng(s)` from the usable set;
+- an ordered pair (A, B) of distinct calibrated odours, drawn without
+  replacement with `numpy.random.default_rng(s)` from the 16 odours of the
+  calibration file (all 16, including the Trader's spare; decision 14);
 - the training order (a random interleaving of 10 A and 10 B trials).
 
 **Trial.**
 
 1. `reset` (weights kept).
-2. Drive the channel for the calibrated duration, then settle for the rest of the 500-step trial.
+2. Drive the odour (all PN roots of its glomeruli, at its calibrated amplitude) for the calibrated duration, then settle for the calibrated settle period.
 3. Read V over the calibrated test window.
 4. Reward call if the protocol says so.
 
@@ -661,8 +713,12 @@ Anything else is a **fail**, reported as a negative result.
 | Train | Jan–Jun 2024 | Plasticity on |
 | Test | Jul–Dec 2024 | Weights exported at the end of June and imported with plasticity **off**. No tuning on the test half. |
 
-**Token encoding.** Same tokens as the frozen Trader (past data only, 745-hour
-warm-up), mapped to channels as in section 3.
+**Token encoding (decision 14).** The same token computation as the frozen
+Trader (past data only, 745-hour warm-up). Learning mode uses the return and
+trend tokens only: the hour's state (one of 15) selects **one** calibrated
+odour (section 3), driven at its calibrated amplitude for the calibrated drive
+and settle (section 9.4). The volatility token is not used. The frozen Trader
+(30 states) is unchanged.
 
 **Decision.** At the close of hour t, on V (section 7). Executed at the open
 of t+1, with the same trading rules: 10,000 USDT, all-in/all-out, 0.1 % fee.
@@ -718,16 +774,342 @@ half-year. It is reported as "this rule on this graph beat its controls in
 this period", never as evidence of market skill. Beating buy & hold is reported
 but not required.
 
+**Compute estimate (measured 2026-12-11 on the dev machine: 20 logical CPUs, 32 GB).**
+
+- **One trial** is reset, 800 drive steps and 500 settle steps (1,300 steps of
+  0.1 ms). Two measurements:
+  - **1.1–1.5 s** in the running brain service, from the .NET client in the
+    L2 gate (3 odours, spikes recorded every 100 steps);
+  - 2.6 s in the engine and 3.3 s through an in-process test client
+    (`TrialRunner` / FastAPI `TestClient`, 6 odours). This is slower, so it
+    is used as the upper bound.
+- **Trials per run.**
+  - Train half: Jan–Jun 2024 = 4,368 hourly trials.
+  - Test half: Jul–Dec 2024 = 4,416 hours. With weights frozen and a reset
+    before every trial, each trial depends only on the state, so the test half
+    needs **15 trials** (one per state, cached).
+- **Runs on the learning domain.**
+  - The learning fly and the 5 shuffled-reward flies each run the full train
+    half.
+  - The zero-reward fly leaves the weights bit-identical (an L3 invariant),
+    so its 15 state trials cover both halves. The L3 test that proves the
+    invariant guards this shortcut.
+  - The frozen fly, buy & hold, momentum and the random baselines do not use
+    the learning domain.
+  - In total 6 × 4,368 + 7 × 15 ≈ **26,300 trials**.
+- **Total.**
+  - Sequential through the service: 26,300 × 1.4 s ≈ **10 h** (upper bound
+    26,300 × 3.3 s ≈ 24 h).
+  - The 6 runs are independent. As 6 parallel processes (about 1 GB each),
+    one run takes 4,383 × 1.4 s ≈ **1.7 h** of wall time (upper bound 4 h),
+    which fits one night.
+
+**Keeping the gate fast.**
+- **Gate (L6 sprint):**
+  - fake-client tests of the protocol: no look-ahead, reward before trial t+1,
+    15-state mapping, test-half caching;
+  - one **reduced real-brain run**: the first 24 train hours of the learning
+    fly plus the 15 cached test states, about 39 trials ≈ **1 min** (upper bound 2–3 min). It
+    asserts that it completes, that weights change only on rewarded trials,
+    and that a replay is identical.
+- **Overnight, outside the gate:**
+  - the full walk-forward with all controls, as a separate script
+    (`scripts/l6_walk_forward.py`, one process per run, resumable from
+    per-run checkpoints under `data/learning/trader/<run-id>/`);
+  - it writes `modules/learning/experiments/trader-v1/summary.json`;
+  - the gate only checks that this summary, if present, matches the
+    calibration fingerprint.
+- If the overnight budget is too tight, the first lever is a shorter settle
+  window (section 10). It needs a re-measurement of the 16 odours, because
+  the active-KC window would change.
+
+### 9.4 Calibration results (final, 2026-12-11): targets met
+
+**Status: L2 passed.** The section 9.1 targets (after decision 14) are met on
+the `mushroom_body` domain after decision 13 (fingerprint `81cf4032…`, 5,837
+neurons, 5,177 KCs). The calibration file
+`modules/learning/config/mb-calibration-v1.json` is written by
+`scripts/mb_calibration.py --write`. It is deterministic: the guarded test
+`FLYBRAIN_RUN_MB_CALIBRATION=1` reproduces it byte for byte (25 min with 12
+workers on the dev machine).
+
+**Method.** The same runner, seeds and grids as in the history below:
+- candidate seed 20261208, 32 candidates of 4–8 glomeruli;
+- A ∈ {2, 3, 5, 10, 20, 40, 100} mV/ms and D ∈ {20, 30, 40, 50, 60, 80} ms;
+- settle S = 50 ms;
+- a KC is active if it spikes at least once in D + S.
+
+The setting is chosen by most selected odours, then most odours in the band,
+then the gentlest drive. Per-odour factors were not needed.
+
+**Result.**
+- Selected setting: **A = 40 mV/ms, D = 80 ms (800 steps), S = 50 ms (500
+  steps)**. No per-odour amplitude factor (all 1.0).
+- 25 of the 32 candidates are in the band. The greedy selection under the
+  overlap limits stops at the aim of 16.
+- Overlap of the 16: mean Jaccard **0.084**, max **0.293** (limits 0.20 / 0.40).
+- No-drive control: 0 spikes in 1,000 steps. No unsafe status in any run of
+  the grid.
+- Part A (single glomeruli, diagnostic): best global setting 20 mV/ms for
+  50 ms, with 6 of 54 glomeruli in the band.
+- The 16 odours are the same odours, with the same KC sets, as in the
+  decision-13 diagnostic run. Only the triple target has gone.
+
+| Rank | Odour | Glomeruli | PNs | Active KCs | KC fraction | Max Jaccard to another odour |
+|---:|---|---|---:|---:|---:|---:|
+| 1 | odour-01 | DC3, VA7m, DL2d, DL5, VM4, VP1d | 30 | 177 | 3.42 % | 0.143 |
+| 2 | odour-03 | DP1l, VC2, VL2p, DM3, DL3 | 15 | 106 | 2.05 % | 0.095 |
+| 3 | odour-04 | DA1, VA3, DM6, VM5v | 31 | 181 | 3.50 % | 0.266 |
+| 4 | odour-07 | VC3, DL2v, VA4, VA7m, VA5, VM1, VM7v, VL1 | 40 | 367 | 7.09 % | 0.183 |
+| 5 | odour-08 | DM2, VA6, VM3, VM7v | 14 | 108 | 2.09 % | 0.124 |
+| 6 | odour-09 | VM5d, DA1, VM6, VA5, VC1, VM4, DA2 | 50 | 371 | 7.17 % | 0.183 |
+| 7 | odour-11 | DL1, VM6, VL2p, VA1v | 17 | 114 | 2.20 % | 0.104 |
+| 8 | odour-13 | VA3, VA1d, DC2, D, VA1v, VM7v, DA4l, DL4 | 37 | 351 | 6.78 % | 0.252 |
+| 9 | odour-14 | DP1l, VA3, VL2a, VC4, VA7l, DA4l | 17 | 213 | 4.11 % | 0.182 |
+| 10 | odour-15 | DA1, VA4, DC2, VM5v, VM4, DL4 | 34 | 166 | 3.21 % | 0.266 |
+| 11 | odour-16 | DA1, D, VA1v, VM7v, DM3, DA4l | 38 | 205 | 3.96 % | 0.252 |
+| 12 | odour-17 | DC1, DL1, VA6, VA1d, D, VM3, VM1 | 28 | 448 | 8.65 % | 0.293 |
+| 13 | odour-18 | DM2, VC3, VM7d, VC4 | 22 | 127 | 2.45 % | 0.124 |
+| 14 | odour-19 | VA4, VM3, DM5, V, VC1, DA2 | 26 | 142 | 2.74 % | 0.114 |
+| 15 | odour-22 | DP1m, DC1, D, VM7d, VM3, VA5, DA4m, VL1 | 29 | 404 | 7.80 % | 0.293 |
+| 16 | odour-23 | VM5d, VA4, DL2d, VM5v | 27 | 130 | 2.51 % | 0.133 |
+
+**Learning Trader states (decision 14),** stored as `trader_learning_states`
+in the calibration file. State index = 3 × return index + trend index, in the
+order of `Trader.Core.MarketToken`. Odour = rank state index + 1. The spare
+odour is odour-23 (rank 16).
+
+| State | Return token | Trend token | Odour |
+|---:|---|---|---|
+| 0 | ReturnStrongDown | TrendDown | odour-01 (rank 1) |
+| 1 | ReturnStrongDown | TrendFlat | odour-03 (rank 2) |
+| 2 | ReturnStrongDown | TrendUp | odour-04 (rank 3) |
+| 3 | ReturnDown | TrendDown | odour-07 (rank 4) |
+| 4 | ReturnDown | TrendFlat | odour-08 (rank 5) |
+| 5 | ReturnDown | TrendUp | odour-09 (rank 6) |
+| 6 | ReturnFlat | TrendDown | odour-11 (rank 7) |
+| 7 | ReturnFlat | TrendFlat | odour-13 (rank 8) |
+| 8 | ReturnFlat | TrendUp | odour-14 (rank 9) |
+| 9 | ReturnUp | TrendDown | odour-15 (rank 10) |
+| 10 | ReturnUp | TrendFlat | odour-16 (rank 11) |
+| 11 | ReturnUp | TrendUp | odour-17 (rank 12) |
+| 12 | ReturnStrongUp | TrendDown | odour-18 (rank 13) |
+| 13 | ReturnStrongUp | TrendFlat | odour-19 (rank 14) |
+| 14 | ReturnStrongUp | TrendUp | odour-22 (rank 15) |
+
+**Checks in the gate.**
+- `tests/python/test_mb_calibration.py`: schema and internal consistency of
+  the file, 15 distinct state odours, and token names equal to the C# enum.
+- `tests/python/real/test_mb_calibration_real.py`: re-measures all 16 odours
+  through the service. It checks the same KC sets, the band, the overlaps,
+  no unsafe status, identical replay, a silent no-drive control and the
+  15-state table.
+- .NET real-brain tests: the odour endpoint serves the file and the EXPLORE
+  "Calibrated odour" preset runs with the calibrated drive.
+
+#### History: after decision 13, before decision 14 (2026-12-09): triple target not met
+
+Kept because decision 14 asks for it. Three odours driven together (the
+Trader-hour encoding of decision 7) were a stop condition then. KC recruitment
+is strongly supra-linear: each odour activates 3–4 % of KCs, three together
+activate 33–86 %. Decision 14 resolved this: one odour per hour.
+
+**Status then: L2 blocked.** On the decision-13 domain, 16 odours meet the band and
+both overlap limits, so the go criterion (≥ 10 odours) is met. But the owner's L2
+instruction also requires three odours driven together (one Trader hour,
+decision 7) to activate ≤ 20 % of KCs, and **no measured triple meets it** at
+the selected setting. `modules/learning/config/mb-calibration-v1.json` is
+therefore not written, the calibrated-odour endpoint answers
+`503 CALIBRATION_NOT_READY`, and the EXPLORE preset entry is not added. No
+target was loosened.
+
+**Method.** Same runner, seeds and grids as before (section "History" below):
+candidate seed 20261208, triple seed 20261209, A ∈ {2, 3, 5, 10, 20, 40, 100}
+mV/ms, D ∈ {20, 30, 40, 50, 60, 80} ms, settle 50 ms. Domain fingerprint
+`81cf4032…` (5,837 neurons, 5,177 KCs). Triples are driven by the union of the
+three odours' PNs for the selected drive duration, then the settle period. Two
+sets are measured: all 30 Trader token triples (odours 1–5 × 6–8 × 9–10,
+section 3) and all 560 triples of the 16 selected odours. Result file:
+`calibration/mb-calibration-v1.decision13.diagnostic.json` (reproduced byte for
+byte by `FLYBRAIN_RUN_MB_CALIBRATION=1`, about 35 min with 12 workers).
+
+**Results.**
+- No-drive control: 0 spikes. No run hit a safety stop, triples included.
+- Part A (single glomeruli, diagnostic): best global setting 20 mV/ms for 50 ms,
+  6 of 54 glomeruli in the band (6 with a per-glomerulus amplitude).
+- Part B: 16 odours selected without per-odour factors. Selected setting:
+  40 mV/ms, 80 ms, which has the most odours in the band (25). Mean / max
+  Jaccard of the selected odours: **0.084 / 0.293** (limits 0.20 / 0.40).
+- Triples at the selected setting:
+
+  | Set | Count | Within 20 % | Min | Median | Max |
+  |---|---:|---:|---:|---:|---:|
+  | Trader token triples | 30 | 0 | 55.5 % | 73.1 % | 82.7 % |
+  | All triples of the 16 odours | 560 | 0 | 33.3 % | 79.6 % | 86.5 % |
+
+**Check over the whole grid (exploration, not committed).** Choosing the
+setting differently does not fix the triples. A scratch script measured the
+30 Trader triples at every grid setting that selects ≥ 10 odours (same
+candidates, same selection rule):
+
+| Setting | Selected | Single odour median / max | Trader triples within 20 % | Triple min / median / max |
+|---|---:|---|---:|---|
+| 20 mV/ms, 40 ms | 13 | 3.5 % / 7.8 % | 0 | 23.9 / 66.9 / 78.5 % |
+| 20 mV/ms, 50 ms | 16 | 2.9 % / 9.7 % | 0 | 59.1 / 76.2 / 79.5 % |
+| 20 mV/ms, 60 ms | 16 | 3.0 % / 6.0 % | 0 | 66.0 / 78.6 / 80.3 % |
+| 20 mV/ms, 80 ms | 16 | 3.3 % / 6.4 % | 0 | 59.1 / 79.1 / 82.2 % |
+| 40 mV/ms, 30 ms | 14 | 3.0 % / 7.9 % | 0 | 30.7 / 62.4 / 77.6 % |
+| 40 mV/ms, 40 ms | 16 | 3.3 % / 6.4 % | 0 | 28.8 / 63.2 / 79.1 % |
+| 40 mV/ms, 50 ms | 16 | 3.7 % / 7.1 % | 0 | 43.6 / 71.8 / 80.2 % |
+| 40 mV/ms, 60 ms | 16 | 4.0 % / 7.9 % | 0 | 55.3 / 78.3 / 81.8 % |
+| 40 mV/ms, 80 ms (selected) | 16 | 3.5 % / 8.7 % | 0 | 55.5 / 73.1 / 82.7 % |
+| 100 mV/ms, 30 ms | 16 | 3.2 % / 9.6 % | 2 | 15.4 / 64.9 / 74.3 % |
+| 100 mV/ms, 40 ms | 16 | 3.8 % / 7.1 % | 0 | 37.3 / 68.8 / 79.7 % |
+| 100 mV/ms, 50 ms | 16 | 3.6 % / 8.4 % | 0 | 33.5 / 65.7 / 78.6 % |
+| 100 mV/ms, 60 ms | 16 | 3.7 % / 9.4 % | 0 | 49.2 / 69.6 / 81.5 % |
+| 100 mV/ms, 80 ms | 16 | 3.8 % / 9.9 % | 0 | 61.1 / 79.3 / 83.6 % |
+
+Settings with A ≤ 10 mV/ms select at most 9 odours. All 14 settings stayed
+safe.
+
+**Cause.** KC recruitment is strongly supralinear. Three odours that each
+activate about 3–4 % of KCs together activate 60–80 %. Their summed PN input
+pushes many KCs over threshold, and recurrent excitation within the domain
+spreads it further. Decision 13 removed the shared population of a single
+odour. It does not give the domain enough inhibition to keep a mixture sparse:
+only confident APL rows stay, and these inhibit too little at mixture drive.
+
+**Options for the owner (each needs a decision; none is applied).**
+1. **Drive the three tokens at a reduced amplitude** (for example A/3 per
+   odour, or a mixture amplitude calibrated to the 20 % target). This is an
+   encoding choice; the domain is unchanged. It needs a measurement before it
+   is adopted.
+2. **Present the three tokens one after another** instead of together, so each
+   trial stays in the single-odour band. This reverses decision 7 (three
+   times the trial cost).
+3. **Accept a weaker triple target** or drop it as a gate criterion (section
+   9.1 lists it as "reported, not a gate criterion"; the L2 instruction made it
+   a stop condition).
+4. Graph changes (an APL gain, removing KC→KC rows) remain unapproved.
+
+Recommendation: option 1 first. It touches neither the domain nor the
+targets, and it can be measured with the existing runner.
+
+#### History: calibration before decision 13 (2026-12-08)
+
+The domain at the time still signed the unconfident APL rows +1. Kept as history
+(owner decision 13: keep the full variant table).
+
+
+**Status: L2 blocked.** No odour set meets the section 9.1 targets with the
+approved knobs. The fallbacks that would change the domain graph are not
+approved (decision 12), so this section reports the numbers and a
+recommendation. No result was loosened.
+
+**Method.**
+- Runner: `scripts/mb_calibration.py`. It drives stimuli through the shared
+  engine seam (`advance_dynamic_state`), applies the service's safety policy
+  (`evaluate_safety`) every step, and uses the unchanged `mushroom_body` domain.
+- Measurement: a KC is active if it spikes at least once in the drive + settle
+  window. Settle S = 50 ms.
+- Grid:
+  - amplitude A ∈ {2, 3, 5, 10, 20, 40, 100} mV/ms;
+  - drive duration D ∈ {20, 30, 40, 50, 60, 80} ms;
+  - per-odour amplitude factors {0.5 … 2.0}, tried at the three best settings
+    because fewer than 10 odours qualified.
+- Candidates: 32 odours with k = 4–8 glomeruli each, candidate seed 20261208.
+- The run is deterministic. The guarded test `FLYBRAIN_RUN_MB_CALIBRATION=1`
+  reproduces the result file byte for byte.
+- Result file:
+  `docs/project/tasks/0011_VIEWER-AND-LEARNING/calibration/mb-calibration-v1.diagnostic.json`.
+  It contains the domain fingerprint, grids, seeds, all 32 candidates, the
+  Part A table and the Part B grid. A run that misses the targets never writes
+  `modules/learning/config/mb-calibration-v1.json`.
+- Run time on the dev machine: 6–21 min with 12 worker processes.
+- No-drive control: 0 spikes. No run in the grid hit a safety stop.
+
+**Part A: single glomeruli (diagnostic).**
+- Best global setting: 100 mV/ms for 30 ms. 21 of 54 glomeruli land in the
+  2–10 % band.
+- With a per-glomerulus amplitude (diagnostic only), 28 of 54 do.
+- Their active KC sets overlap strongly: among the 21, the median pairwise
+  Jaccard is 0.53 and the maximum 0.91. Only 2 can be selected under the
+  overlap limits.
+
+**Part B: odour channels (decision 12).**
+- KC recruitment is close to all-or-none. An odour stays near 0 % until a
+  threshold and then jumps to about 8–12 %, rising quickly with more drive.
+- The best fixed-grid settings put 11–13 of the 32 odours in the band:
+
+  | Setting | Odours in band |
+  |---|---:|
+  | 5 mV/ms, 20 ms | 13 |
+  | 2 mV/ms, 30 ms | 12 |
+  | 3 mV/ms, 20 ms | 11 |
+
+- With per-odour factors, 18 are in the band, at 2 mV/ms for 60 ms.
+- The binding constraint is **overlap**. The in-band odours activate nearly
+  the same KCs:
+  - median pairwise Jaccard 0.78–0.88 and maximum 0.92–0.97 (limits: mean ≤ 0.20, max ≤ 0.40);
+  - between 20 and 219 KCs are active for every in-band odour;
+  - the union of all active KCs is only 523–667 KCs, about 75 % of them KCγ.
+- Greedy selection under the overlap limits keeps **2 odours** (odour-02:
+  VA6, VM3, V, DC4, 2.2 %; odour-21: VA7m, VL2p, V, VP1d, 5.5 %; Jaccard 0.17).
+  The minimum is 10, so the 3-odour combinations were not measured.
+
+**Cause.** The activity is a shared KC population, not an odour-specific code.
+Read-only checks on in-memory copies of the matrix were made in a scratch
+folder and not committed; the domain was unchanged. They point at the APL→KC
+rows that the transmitter policy signs +1 by fallback:
+- 6,702 of 24,693 APL→KC rows (27 %) are not confidently GABA or ACh, so
+  they get the fallback sign +1.
+- This leaves 854 APL→KC pairs net **excitatory** (section 2.4).
+- APL fires for every odour, so it excites the same KCs every time.
+
+| Variant (the 32 odours, best settings tried) | Odours in band | Selected | Mean / max Jaccard of the selected | Median KC fraction |
+|---|---:|---:|---|---:|
+| Domain as approved | 11–13 (18 with factors) | 2 | 0.17 / 0.17 | 7–10 % |
+| Without KC→KC rows | 5–30 | 1 | — (median of in-band 0.62–0.79) | 5–12 % |
+| Without KC→KC and MBON→KC rows | 18–31 | 1 | — (median of in-band 0.40–0.76) | 3–8 % |
+| All APL rows signed −1 | 0–2 | 2 | 0.02 / 0.02 | 0.1–0.7 % |
+| Net-excitatory APL→KC pairs removed | 16–22 | **16** | median / max of the in-band odours: 0.07–0.13 / 0.28–0.37 | 3–8 % |
+| **APL rows without a confident transmitter excluded (7,337 rows)** | 19–22 | **16** | **0.085 / 0.234** (20 mV/ms, 50 ms); 0.081 / 0.268 (100 mV/ms, 40 ms) | 2–3 % |
+
+Without APL excitation, every variant kept the no-drive control silent and
+had no unsafe status. Removing KC→KC or MBON→KC rows (the fallbacks named in
+section 10) does **not** fix the overlap.
+
+**Recommendation (needs an owner decision).** In the `mushroom_body` domain
+only, **exclude APL output rows that have no confident transmitter
+prediction**, instead of giving them the excitatory fallback sign.
+
+Why:
+- APL is GABAergic and inhibits KCs (Lin et al. 2014).
+- The existing policy already signs only confident GABA/ACh rows. Leaving out
+  the unconfident rows of a neuron known to be inhibitory is the narrowest
+  change that removes the artefact.
+- It is a domain-construction choice, like decision 1. It leaves LIF,
+  propagation, safety and the other domains alone.
+- It changes the mushroom-body golden counts (7,337 fewer propagated rows) and
+  the domain fingerprint.
+
+With it, 16 odours meet the band and both overlap limits. L2 would then rerun
+the full calibration, including the 3-odour check. An alternative is to remove
+only the net-excitatory APL→KC pairs (also 16 odours); it is less principled,
+because it acts on pairs rather than on the transmitter evidence of rows.
+
 ## 10. Risks and go/no-go points
 
 | Point | Failure | What we do |
 |---|---|---|
 | L1 domain | Counts differ from section 2, preflight fails, or frozen fingerprints change | Stop and report. Frozen-fingerprint changes are never accepted. |
-| **L2 calibration (go/no-go 1)** | Fewer than 10 channels meet the band and overlap limits | Stop and report with the measured fractions. Options to put to the owner (each a new modelling assumption needing a spec amendment): (a) remove KC→KC and MBON→KC rows (the pilot gives 0.15–7.7 %); (b) an APL→KC gain factor; (c) raise the confidence policy for APL rows only; (d) accept fewer channels and drop L6. Never adjust silently. |
+| **L2 calibration (go/no-go 1)** | Fewer than 15 odour channels meet the band and overlap limits (10 before decision 14). **Passed 2026-12-10: 16 odours** (section 9.4). | Stop and report with the measured fractions; the fallbacks below are **not approved** (decision 12). Options to put to the owner (each a new modelling assumption needing a spec amendment): (a) remove KC→KC and MBON→KC rows (the pilot gives 0.15–7.7 %); (b) an APL→KC gain factor; (c) raise the confidence policy for APL rows only; (d) accept fewer channels and drop L6. Never adjust silently. |
 | L3 engine | Plasticity-off or zero-reward state not bit-identical; replay not deterministic | Stop; fix before L4. |
 | **L5 learning (go/no-go 2)** | Pass criteria in 9.2 not met | Report the negative result in the module and the status file. L6/L7 do not start. At most one amendment round: new τe/η chosen **only** on pilot seeds 1001+, written into this spec, then a fresh evaluation on seeds 1–12. A second failure ends Track L with a written negative result. |
 | L6 | Negative result | Reported as such; no parameter search on the test half. |
-| Performance | Trials slower than ≈ 3 s | Shorter settle window; L6 test half cached by token state (weights frozen). |
+| Performance | Trials slower than ≈ 3 s | Shorter settle window; L6 test half cached by state (weights frozen; 15 trials per run). L6 budget and the gate/overnight split: section 9.3, "Compute estimate". |
+| L6 state coverage | Some of the 15 states are rare in the train half (for example strong moves against the trend), so their odours get few rewards | Report trials per state for the train half; a state with fewer than 20 train trials is listed in the L6 result. No re-binning on test data. |
+| Triple encoding (history) | Three odours together activate 33–86 % of KCs (section 9.4) | Not used: one odour per hour (decision 14). Re-opening it needs a new owner decision. |
 
 ## 11. Decisions needed from the owner
 
@@ -749,6 +1131,8 @@ but not required.
 7. **Trader hour = three channels driven together** (one trial per hour)
    instead of three sequential tokens. *Recommended: together.* It is one
    trial per decision, three times cheaper, and closer to an odour mixture.
+   *(Superseded for learning mode by decision 14, 2026-12-10: one odour per
+   hour, 15 states.)*
 8. **Trader reward:** `clip(pos · R_{t+1} / (2σ24), −1, 1)` every hour, with
    eligibility kept until the next-hour reward. *Recommended: yes.*
    Alternative: reward only on trade hours. (Clarified by the owner below:
@@ -777,6 +1161,68 @@ Consequences recorded in this document:
 - Section 9.3 (L6 reward) is amended: `r_t = clip(R_{t+1} / (2σ24_t), −1, 1)`,
   with no position factor, applied before trial t+1.
 - The L3 engine pre-approval is in ADR 0003.
+
+### Owner decision 12, 2026-12-08
+
+Recorded verbatim:
+
+- An "odour" input channel is a fixed combination of several glomerulus groups (k glomeruli, chosen deterministically with a
+  recorded seed, k in 4-8), not a single glomerulus. Single-glomerulus channels stay available (EXPLORE, diagnostics).
+- Trader tokens (L6) and Conditioning odours A/B (L5) map to these odour channels. Update the spec sections 3, 7 and 9 accordingly.
+- The spec fallbacks (removing KC->KC or MBON->KC edges, APL gain, any change to the domain graph) are NOT approved yet:
+  if calibration cannot reach the targets, stop and report the numbers with a recommendation.
+
+Consequences: sections 3 (odour channels, module mapping), 7 (readout wording)
+and 9 (9.1 targets and knobs, 9.2 trial, 9.3 token encoding) are updated.
+Section 10's L2 fallbacks need a new owner decision.
+
+### Owner decision 13, 2026-12-08
+
+Recorded verbatim:
+
+- In the mushroom_body domain only, APL output rows without a confident transmitter prediction are excluded from fast
+  propagation (not given the excitatory fallback sign). Confident GABA/ACh APL rows keep the existing policy.
+- This is a calibration/domain-construction choice made because the fallback-signed rows produced a shared, non odour-specific
+  KC population. It is not a biological claim. Keep the full variant table from section 9.4 in the spec, and state as a known
+  limitation that signing all APL rows -1 (closest to "APL is GABAergic") was too sparse at the tested drives (0-2 odours in band).
+- The net-excitatory-pair variant and the KC->KC / MBON->KC removals are not adopted.
+
+Consequences:
+
+- Section 2.2: the `mushroom_body` matrix also leaves out the 7,337 APL output
+  rows without a confident prediction (6,702 onto KCs, 635 onto other domain
+  neurons). The rule sits next to decision 1 in `scripts/mushroom_body_domain.py`;
+  the domain summary records the count and the reason. The mushroom-body golden
+  file and the domain fingerprint change; the Topo/Trader goldens and the
+  `reference`/`whole` domains do not.
+- Section 4: the known limitation is updated.
+- Section 9.4: the calibration is rerun on the new domain ("Calibration results
+  (after decision 13)"); the earlier diagnostic results stay as history.
+
+### Owner decision 14, 2026-12-10
+
+Recorded verbatim:
+
+- In the learning Trader (L6), one market hour is presented as ONE calibrated odour, not as three odours together.
+  The learning state is (return token, trend token) = 5 x 3 = 15 states, each mapped deterministically to one of the 16
+  calibrated odours (documented order; the 16th odour is spare). The volatility token is not used in learning mode.
+  This supersedes decision 7 for learning mode. The frozen Trader (30 states, golden fingerprint) is unchanged.
+- Consequently the 3-odour combined-fraction target is no longer an L2 stop condition. Keep the triple measurements in
+  section 9.4 as history with the reason (KC recruitment is strongly supra-linear: 3-4 % per odour, 33-86 % for triples).
+- Conditioning (L5) uses odours from the same calibrated set; A and B per seed are drawn from the 16 odours.
+
+Consequences:
+
+- Section 3: the learning Trader's 15 states and their order; the frozen
+  Trader is unchanged.
+- Section 7: one trial per hour on the state's odour.
+- Section 9.1: the triple target is removed; the go minimum is 15 odours (one
+  per state).
+- Section 9.2: A and B are drawn from the 16 odours.
+- Section 9.3: token encoding, compute estimate and gate split.
+- Section 9.4: final results with the 15-state table; the triple measurements
+  are history.
+- Section 10: L2 passed; new state-coverage risk.
 
 ## 12. Sources (checked 2026-12-08)
 

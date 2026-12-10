@@ -13,7 +13,7 @@ from brain_service import API_VERSION, SERVICE_VERSION
 from brain_service.config import ServiceConfig, load_service_config
 from brain_service.errors import ServiceError
 from brain_service.runtime import BrainRuntime
-from brain_service.schemas import BatchReadoutRequest, BatchReadoutResponse, BrainInfoResponse, CreateSessionRequest, HopsRequest, HopsResponse, MushroomBodyChannelsResponse, MushroomBodyDomainResponse, ServiceLimitsInfo, CreateSessionResponse, ErrorEnvelope, LiveResponse, NeuronDiagnosticResponse, ReadyResponse, ResetResponse, SessionResponse, SessionLayoutResponse, SessionRootsResponse, StateResponse, StepRequest, StepResponse
+from brain_service.schemas import CalibratedOdour, BatchReadoutRequest, BatchReadoutResponse, BrainInfoResponse, CreateSessionRequest, HopsRequest, HopsResponse, MushroomBodyChannelsResponse, MushroomBodyDomainResponse, MushroomBodyOdoursResponse, ServiceLimitsInfo, CreateSessionResponse, ErrorEnvelope, LiveResponse, NeuronDiagnosticResponse, ReadyResponse, ResetResponse, SessionResponse, SessionLayoutResponse, SessionRootsResponse, StateResponse, StepRequest, StepResponse
 from brain_service.sessions import SessionManager
 
 
@@ -67,6 +67,18 @@ def create_app(*, config: ServiceConfig | None = None, runtime: BrainRuntime | N
         built = active_runtime.mushroom_body().mushroom_body
         memory = active_runtime.preparation_memory.get("mushroom_body", {})
         return {"domain": "mushroom_body", "rule_version": built.summary["rule_version"], "required_transmitter_mode": "transmitter", "summary": built.summary, "compartments": built.compartments, "preparation_seconds": built.timings["total_seconds"], "preflight_required_bytes": built.resource_estimate.required_bytes, **memory, "note": "Structural metadata from FlyWire v783 annotations and connectivity; compartments are derived from DAN->MBON synapses (learning spec section 5)."}
+
+    @app.get("/api/v1/brain/domains/mushroom_body/odours", response_model=MushroomBodyOdoursResponse, responses={409: {"model": ErrorEnvelope}, 503: {"model": ErrorEnvelope}})
+    def mushroom_body_odours() -> MushroomBodyOdoursResponse:
+        """Read-only calibrated odour channels (sprint L2 artifact), served only when it matches the prepared domain."""
+        prepared, artifact, fingerprint = active_runtime.mushroom_body_calibration()
+        selected = artifact["selected"]
+        fields = CalibratedOdour.model_fields
+        return {"domain": "mushroom_body", "rule_version": prepared.mushroom_body.summary["rule_version"], "domain_fingerprint": fingerprint,
+                "calibration_artifact": "modules/learning/config/mb-calibration-v1.json", "drive_ms": selected["drive_ms"], "drive_steps": selected["drive_steps"],
+                "settle_steps": selected["settle_steps"], "mean_jaccard": selected["mean_jaccard"], "max_jaccard": selected["max_jaccard"],
+                "odour_count": len(artifact["odours"]), "odours": [{key: odour[key] for key in fields} for odour in artifact["odours"]],
+                "note": "Calibrated odour channels: fixed combinations of 4-8 glomeruli (owner decision 12), not real odours. Values come from a calibration of a simplified model on structural connectivity (learning spec 9.4)."}
 
     @app.get("/api/v1/brain/domains/mushroom_body/channels", response_model=MushroomBodyChannelsResponse, responses={503: {"model": ErrorEnvelope}})
     def mushroom_body_channels() -> MushroomBodyChannelsResponse:

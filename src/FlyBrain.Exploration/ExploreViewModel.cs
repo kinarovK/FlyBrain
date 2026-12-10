@@ -23,7 +23,7 @@ public sealed class ExploreViewModel : ObservableObject, IBrainActivitySource, I
     public const string MushroomBodyNote =
         "Mushroom body: 5,837 neurons (229 projection neurons in 54 glomerulus channels, 5,177 Kenyon cells, MBONs, DANs, APL, DPM), " +
         "transmitter mode only. The first session prepares the domain (about 10 s). DAN and DPM outputs are not fast currents in this domain " +
-        "(learning spec decision 1). No learning yet: weights are fixed.";
+        "(learning spec decision 1), nor are APL outputs without a confident transmitter prediction (decision 13). No learning yet: weights are fixed.";
 
     private readonly ExplorationSession _session;
     private readonly ExplorationDefaults _defaults;
@@ -31,7 +31,7 @@ public sealed class ExploreViewModel : ObservableObject, IBrainActivitySource, I
     private CancellationTokenSource? _cancellation;
     private ExplorationPreset? _selectedPreset;
     private string _domain = "reference";
-    private string _rootIdText = string.Empty, _token = "North", _cellType = "ORN_DA1", _glomerulus = "DA1";
+    private string _rootIdText = string.Empty, _token = "North", _cellType = "ORN_DA1", _glomerulus = "DA1", _odour = "1";
     private double _amplitude = 100;
     private int _pulseSteps = 1, _repetitions = 1, _gapSteps, _settleSteps = 22;
     private string _status = "Choose a preset and press RUN. The sandbox uses its own brain session.";
@@ -84,6 +84,7 @@ public sealed class ExploreViewModel : ObservableObject, IBrainActivitySource, I
             Token = value.Token ?? Token;
             CellType = value.CellType ?? CellType;
             Glomerulus = value.Glomerulus ?? Glomerulus;
+            Odour = value.Odour ?? Odour;
             if (value.Domain is not null)
             {
                 Domain = value.Domain;
@@ -99,6 +100,7 @@ public sealed class ExploreViewModel : ObservableObject, IBrainActivitySource, I
             Raise(nameof(IsTopoToken));
             Raise(nameof(IsCellType));
             Raise(nameof(IsGlomerulusChannel));
+            Raise(nameof(IsCalibratedOdour));
             Raise(nameof(PresetDescription));
         }
     }
@@ -112,6 +114,8 @@ public sealed class ExploreViewModel : ObservableObject, IBrainActivitySource, I
     public bool IsCellType => Kind == ExplorationKinds.CellType;
 
     public bool IsGlomerulusChannel => Kind == ExplorationKinds.GlomerulusChannel;
+
+    public bool IsCalibratedOdour => Kind == ExplorationKinds.CalibratedOdour;
 
     public string PresetDescription => _selectedPreset?.Description ?? string.Empty;
 
@@ -141,6 +145,9 @@ public sealed class ExploreViewModel : ObservableObject, IBrainActivitySource, I
 
     /// <summary>Glomerulus of a glomerulus-channel preset (for example "DA1"; channel list from the service).</summary>
     public string Glomerulus { get => _glomerulus; set { if (Set(ref _glomerulus, value ?? string.Empty)) { Revalidate(); } } }
+
+    /// <summary>Calibrated odour id ("odour-07") or rank ("1") of a calibrated-odour preset (list from the service).</summary>
+    public string Odour { get => _odour; set { if (Set(ref _odour, value ?? string.Empty)) { Revalidate(); } } }
 
     public double Amplitude { get => _amplitude; set { if (Set(ref _amplitude, value)) { Revalidate(); } } }
 
@@ -212,6 +219,7 @@ public sealed class ExploreViewModel : ObservableObject, IBrainActivitySource, I
             Token = Token,
             CellType = CellType,
             Glomerulus = Glomerulus,
+            Odour = Odour,
             Amplitude = Amplitude,
             PulseSteps = PulseSteps,
             Repetitions = Repetitions,
@@ -242,6 +250,17 @@ public sealed class ExploreViewModel : ObservableObject, IBrainActivitySource, I
             }
 
             await _session.EnsureSessionAsync(Domain, progress, _cancellation.Token);
+            if (preset.Kind == ExplorationKinds.CalibratedOdour)
+            {
+                // The calibrated drive replaces the edited values; show what is run.
+                preset = _session.Effective(preset);
+                Amplitude = preset.Amplitude;
+                PulseSteps = preset.PulseSteps;
+                Repetitions = preset.Repetitions;
+                GapSteps = preset.GapSteps;
+                SettleSteps = preset.SettleSteps;
+            }
+
             var plan = ExplorationPlan.Create(preset, Domain, _session.ResolveStimulusRoots(preset), _defaults);
             var problems = ExplorationValidator.Validate(plan, _session.Limits);
             Validation = string.Join("\n", problems);

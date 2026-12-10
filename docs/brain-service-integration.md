@@ -278,6 +278,7 @@ Graph:
 |---|---|
 | `GET /api/v1/brain/domains/mushroom_body` | Counts (`summary`), the 35 compartments (MBON cell type, DAN→MBON synapse shares, label `PAM`/`PPL1`/`mixed`), preparation seconds, preflight estimate and the service working set around preparation. |
 | `GET /api/v1/brain/domains/mushroom_body/channels` | The 54 glomerulus channels, ordered by PN→KC synapses (descending) then glomerulus name: `channel_id` (`glom-<glomerulus>`), `rank`, `glomerulus`, `pn_cell_types`, `root_ids`, `pn_kc_synapses`, `kcs_contacted`. |
+| `GET /api/v1/brain/domains/mushroom_body/odours` | The calibrated odour channels of sprint L2 (`modules/learning/config/mb-calibration-v1.json`, read-only): `domain_fingerprint`, `drive_steps`, `settle_steps`, mean/max Jaccard, and per odour `odour_id`, `rank`, `glomeruli`, `channel_ids`, `pn_root_ids`, `amplitude_mV_per_ms` (global amplitude × `amplitude_factor`), `kc_fraction`, `kc_active`. Served only when the artifact meets its targets and its domain fingerprint equals the prepared domain's: otherwise `409 CALIBRATION_MISMATCH`; without the file `503 CALIBRATION_NOT_READY`. |
 
 Stimulate a channel by sending the same amplitude to all of its `root_ids`
 through the usual `/step`; the step contract is unchanged. Weights are fixed:

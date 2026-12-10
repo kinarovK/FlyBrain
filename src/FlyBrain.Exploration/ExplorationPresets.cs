@@ -13,7 +13,13 @@ public static class ExplorationKinds
     /// <summary>All PN roots of one glomerulus channel of the mushroom_body domain (task 0011 L1).</summary>
     public const string GlomerulusChannel = "glomerulus_channel";
 
-    public static IReadOnlyList<string> All { get; } = [SingleRoot, TopoToken, CellType, GlomerulusChannel];
+    /// <summary>
+    /// One calibrated odour of the mushroom_body domain (task 0011 L2): its PN roots driven together with the
+    /// calibrated amplitude, drive and settle steps from GET /api/v1/brain/domains/mushroom_body/odours.
+    /// </summary>
+    public const string CalibratedOdour = "calibrated_odour";
+
+    public static IReadOnlyList<string> All { get; } = [SingleRoot, TopoToken, CellType, GlomerulusChannel, CalibratedOdour];
 }
 
 /// <summary>Execution modes the sandbox can run in.</summary>
@@ -42,6 +48,9 @@ public sealed record ExplorationPreset
     [JsonPropertyName("token")] public string? Token { get; init; }
     [JsonPropertyName("cell_type")] public string? CellType { get; init; }
     [JsonPropertyName("glomerulus")] public string? Glomerulus { get; init; }
+
+    /// <summary>Calibrated odour id ("odour-07") or 1-based rank ("1") of a calibrated-odour preset.</summary>
+    [JsonPropertyName("odour")] public string? Odour { get; init; }
 
     /// <summary>Domain the preset is meant for (selected with the preset), or null for any.</summary>
     [JsonPropertyName("domain")] public string? Domain { get; init; }

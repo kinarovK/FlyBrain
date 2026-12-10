@@ -178,6 +178,11 @@
                     <TextBox x:Name="ExploreGlomerulusBox" Width="80" Text="{Binding Glomerulus, UpdateSourceTrigger=PropertyChanged}"/>
                     <TextBlock Text="(54 channels: DP1m, DM1, DC1, VM5d, DM2, DA1, ...)" Foreground="#8EA1B6" FontSize="11" VerticalAlignment="Center" Margin="6,0,0,0"/>
                   </WrapPanel>
+                  <WrapPanel Margin="0,4,0,0" Visibility="{Binding IsCalibratedOdour, Converter={StaticResource BoolToVisibility}}">
+                    <TextBlock Text="Odour" Foreground="#AAB7C5" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                    <TextBox x:Name="ExploreOdourBox" Width="80" Text="{Binding Odour, UpdateSourceTrigger=PropertyChanged}"/>
+                    <TextBlock Text="(rank 1-N or id, e.g. odour-07; runs with the calibrated amplitude and steps)" Foreground="#8EA1B6" FontSize="11" VerticalAlignment="Center" Margin="6,0,0,0"/>
+                  </WrapPanel>
                   <WrapPanel Margin="0,4,0,0">
                     <TextBlock Text="mV/ms" Foreground="#AAB7C5" VerticalAlignment="Center" Margin="0,0,4,0"/>
                     <TextBox Width="48" Text="{Binding Amplitude, UpdateSourceTrigger=PropertyChanged}"/>

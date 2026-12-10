@@ -23,6 +23,7 @@ from scripts.neural_dynamics import ANNOTATION_FIELDS
 from scripts.whole_brain_scaling import load_whole_config
 
 GABA, ACH, DA = 0, 1, 5
+NONE = -1  # no confident transmitter prediction (every column below the 0.7 threshold)
 
 # root id: (cell_class, cell_sub_class, cell_type, top_nt). Root ids are ascending in this list.
 NEURONS = {
@@ -54,6 +55,9 @@ EDGES = [
     (201, 501, 10, ACH), (202, 501, 10, ACH), (501, 201, 15, GABA), (501, 202, 15, GABA), (501, 203, 15, GABA),
     (401, 301, 20, DA), (401, 302, 1, DA), (402, 302, 9, DA), (403, 303, 3, DA), (401, 201, 5, DA), (502, 202, 7, DA),
     (301, 401, 4, ACH), (900, 201, 50, ACH), (201, 900, 50, ACH),
+    # Owner decision 13: APL rows without a confident prediction (to a KC, next to its GABA row, and to an MBON) are not
+    # propagated; a confident ACh APL row is; an unconfident non-APL row keeps the fallback sign.
+    (501, 203, 6, NONE), (501, 301, 3, NONE), (501, 302, 4, ACH), (303, 201, 3, NONE),
 ]
 
 
@@ -70,7 +74,10 @@ def write_fixture(directory: Path) -> tuple[dict, dict]:
     index = {int(root): i for i, root in enumerate(roots)}
     transmitters = np.full((len(EDGES), 6), 0.02, dtype=np.float32)
     for row, (_, _, _, column) in enumerate(EDGES):
-        transmitters[row, column] = 0.9
+        if column == NONE:
+            transmitters[row, :2] = 0.45
+        else:
+            transmitters[row, column] = 0.9
     arrays = {
         "root_ids": roots,
         "edge_pre_index": np.array([index[e[0]] for e in EDGES], dtype=np.uint32),

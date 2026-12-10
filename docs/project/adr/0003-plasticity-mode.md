@@ -55,6 +55,21 @@ existing modes.
     in every existing mode) the engine produces bit-identical results, proven
     by equality tests and the unchanged golden fingerprints." Any L3 change
     that cannot meet this condition is stopped and reported.
+- **Owner decision 13 (2026-12-08): APL fallback rows in `mushroom_body`.**
+  Recorded verbatim:
+
+  - In the mushroom_body domain only, APL output rows without a confident transmitter prediction are excluded from fast
+    propagation (not given the excitatory fallback sign). Confident GABA/ACh APL rows keep the existing policy.
+  - This is a calibration/domain-construction choice made because the fallback-signed rows produced a shared, non odour-specific
+    KC population. It is not a biological claim. Keep the full variant table from section 9.4 in the spec, and state as a known
+    limitation that signing all APL rows -1 (closest to "APL is GABAergic") was too sparse at the tested drives (0-2 odours in band).
+  - The net-excitatory-pair variant and the KC->KC / MBON->KC removals are not adopted.
+
+  Like decision 1 (DAN/DPM output excluded), this is a construction rule of
+  the `mushroom_body` domain only (7,337 rows). It changes neither the
+  sign policy nor LIF, propagation or safety, and it leaves `reference`,
+  `whole` and the Topo/Trader golden fingerprints unchanged. The mushroom-body
+  golden counts were re-recorded once for it, in a separate commit.
 - **Learned weights are local state with provenance.**
   - They live under `data/learning/<module>/<run-id>/`, which is git-ignored.
   - Each run stores the weights, the domain fingerprint, rule and parameters,

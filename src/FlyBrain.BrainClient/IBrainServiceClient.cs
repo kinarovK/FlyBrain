@@ -56,6 +56,14 @@ public interface IBrainServiceClient
     Task<MushroomBodyChannels> GetMushroomBodyChannelsAsync(CancellationToken cancellationToken = default) =>
         throw new NotSupportedException("This brain client does not support mushroom-body channels.");
 
+    /// <summary>
+    /// Calibrated odour channels of the mushroom_body domain (read-only, task 0011 L2). The service answers
+    /// 503 CALIBRATION_NOT_READY without an artifact and 409 CALIBRATION_MISMATCH when it belongs to another domain.
+    /// Clients without support throw.
+    /// </summary>
+    Task<MushroomBodyOdours> GetMushroomBodyOdoursAsync(CancellationToken cancellationToken = default) =>
+        throw new NotSupportedException("This brain client does not support calibrated mushroom-body odours.");
+
     /// <summary>Counts, compartments and preparation cost of the mushroom_body domain (prepares it on first use).</summary>
     Task<MushroomBodyDomainInfo> GetMushroomBodyDomainAsync(CancellationToken cancellationToken = default) =>
         throw new NotSupportedException("This brain client does not support mushroom-body domain metadata.");

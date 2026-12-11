@@ -120,7 +120,7 @@ public sealed class LearningCalibration
         }
     }
 
-    internal static LearningCalibration Parse(byte[] bytes, string path)
+    public static LearningCalibration Parse(byte[] bytes, string path)
     {
         using var document = JsonDocument.Parse(bytes);
         var root = document.RootElement;

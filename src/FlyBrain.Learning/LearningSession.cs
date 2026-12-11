@@ -15,6 +15,15 @@ public sealed record LearningIdentity(
     int PlasticityConfigVersion,
     string PlasticityConfigSha256)
 {
+    /// <summary>The rule name of a frozen (plasticity-off) session's identity.</summary>
+    public const string FrozenRule = "none (plasticity off)";
+
+    /// <summary>The identity of a frozen session: domain and calibration only, no rule.</summary>
+    public static LearningIdentity Frozen(string domainFingerprint, string? calibrationFingerprint) =>
+        new(domainFingerprint, calibrationFingerprint, FrozenRule, new SortedDictionary<string, double>(StringComparer.Ordinal), 0, string.Empty);
+
+    public bool IsFrozen => Rule == FrozenRule;
+
     internal static LearningIdentity From(PlasticWeights weights) => new(
         weights.DomainFingerprint, weights.CalibrationFingerprint, weights.Rule,
         new SortedDictionary<string, double>(weights.Parameters, StringComparer.Ordinal), weights.PlasticityConfigVersion, weights.PlasticityConfigSha256);
@@ -77,7 +86,7 @@ public sealed class LearningSession : IBrainActivitySource, IAsyncDisposable
     private bool _hasSteps;
 
     private LearningSession(IBrainServiceClient client, string sessionId, LearningCalibration calibration, ValenceReadout readout, LearningIdentity identity,
-        double[] baselineMembrane, BrainServiceLimits limits, IActivityRecorder? recorder, PlasticWeights initialWeights)
+        double[] baselineMembrane, BrainServiceLimits limits, IActivityRecorder? recorder, PlasticWeights? initialWeights)
     {
         _client = client;
         SessionId = sessionId;
@@ -87,8 +96,9 @@ public sealed class LearningSession : IBrainActivitySource, IAsyncDisposable
         _baselineMembrane = baselineMembrane;
         _limits = limits;
         _recorder = recorder;
-        RewardCount = initialWeights.RewardCount;
-        ServiceTrialCount = initialWeights.TrialCount;
+        IsPlastic = initialWeights is not null;
+        RewardCount = initialWeights?.RewardCount ?? 0;
+        ServiceTrialCount = initialWeights?.TrialCount ?? 0;
         Roles = new BrainRoleSets([], readout.MbonRootIds, [], []);
     }
 
@@ -103,6 +113,9 @@ public sealed class LearningSession : IBrainActivitySource, IAsyncDisposable
     public ValenceReadout Readout { get; }
 
     public LearningIdentity Identity { get; }
+
+    /// <summary>False for a frozen session (<see cref="OpenFrozenAsync"/>): no plastic weights, no reward calls.</summary>
+    public bool IsPlastic { get; }
 
     /// <summary>Trials run by this object (the service's trial counter is <see cref="ServiceTrialCount"/>).</summary>
     public int TrialCount { get; private set; }
@@ -128,12 +141,34 @@ public sealed class LearningSession : IBrainActivitySource, IAsyncDisposable
     /// Creates a plastic mushroom_body session and checks that the service's domain and calibration fingerprints are
     /// the calibration's (otherwise <see cref="LearningFingerprintMismatchException"/>, and the session is deleted).
     /// </summary>
-    public static async Task<LearningSession> OpenAsync(
+    public static Task<LearningSession> OpenAsync(
         IBrainServiceClient client,
         LearningCalibration calibration,
         LearningOptions? options = null,
         IActivityRecorder? recorder = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default) =>
+        OpenCoreAsync(client, calibration, options, recorder, plastic: true, cancellationToken);
+
+    /// <summary>
+    /// Creates a frozen (plasticity-off) mushroom_body session that runs the same trials and readout (task 0011 L5
+    /// control). Its identity holds the domain fingerprint served with the calibrated odours and the calibration
+    /// checksum; reward and weight calls are refused.
+    /// </summary>
+    public static Task<LearningSession> OpenFrozenAsync(
+        IBrainServiceClient client,
+        LearningCalibration calibration,
+        LearningOptions? options = null,
+        IActivityRecorder? recorder = null,
+        CancellationToken cancellationToken = default) =>
+        OpenCoreAsync(client, calibration, options, recorder, plastic: false, cancellationToken);
+
+    private static async Task<LearningSession> OpenCoreAsync(
+        IBrainServiceClient client,
+        LearningCalibration calibration,
+        LearningOptions? options,
+        IActivityRecorder? recorder,
+        bool plastic,
+        CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(client);
         ArgumentNullException.ThrowIfNull(calibration);
@@ -151,19 +186,32 @@ public sealed class LearningSession : IBrainActivitySource, IAsyncDisposable
         {
             ExecutionMode = BrainExecutionMode.MushroomBody,
             TransmitterMode = BrainTransmitterMode.Transmitter,
-            Plasticity = true,
+            Plasticity = plastic ? true : null,
         }, cancellationToken);
         try
         {
-            if (!session.Plasticity)
+            if (session.Plasticity != plastic)
             {
-                throw new InvalidOperationException("The brain service created a frozen session; it is older than task 0011 L3.");
+                throw new InvalidOperationException(plastic
+                    ? "The brain service created a frozen session; it is older than task 0011 L3."
+                    : "The brain service created a plastic session where a frozen one was requested.");
             }
 
             var domain = await client.GetMushroomBodyDomainAsync(cancellationToken);
             var readout = new ValenceReadout(domain.Compartments, options);
-            var weights = await client.ExportPlasticWeightsAsync(session.SessionId, cancellationToken);
-            var identity = LearningIdentity.From(weights);
+            PlasticWeights? weights = null;
+            LearningIdentity identity;
+            if (plastic)
+            {
+                weights = await client.ExportPlasticWeightsAsync(session.SessionId, cancellationToken);
+                identity = LearningIdentity.From(weights);
+            }
+            else
+            {
+                var odours = await client.GetMushroomBodyOdoursAsync(cancellationToken);
+                identity = LearningIdentity.Frozen(odours.DomainFingerprint, calibration.Sha256);
+            }
+
             var mismatch = new List<string>();
             if (identity.DomainFingerprint != calibration.DomainFingerprint) mismatch.Add("domain_fingerprint");
             if (identity.CalibrationFingerprint != calibration.Sha256) mismatch.Add("calibration_fingerprint");
@@ -260,6 +308,7 @@ public sealed class LearningSession : IBrainActivitySource, IAsyncDisposable
     public async Task<BrainRewardResult> RewardAsync(double value, CancellationToken cancellationToken = default)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
+        RequirePlastic();
         var result = await _client.RewardAsync(SessionId, new BrainRewardRequest { Value = value }, cancellationToken);
         RewardCount = result.RewardCount;
         ServiceTrialCount = result.TrialCount;
@@ -270,6 +319,7 @@ public sealed class LearningSession : IBrainActivitySource, IAsyncDisposable
     public async Task<PlasticWeights> SnapshotAsync(CancellationToken cancellationToken = default)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
+        RequirePlastic();
         var weights = await _client.ExportPlasticWeightsAsync(SessionId, cancellationToken);
         RewardCount = weights.RewardCount;
         ServiceTrialCount = weights.TrialCount;
@@ -281,6 +331,7 @@ public sealed class LearningSession : IBrainActivitySource, IAsyncDisposable
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         ArgumentNullException.ThrowIfNull(weights);
+        RequirePlastic();
         var differences = Identity.Differences(LearningIdentity.From(weights));
         if (differences.Count > 0)
         {
@@ -297,6 +348,7 @@ public sealed class LearningSession : IBrainActivitySource, IAsyncDisposable
     public async Task<PlasticWeightsImportResult> ResetWeightsAsync(CancellationToken cancellationToken = default)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
+        RequirePlastic();
         var result = await _client.ResetPlasticWeightsAsync(SessionId, cancellationToken);
         RewardCount = result.RewardCount;
         ServiceTrialCount = result.TrialCount;
@@ -307,7 +359,21 @@ public sealed class LearningSession : IBrainActivitySource, IAsyncDisposable
     public Task<CompartmentWeights> GetCompartmentWeightsAsync(CancellationToken cancellationToken = default)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
+        if (!IsPlastic)
+        {
+            // Frozen: every weight is w0 (the overlay shows w/w0 = 1).
+            return Task.FromResult(new CompartmentWeights { SessionId = SessionId, WeightsSha256 = string.Empty, RewardCount = 0, TrialCount = ServiceTrialCount, Compartments = [] });
+        }
+
         return _client.GetCompartmentWeightsAsync(SessionId, cancellationToken);
+    }
+
+    private void RequirePlastic()
+    {
+        if (!IsPlastic)
+        {
+            throw new InvalidOperationException("This learning session is frozen (plasticity off): rewards and weight calls are not available.");
+        }
     }
 
     /// <summary>The LEARNING overlay of a trial with the given compartment weights.</summary>
@@ -323,7 +389,7 @@ public sealed class LearningSession : IBrainActivitySource, IAsyncDisposable
             return new LearningOverlayCompartment(c.Compartment, c.Label, w?.MeanRatio ?? 1.0, w?.MinRatio ?? 1.0, w?.PairsBelowW0 ?? 0, responses[c.Compartment].Score, c.MbonRootIds);
         }).ToArray();
         var title = string.Create(CultureInfo.InvariantCulture, $"Trial {trial.TrialIndex + 1} · {trial.OdourId} · rewards so far {weights.RewardCount}");
-        return new LearningOverlay(title, Plastic: true, trial.Response.Approach, trial.Response.Avoid, trial.Valence, compartments);
+        return new LearningOverlay(title, Plastic: IsPlastic, trial.Response.Approach, trial.Response.Avoid, trial.Valence, compartments);
     }
 
     public async ValueTask DisposeAsync()
@@ -366,7 +432,7 @@ public sealed class LearningSession : IBrainActivitySource, IAsyncDisposable
             builder.AddSegment(segment);
         }
 
-        var weights = await _client.GetCompartmentWeightsAsync(SessionId, cancellationToken);
+        var weights = await GetCompartmentWeightsAsync(cancellationToken);
         var summary = string.Create(CultureInfo.InvariantCulture,
             $"approach {trial.Response.Approach:0.###} · avoid {trial.Response.Avoid:0.###} · V {trial.Valence:+0.###;-0.###;0}");
         var run = builder.Build($"Learning trial {trial.TrialIndex + 1}: {trial.OdourId}", SessionId, DomainName, Roles, summary);

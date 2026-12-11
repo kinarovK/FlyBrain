@@ -4,9 +4,10 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using FlyBrain.BrainClient;
-using FlyBrain.TestSupport;
+using FlyBrain.Learning;
+using FlyBrain.Learning.Conditioning;
 
-namespace FlyBrain.Learning.Tests;
+namespace FlyBrain.TestSupport;
 
 /// <summary>
 /// In-memory plastic mushroom_body brain for the learning client. Steps, resets, root pages and recordings are
@@ -40,6 +41,7 @@ public sealed class FakeLearningBrainClient : IBrainServiceClient
     private int _rewardCount;
     private int _trialCount;
     private bool _hasSteps;
+    private readonly HashSet<string> _plasticSessions = [];
 
     public FakeLearningBrainClient()
     {
@@ -119,6 +121,12 @@ public sealed class FakeLearningBrainClient : IBrainServiceClient
         SessionsCreated++;
         var session = await _inner.CreateSessionAsync(request, cancellationToken);
         SessionId = session.SessionId;
+        var plastic = request.Plasticity == true && !CreatesFrozenSessions;
+        if (plastic)
+        {
+            _plasticSessions.Add(session.SessionId);
+        }
+
         _hasSteps = false;
         _eligibleOdour = null;
         _lastOdour = null;
@@ -126,8 +134,30 @@ public sealed class FakeLearningBrainClient : IBrainServiceClient
         return new BrainSession
         {
             ApiVersion = "v1", SessionId = session.SessionId, Status = "ready", ExecutionMode = request.ExecutionMode, NeuronCount = _inner.RootIds.Count,
-            TransmitterMode = "transmitter", ResolvedConfiguration = session.ResolvedConfiguration, Plasticity = request.Plasticity == true && !CreatesFrozenSessions,
+            TransmitterMode = "transmitter", ResolvedConfiguration = session.ResolvedConfiguration, Plasticity = plastic,
         };
+    }
+
+    public Task<MushroomBodyOdours> GetMushroomBodyOdoursAsync(CancellationToken cancellationToken = default)
+    {
+        Calls.Add("odours");
+        var odours = FakeRecordingBrainClient.OdoursOver(PnRoots, OdourCount, PnPerOdour, 40.0, Calibration.DriveSteps, Calibration.SettleSteps);
+        return Task.FromResult(new MushroomBodyOdours
+        {
+            Domain = odours.Domain, RuleVersion = odours.RuleVersion, DomainFingerprint = DomainFingerprint, CalibrationArtifact = odours.CalibrationArtifact,
+            DriveMs = odours.DriveMs, DriveSteps = odours.DriveSteps, SettleSteps = odours.SettleSteps, MeanJaccard = 0.05, MaxJaccard = 0.1, OdourCount = OdourCount, Odours = odours.Odours,
+        });
+    }
+
+    /// <summary>True when the session was created plastic.</summary>
+    public bool IsPlastic(string sessionId) => _plasticSessions.Contains(sessionId);
+
+    private void RequirePlastic(string sessionId)
+    {
+        if (!_plasticSessions.Contains(sessionId))
+        {
+            throw BrainServiceException.Create(HttpStatusCode.Conflict, new BrainServiceError { Code = BrainServiceErrorCodes.PlasticityNotEnabled, Message = "frozen" });
+        }
     }
 
     public Task<MushroomBodyDomainInfo> GetMushroomBodyDomainAsync(CancellationToken cancellationToken = default)
@@ -218,6 +248,7 @@ public sealed class FakeLearningBrainClient : IBrainServiceClient
     public Task<BrainRewardResult> RewardAsync(string sessionId, BrainRewardRequest request, CancellationToken cancellationToken = default)
     {
         Calls.Add("reward");
+        RequirePlastic(sessionId);
         Rewards.Add(request.Value);
         if (!double.IsFinite(request.Value) || request.Value is < -1 or > 1)
         {
@@ -250,6 +281,7 @@ public sealed class FakeLearningBrainClient : IBrainServiceClient
     public Task<PlasticWeights> ExportPlasticWeightsAsync(string sessionId, CancellationToken cancellationToken = default)
     {
         Calls.Add("export");
+        RequirePlastic(sessionId);
         var bytes = WeightBytes();
         return Task.FromResult(new PlasticWeights
         {
@@ -263,6 +295,7 @@ public sealed class FakeLearningBrainClient : IBrainServiceClient
     public Task<PlasticWeightsImportResult> ImportPlasticWeightsAsync(string sessionId, PlasticWeights weights, CancellationToken cancellationToken = default)
     {
         Calls.Add("import");
+        RequirePlastic(sessionId);
         var fields = new List<string>();
         if (weights.DomainFingerprint != DomainFingerprint) fields.Add("domain_fingerprint");
         if (weights.CalibrationFingerprint != CalibrationFingerprint) fields.Add("calibration_fingerprint");
@@ -274,6 +307,11 @@ public sealed class FakeLearningBrainClient : IBrainServiceClient
         }
 
         var values = weights.DecodeWeights();
+        if (values.Length != _weights.Length || values.Any(v => !float.IsFinite(v) || v < 0 || v > 1))
+        {
+            throw BrainServiceException.Create(HttpStatusCode.UnprocessableEntity, new BrainServiceError { Code = BrainServiceErrorCodes.WeightsOutOfBounds, Message = "bounds" });
+        }
+
         for (var index = 0; index < values.Length; index++)
         {
             _weights[index / CompartmentTable.Length, index % CompartmentTable.Length] = values[index];
@@ -362,5 +400,30 @@ public sealed class FakeLearningBrainClient : IBrainServiceClient
             trader_learning_states = new { available = true, states = stateList, spare_odour_ids = ids.Skip(15).ToArray() },
         };
         return JsonSerializer.Serialize(artifact);
+    }
+
+    /// <summary>A protocol over the fake calibration: two seeds of 3 + 3 training trials.</summary>
+    public string ConditioningProtocolJson()
+    {
+        object Seed(long seed, string a, string b, string order, int[] shuffled) => new
+        {
+            seed, odour_a = a, odour_b = b, kc_jaccard = Calibration.Jaccard(a, b), training_order = order, shuffled_rewarded_trials = shuffled, perturbation_seed = seed * 31,
+        };
+        return JsonSerializer.Serialize(new
+        {
+            format = "flybrain-conditioning-protocol", version = 1, id = "conditioning-test",
+            inputs = new
+            {
+                calibration = new { path = "fake", sha256 = Calibration.Sha256, domain_fingerprint = Calibration.DomainFingerprint },
+                readout_config = new { path = "fake", sha256 = new string('0', 64) },
+            },
+            readout = new { mixed_compartments = "unused", spike_weight_mV = 1.0 },
+            phases = new { training = new { trials = 6 } },
+            condition_order = ConditioningConditions.All.Select(c => c.Id()),
+            statistics = new { alpha = 0.01 },
+            pass_criteria = new[] { new { id = "holm", rule = "r" } },
+            seeds = new[] { Seed(1, "odour-01", "odour-04", "ABABBA", [0, 1, 2]), Seed(2, "odour-06", "odour-03", "BBAABA", [3, 4, 5]) },
+            smoke_test = new { conditions = new[] { "learning", "zero_reward" }, training_trials = 2, seeds = new[] { Seed(1001, "odour-07", "odour-08", "AB", [1]) } },
+        });
     }
 }

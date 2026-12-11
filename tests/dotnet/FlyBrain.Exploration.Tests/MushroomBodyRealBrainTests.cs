@@ -222,6 +222,10 @@ public sealed class MushroomBodyRealBrainTests(ITestOutputHelper output)
 
         Assert.Null(result.UnsafeStatus);
         Assert.Contains(result.HopsWithSpikes, hop => hop > 0);
+        var learning = Assert.IsType<FlyBrain.Visualization.Viewer.LearningOverlay>(result.Run.Learning); // task 0011 L4: frozen LEARNING overlay
+        Assert.Equal(35, learning.Compartments.Count);
+        Assert.Equal(96, learning.Compartments.Sum(c => c.MbonRootIds.Count));
+        Assert.All(learning.Compartments, c => Assert.Equal(1.0, c.MeanRatio));
         var record = string.Create(CultureInfo.InvariantCulture, $"{odour.OdourId}: {plan.TotalSteps} steps in {result.Elapsed.TotalSeconds:0.0} s, {result.Run.Frames.Count} frames, spikes at hops {string.Join(", ", result.HopsWithSpikes)}");
         output.WriteLine(record);
         GateMeasurements.Record("EXPLORE calibrated-odour preset (mushroom body)", record);

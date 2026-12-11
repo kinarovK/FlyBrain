@@ -61,6 +61,10 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "FlyBrain.Exploration", "src
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "FlyBrain.Exploration.Tests", "tests\dotnet\FlyBrain.Exploration.Tests\FlyBrain.Exploration.Tests.csproj", "{90E24AF1-186F-4B67-8439-B14891E9DA63}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "FlyBrain.Learning", "src\FlyBrain.Learning\FlyBrain.Learning.csproj", "{DE72CBF2-9718-4B0D-9D5D-BCFE5155B68E}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "FlyBrain.Learning.Tests", "tests\dotnet\FlyBrain.Learning.Tests\FlyBrain.Learning.Tests.csproj", "{1FF18454-BD2B-412B-B1B9-A4888D704A21}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -175,6 +179,14 @@ Global
 		{90E24AF1-186F-4B67-8439-B14891E9DA63}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{90E24AF1-186F-4B67-8439-B14891E9DA63}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{90E24AF1-186F-4B67-8439-B14891E9DA63}.Release|Any CPU.Build.0 = Release|Any CPU
+		{DE72CBF2-9718-4B0D-9D5D-BCFE5155B68E}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{DE72CBF2-9718-4B0D-9D5D-BCFE5155B68E}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{DE72CBF2-9718-4B0D-9D5D-BCFE5155B68E}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{DE72CBF2-9718-4B0D-9D5D-BCFE5155B68E}.Release|Any CPU.Build.0 = Release|Any CPU
+		{1FF18454-BD2B-412B-B1B9-A4888D704A21}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{1FF18454-BD2B-412B-B1B9-A4888D704A21}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{1FF18454-BD2B-412B-B1B9-A4888D704A21}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{1FF18454-BD2B-412B-B1B9-A4888D704A21}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -207,5 +219,7 @@ Global
 		{358DAD34-C884-4C3E-90EF-FEE5F0D5F550} = {C1CB73B0-7F2F-54F1-B6B0-263DB23BBD9F}
 		{5EF0F27B-2A82-4A80-B374-7E0363EEE4C2} = {13E02AC9-D88C-5965-9920-4B210300261C}
 		{90E24AF1-186F-4B67-8439-B14891E9DA63} = {C1CB73B0-7F2F-54F1-B6B0-263DB23BBD9F}
+		{DE72CBF2-9718-4B0D-9D5D-BCFE5155B68E} = {13E02AC9-D88C-5965-9920-4B210300261C}
+		{1FF18454-BD2B-412B-B1B9-A4888D704A21} = {C1CB73B0-7F2F-54F1-B6B0-263DB23BBD9F}
 	EndGlobalSection
 EndGlobal

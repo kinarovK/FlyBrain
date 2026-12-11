@@ -1,0 +1,24 @@
+{
+  "format": "flybrain-learning-client",
+  "version": 1,
+  "spec": "docs/project/tasks/0011_VIEWER-AND-LEARNING/learning-spec.md (section 7, owner decision 6)",
+  "readout": {
+    "spike_weight_mV": {
+      "value": 1.0,
+      "source": "application choice",
+      "justification": "Same weight as the frozen Trader pool score (modules/trader/config/brain-trader.json), so an MBON response is the Trader score definition: membrane change since the trial start plus spike_weight x spikes."
+    },
+    "mixed_compartments": {
+      "value": "measured_shares",
+      "source": "application choice (owner instruction for L4)",
+      "justification": "PAM-labelled compartments count fully as avoid and PPL1-labelled ones fully as approach (decision 6). A mixed compartment (MBON22, MBON33) counts towards avoid with its measured PAM share and towards approach with its measured PPL1 share (learning spec section 5); its PPL2 share counts nowhere. 'unused' gives the spec section 7 variant in which mixed compartments are left out."
+    }
+  },
+  "recording": {
+    "every_steps": {
+      "value": 10,
+      "source": "viewer choice",
+      "justification": "One frame per 1 ms of a trial (80 drive + 50 settle frames), well under the service's 512 frames per request, for replaying a trial in BRAIN VIEW."
+    }
+  }
+}

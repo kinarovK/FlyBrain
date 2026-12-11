@@ -86,6 +86,12 @@ public sealed class RecordedRun
     /// </summary>
     public double? PoolSpikeWeightMillivolts { get; }
 
+    /// <summary>
+    /// Set for mushroom_body runs (task 0011 L4): the LEARNING overlay (compartment weights, approach/avoid responses).
+    /// Null: no overlay.
+    /// </summary>
+    public Viewer.LearningOverlay? Learning { get; init; }
+
     /// <summary>What was evaluated, for example "Topo decode N35 W54" or "Trader R+ T- Vlo".</summary>
     public string Title { get; }
 

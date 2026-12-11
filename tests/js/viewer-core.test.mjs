@@ -143,3 +143,24 @@ test("describeNeuron maps layout indices to the recorded subset", () => {
   assert.deepEqual(describeNeuron(layout, 1, frame, (i) => (i === 1 ? 0 : -1)).slice(2), ["Δ membrane +0.5000 mV", "spiked: yes"]);
   assert.deepEqual(describeNeuron(layout, 0, frame, (i) => (i === 1 ? 0 : -1)).slice(2), ["not in the recorded subset (level of detail)"]);
 });
+
+test("LEARNING overlay tints MBONs towards their compartment label by weight change and keeps spike flashes", async () => {
+  const { LEARNING_LABELS, LEARNING_TINT_BASE, LEARNING_TINT_GAIN, LEARNING_SIZE_GAIN, learningTint, learningBar } = await import("../../src/FlyBrain.Visualization.Wpf/Assets/BrainViewer/viewer-core.js");
+  const base = ROLE_STYLES[ROLE.READOUT].colour;
+  closeAll(learningTint(base, 0, 0), base.map((v, k) => v * (1 - LEARNING_TINT_BASE) + LEARNING_LABELS[0].colour[k] * LEARNING_TINT_BASE));
+  closeAll(learningTint(base, 1, 1), LEARNING_LABELS[1].colour.map((v, k) => base[k] * (1 - LEARNING_TINT_BASE - LEARNING_TINT_GAIN) + v * (LEARNING_TINT_BASE + LEARNING_TINT_GAIN)));
+  closeAll(learningTint(base, 9, 2), learningTint(base, 2, 1)); // unknown label -> mixed, strength clamped
+  close(learningBar(0.9, 0.2), 0.5);
+  close(learningBar(1.0, 0), 0);
+  close(learningBar(0.5, 0.2), 1);
+
+  const roles = Uint8Array.from([ROLE.OTHER, ROLE.READOUT, ROLE.READOUT]);
+  const colours = new Float32Array(9);
+  const sizes = new Float32Array(3);
+  const learning = { indices: Int32Array.from([1, 2]), labels: Uint8Array.from([0, 1]), strength: Float32Array.from([1, 0]) };
+  applyFrame({ roles, deltas: null, spikes: [2], colours, sizes, range: { min: -1, max: 1 }, learning });
+  closeAll(colours.slice(0, 3), ROLE_STYLES[ROLE.OTHER].colour);
+  closeAll(colours.slice(3, 6), learningTint(base, 0, 1));
+  close(sizes[1], ROLE_STYLES[ROLE.READOUT].size * (1 + LEARNING_SIZE_GAIN));
+  closeAll(colours.slice(6, 9), RAMP.flash); // a spike still flashes over the tint
+});

@@ -22,6 +22,18 @@
   #legend .track { height: 8px; background: #22303e; border-radius: 4px; overflow: hidden; }
   #legend .bar { height: 8px; width: 0; }
   #axes { left: 10px; bottom: 10px; color: #8ea1b6; font-size: 11px; }
+  #learning { right: 10px; bottom: 10px; width: 330px; max-height: 70%; overflow: hidden; font-size: 10px; color: #aab7c5; }
+  #learning .ltitle { color: #f2c14e; font-size: 11px; margin-bottom: 4px; }
+  #learning .lgroup { display: grid; grid-template-columns: 56px 1fr 52px; gap: 4px; align-items: center; margin: 1px 0; }
+  #learning .lvalence { margin: 3px 0 5px; color: #e7edf5; }
+  #learning .lhead, #learning .lrow { display: grid; grid-template-columns: 10px 78px 1fr 92px; gap: 4px; align-items: center; }
+  #learning .lhead { color: #8ea1b6; margin-bottom: 1px; }
+  #learning .lrow { margin: 0; line-height: 11px; }
+  #learning .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+  #learning .track { position: relative; height: 7px; background: #22303e; border-radius: 3px; overflow: hidden; }
+  #learning .bar { height: 7px; width: 0; }
+  #learning .lmin { position: absolute; top: 0; width: 2px; height: 7px; background: #e7edf5; }
+  #learning .lval { text-align: right; font-variant-numeric: tabular-nums; }
   #tooltip { position: absolute; background: rgba(10, 15, 20, 0.92); border: 1px solid #f2c14e; border-radius: 4px; padding: 6px 8px; pointer-events: none; white-space: nowrap; }
   [hidden] { display: none !important; }
   #nowebgl { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #aab7c5; }
@@ -32,6 +44,7 @@
 <div id="scene"></div>
 <div id="hud" class="panel">loading…</div>
 <div id="legend" class="panel"></div>
+<div id="learning" class="panel" hidden></div>
 <div id="axes" class="panel">x: fly left → right · y: ventral → dorsal · drag to rotate, wheel to zoom, right-drag to pan · click a neuron</div>
 <div id="tooltip" hidden></div>
 <div id="nowebgl" hidden>WebGL is not available, so the 3D view cannot be shown.</div>

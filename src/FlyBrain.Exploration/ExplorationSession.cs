@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Text.Json;
 using FlyBrain.BrainClient;
 using FlyBrain.Common;
+using FlyBrain.Learning;
 using FlyBrain.Visualization;
 using FlyBrain.Visualization.Recording;
 using FlyBrain.Visualization.Viewer;
@@ -59,6 +60,12 @@ public sealed class ExplorationSession(IBrainServiceClient client, LayoutDiskCac
 
     /// <summary>Why <see cref="Odours"/> is null in a mushroom_body session (no artifact, other domain, old service).</summary>
     public string? OdoursUnavailableReason { get; private set; }
+
+    /// <summary>
+    /// MBON approach/avoid readout of the mushroom_body domain (task 0011 L4), for the LEARNING overlay of sandbox runs;
+    /// null in other domains or with a service that does not list the MBONs of each compartment.
+    /// </summary>
+    public ValenceReadout? Readout { get; private set; }
 
     /// <summary>Creates (or reuses) the sandbox session for <paramref name="domain"/> and loads its layout.</summary>
     public async Task EnsureSessionAsync(string domain, IProgress<string>? progress = null, CancellationToken cancellationToken = default)
@@ -131,12 +138,29 @@ public sealed class ExplorationSession(IBrainServiceClient client, LayoutDiskCac
             {
                 OdoursUnavailableReason = "this brain client does not serve calibrated odours";
             }
+
+            try
+            {
+                var domainInfo = await client.GetMushroomBodyDomainAsync(cancellationToken);
+                Readout = domainInfo.Compartments.All(c => c.MbonRootIds.Count > 0) ? new ValenceReadout(domainInfo.Compartments, ReadoutOptions()) : null;
+            }
+            catch (Exception exception) when (exception is BrainServiceException or NotSupportedException or InvalidOperationException)
+            {
+                Readout = null; // optional: the sandbox runs without the LEARNING overlay
+            }
         }
 
         progress?.Report($"Loading positions of {session.NeuronCount:N0} neurons...");
         Layout = layoutCache is null
             ? await client.GetFullSessionLayoutAsync(session.SessionId, cancellationToken: cancellationToken)
             : await layoutCache.GetOrLoadAsync(client, session.SessionId, cancellationToken);
+    }
+
+    private LearningOptions ReadoutOptions()
+    {
+        var root = repositoryRoot ?? RepositoryLocator.TryFindRoot(AppContext.BaseDirectory);
+        var path = root is null ? null : LearningOptions.DefaultPath(root);
+        return path is not null && File.Exists(path) ? LearningOptions.Load(path) : new LearningOptions();
     }
 
     /// <summary>The roots a preset stimulates in the current domain (layout order).</summary>
@@ -297,6 +321,12 @@ public sealed class ExplorationSession(IBrainServiceClient client, LayoutDiskCac
             var summary = string.Create(CultureInfo.InvariantCulture,
                 $"{(reached.Length == 0 ? "no spikes" : $"spikes at hops {string.Join(", ", reached)}")} ({hopSource}) · {spiking:N0} recorded neurons spiked · {done} steps · {stopwatch.Elapsed.TotalSeconds:0.0} s{(unsafeStatus is null ? string.Empty : $" · STOPPED: {unsafeStatus}")}");
             var run = builder.Build($"Explore: {plan.Preset.Name} ({plan.Domain})", sessionId, plan.Domain, roles, summary);
+            if (plan.Domain == ExplorationDomains.MushroomBody && Readout is { } readout)
+            {
+                // The sandbox session is frozen: the LEARNING overlay shows w/w0 = 1 and the run's MBON approach/avoid response.
+                run = run.WithLearning(LearningOverlays.FromFrozenRun(run, readout, $"EXPLORE {plan.Preset.Name}"));
+            }
+
             return new ExplorationResult(run, plan, activity, hopSource, unsafeStatus, stopwatch.Elapsed, selectionElapsed);
         }
         finally
@@ -315,6 +345,7 @@ public sealed class ExplorationSession(IBrainServiceClient client, LayoutDiskCac
         Channels = null;
         Odours = null;
         OdoursUnavailableReason = null;
+        Readout = null;
         if (sessionId is null)
         {
             return;

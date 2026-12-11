@@ -370,15 +370,9 @@ public sealed class LearningSession : IBrainActivitySource, IAsyncDisposable
         var summary = string.Create(CultureInfo.InvariantCulture,
             $"approach {trial.Response.Approach:0.###} · avoid {trial.Response.Avoid:0.###} · V {trial.Valence:+0.###;-0.###;0}");
         var run = builder.Build($"Learning trial {trial.TrialIndex + 1}: {trial.OdourId}", SessionId, DomainName, Roles, summary);
-        LatestRun = WithLearning(run, BuildOverlay(trial, weights));
+        LatestRun = run.WithLearning(BuildOverlay(trial, weights));
         RecordedRunAvailable?.Invoke(this, LatestRun);
     }
-
-    private static RecordedRun WithLearning(RecordedRun run, LearningOverlay overlay) =>
-        new(run.Title, run.SessionId, run.Domain, run.RootIds, run.BaselineMembrane, run.Frames, run.Segments, run.Roles, run.Summary, run.PoolSpikeWeightMillivolts)
-        {
-            Learning = overlay,
-        };
 
     private static async Task TryDeleteAsync(IBrainServiceClient client, string sessionId)
     {

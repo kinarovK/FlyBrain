@@ -28,6 +28,7 @@ public static class ViewerProtocol
         public const string Clear = "clear";
         public const string SetColourRange = "setColourRange";
         public const string Benchmark = "benchmark";
+        public const string SetLearning = "setLearning";
 
         public const string Ready = "ready";
         public const string LayoutLoaded = "layoutLoaded";
@@ -169,6 +170,63 @@ public static class ViewerProtocol
             }
 
             writer.WriteEndArray();
+        });
+    }
+
+    /// <summary>
+    /// LEARNING overlay (task 0011 L4), or null to remove it: title, approach/avoid/V, per-compartment w/w0 (mean, min,
+    /// pairs below w0) and response, and the MBON tint (layout index, label code, strength 0..1). MBONs outside the
+    /// layout are skipped.
+    /// </summary>
+    public static string SetLearning(LearningOverlay? overlay, IReadOnlyDictionary<long, int> layoutIndex)
+    {
+        ArgumentNullException.ThrowIfNull(layoutIndex);
+        return Write(Types.SetLearning, writer =>
+        {
+            if (overlay is null)
+            {
+                writer.WriteNull("overlay");
+                return;
+            }
+
+            var tint = overlay.Compartments
+                .SelectMany(c => c.MbonRootIds.Where(layoutIndex.ContainsKey).Select(root => (Index: layoutIndex[root], Label: LearningOverlay.LabelCode(c.Label), Strength: (float)overlay.TintStrength(c))))
+                .ToArray();
+            var indices = new byte[tint.Length * 4];
+            var strength = new byte[tint.Length * 4];
+            for (var k = 0; k < tint.Length; k++)
+            {
+                BinaryPrimitives.WriteInt32LittleEndian(indices.AsSpan(k * 4, 4), tint[k].Index);
+                BinaryPrimitives.WriteSingleLittleEndian(strength.AsSpan(k * 4, 4), tint[k].Strength);
+            }
+
+            writer.WriteStartObject("overlay");
+            writer.WriteString("title", overlay.Title);
+            writer.WriteBoolean("plastic", overlay.Plastic);
+            writer.WriteNumber("approach", Math.Round(overlay.Approach, 6));
+            writer.WriteNumber("avoid", Math.Round(overlay.Avoid, 6));
+            writer.WriteNumber("valence", Math.Round(overlay.Valence, 6));
+            writer.WriteStartArray("compartments");
+            foreach (var compartment in overlay.Compartments)
+            {
+                writer.WriteStartObject();
+                writer.WriteString("name", compartment.Compartment);
+                writer.WriteNumber("label", LearningOverlay.LabelCode(compartment.Label));
+                writer.WriteNumber("mean", compartment.MeanRatio);
+                writer.WriteNumber("min", compartment.MinRatio);
+                writer.WriteNumber("below", compartment.PairsBelowW0);
+                writer.WriteNumber("response", Math.Round(compartment.Response, 6));
+                writer.WriteEndObject();
+            }
+
+            writer.WriteEndArray();
+            writer.WriteStartObject("tint");
+            writer.WriteNumber("count", tint.Length);
+            writer.WriteString("indicesI32", Convert.ToBase64String(indices));
+            writer.WriteString("labelsU8", Convert.ToBase64String(tint.Select(t => t.Label).ToArray()));
+            writer.WriteString("strengthF32", Convert.ToBase64String(strength));
+            writer.WriteEndObject();
+            writer.WriteEndObject();
         });
     }
 

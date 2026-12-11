@@ -3,8 +3,8 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import {
-  PROTOCOL_VERSION, ROLE_STYLES, RAMP, applyFrame, decodeBase64, decodeFloat32, decodeFrame, decodeInt32,
-  describeNeuron, isValidMessage, normaliseLayout, pickNearest, poolBar,
+  PROTOCOL_VERSION, ROLE_STYLES, RAMP, LEARNING_LABELS, applyFrame, decodeBase64, decodeFloat32, decodeFrame, decodeInt32,
+  describeNeuron, isValidMessage, learningBar, normaliseLayout, pickNearest, poolBar,
 } from "./viewer-core.js";
 
 const host = window.chrome && window.chrome.webview ? window.chrome.webview : null;
@@ -24,6 +24,7 @@ const state = {
   range: { min: -0.25, max: 0.25 },
   timer: null,
   loop: true,
+  learning: null, // { indices, labels, strength } MBON tint of the LEARNING overlay, or null
 };
 
 // ---- three.js scene -------------------------------------------------------------------------
@@ -138,6 +139,8 @@ function setLayout(message) {
   state.subsetIndex = null;
   state.frames = [];
   state.current = -1;
+  state.learning = null;
+  renderLearningPanel(null);
   colours = new Float32Array(count * 3);
   sizes = new Float32Array(count);
   geometry.setAttribute("position", new THREE.BufferAttribute(positions, 3));
@@ -183,7 +186,7 @@ function pushFrames(message) {
 
 function paint(frame) {
   if (!state.layout) return;
-  applyFrame({ roles: state.roles, deltas: frame ? frame.deltas : null, spikes: frame ? frame.spikes : null, colours, sizes, range: state.range, subset: state.subset, pool: frame ? frame.pool : null });
+  applyFrame({ roles: state.roles, deltas: frame ? frame.deltas : null, spikes: frame ? frame.spikes : null, colours, sizes, range: state.range, subset: state.subset, pool: frame ? frame.pool : null, learning: state.learning });
   updatePoolBars(frame ? frame.pool : null);
   geometry.getAttribute("aColor").needsUpdate = true;
   geometry.getAttribute("aSize").needsUpdate = true;
@@ -340,6 +343,48 @@ renderer.domElement.addEventListener("pointerup", (e) => {
   if (selected >= 0) post({ type: "neuronClicked", rootId: state.layout.ids[selected] });
 });
 
+// ---- LEARNING overlay (task 0011 L4) ---------------------------------------------------------
+function setLearning(message) {
+  const overlay = message.overlay;
+  if (!overlay) {
+    state.learning = null;
+  } else {
+    if (!state.layout) throw new Error("setLearning before setLayout");
+    const indices = decodeInt32(overlay.tint.indicesI32, overlay.tint.count);
+    const labels = decodeBase64(overlay.tint.labelsU8);
+    const strength = decodeFloat32(overlay.tint.strengthF32, overlay.tint.count);
+    if (labels.length !== indices.length) throw new Error("learning tint arrays differ in length");
+    state.learning = { indices, labels, strength };
+  }
+  renderLearningPanel(overlay ?? null);
+  paint(state.frames[state.current] ?? null);
+}
+
+function renderLearningPanel(overlay) {
+  const panel = document.getElementById("learning");
+  if (!panel) return;
+  panel.hidden = !overlay;
+  if (!overlay) { panel.innerHTML = ""; return; }
+  const rgb = (c) => `rgb(${c.map((v) => Math.round(v * 255)).join(",")})`;
+  const labelColour = (label) => rgb((LEARNING_LABELS[label] ?? LEARNING_LABELS[2]).colour);
+  const largest = Math.max(0, ...overlay.compartments.map((c) => 1 - c.mean));
+  const groupScale = Math.max(1e-9, Math.abs(overlay.approach), Math.abs(overlay.avoid));
+  const fmt = (x, digits = 3) => `${x >= 0 ? "+" : ""}${x.toFixed(digits)}`;
+  const group = (name, value, colour) => `<div class="lgroup"><span>${name}</span><div class="track"><div class="bar" style="width:${(Math.min(1, Math.abs(value) / groupScale) * 100).toFixed(1)}%;background:${colour}"></div></div><span>${value.toFixed(2)}</span></div>`;
+  const rows = overlay.compartments.map((c) => {
+    const mean = learningBar(c.mean, largest);
+    const min = learningBar(c.min, Math.max(largest, 1 - Math.min(...overlay.compartments.map((x) => x.min))));
+    return `<div class="lrow" title="${escapeHtml(c.name)}: mean w/w0 ${c.mean.toFixed(5)}, min ${c.min.toFixed(4)}, ${c.below} pairs below w0, response ${c.response.toFixed(3)}">`
+      + `<span class="dot" style="background:${labelColour(c.label)}"></span><span class="lname">${escapeHtml(c.name)}</span>`
+      + `<div class="track"><div class="bar" style="width:${(mean * 100).toFixed(1)}%;background:${labelColour(c.label)}"></div><div class="lmin" style="left:${(min * 100).toFixed(1)}%"></div></div>`
+      + `<span class="lval">${c.mean.toFixed(4)} · ${c.min.toFixed(2)}</span></div>`;
+  }).join("");
+  panel.innerHTML = `<div class="ltitle">LEARNING · ${escapeHtml(overlay.title)}${overlay.plastic ? "" : " · frozen weights"}</div>`
+    + group("approach", overlay.approach, labelColour(1)) + group("avoid", overlay.avoid, labelColour(0))
+    + `<div class="lvalence">V = approach − avoid = <b>${fmt(overlay.valence)}</b></div>`
+    + `<div class="lhead"><span></span><span>compartment</span><span>1 − w/w0 (bar mean, tick min)</span><span>mean · min w/w0</span></div>${rows}`;
+}
+
 // ---- messages from C# ------------------------------------------------------------------------
 function handle(message) {
   if (!isValidMessage(message)) {
@@ -352,6 +397,7 @@ function handle(message) {
       case "setRoles": setRoles(message); break;
       case "pushFrames": pushFrames(message); break;
       case "setSubset": setSubset(message); break;
+      case "setLearning": setLearning(message); break;
       case "seek": show(message.index); break;
       case "play": play(message); break;
       case "pause": pause(); break;

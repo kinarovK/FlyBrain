@@ -26,6 +26,34 @@ export const DIM_SIZE_FACTOR = 0.55;
 export const POOL_TINT = 0.6;
 export const ACTIVE_SIZE_GAIN = 0.8; // extra size at a fully coloured (|t| = 1) neuron
 
+/**
+ * LEARNING overlay (task 0011 L4): compartment label colours (codes as LearningOverlay.LabelCode: 0 PAM, 1 PPL1,
+ * 2 mixed). An MBON is blended towards its label colour by LEARNING_TINT_BASE + LEARNING_TINT_GAIN x strength, where
+ * strength (0..1) is its compartment's weight change relative to the most changed compartment.
+ */
+export const LEARNING_LABELS = Object.freeze([
+  Object.freeze({ code: 0, name: "PAM (avoid)", colour: [1.0, 0.55, 0.15] }),
+  Object.freeze({ code: 1, name: "PPL1 (approach)", colour: [0.25, 0.75, 1.0] }),
+  Object.freeze({ code: 2, name: "mixed", colour: [0.8, 0.5, 1.0] }),
+]);
+export const LEARNING_TINT_BASE = 0.25;
+export const LEARNING_TINT_GAIN = 0.75;
+export const LEARNING_SIZE_GAIN = 1.0; // extra size of a fully tinted MBON
+
+/** Colour of an MBON with base colour `colour`, compartment label `labelCode` and weight-change strength 0..1. */
+export function learningTint(colour, labelCode, strength) {
+  const label = (LEARNING_LABELS[labelCode] ?? LEARNING_LABELS[2]).colour;
+  const s = Number.isFinite(strength) ? Math.min(1, Math.max(0, strength)) : 0;
+  const mix = LEARNING_TINT_BASE + LEARNING_TINT_GAIN * s;
+  return [0, 1, 2].map((k) => colour[k] * (1 - mix) + label[k] * mix);
+}
+
+/** Learning bar geometry: depression (1 - ratio) relative to the largest depression, 0..1. */
+export function learningBar(ratio, largestDepression) {
+  if (!(largestDepression > 0) || !Number.isFinite(ratio)) return 0;
+  return Math.min(1, Math.max(0, (1 - ratio) / largestDepression));
+}
+
 export function roleStyle(code) {
   return ROLE_STYLES[code] ?? ROLE_STYLES[ROLE.OTHER];
 }
@@ -110,8 +138,9 @@ export function poolTint(ownT, poolT) {
  * subset (level of detail): Int32Array of layout indices the frame covers, or null when it covers every root.
  * With a subset, deltas/spikes index into the subset, the subset is drawn as usual and every other root dimmed.
  * pool: [buyMean, sellMean] in mV for the pool overlay (tints BUY/SELL pool roots), or null.
+ * learning: { indices (layout), labels, strength } of the LEARNING overlay (tints MBONs), or null. Spikes still flash.
  */
-export function applyFrame({ roles, deltas, spikes, colours, sizes, range, subset = null, pool = null }) {
+export function applyFrame({ roles, deltas, spikes, colours, sizes, range, subset = null, pool = null, learning = null }) {
   const count = roles.length;
   if (colours.length !== count * 3 || sizes.length !== count) throw new Error("output buffers do not match the root count");
   const covered = subset ? subset.length : count;
@@ -141,6 +170,14 @@ export function applyFrame({ roles, deltas, spikes, colours, sizes, range, subse
     }
   } else {
     for (let i = 0; i < count; i++) paintRoot(i, deltas ? deltas[i] : null);
+  }
+  if (learning) {
+    for (let k = 0; k < learning.indices.length; k++) {
+      const i = learning.indices[k];
+      if (i < 0 || i >= count) continue;
+      const colour = learningTint([colours[i * 3], colours[i * 3 + 1], colours[i * 3 + 2]], learning.labels[k], learning.strength[k]);
+      write(i, colour, sizes[i] * (1 + LEARNING_SIZE_GAIN * Math.min(1, Math.max(0, learning.strength[k]))));
+    }
   }
   if (spikes) {
     for (const k of spikes) {

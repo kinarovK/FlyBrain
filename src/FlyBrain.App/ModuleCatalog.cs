@@ -1,3 +1,4 @@
+using Conditioning.Module;
 using FlyBrain.BrainClient;
 using FlyBrain.Modules;
 using Topo.Module;
@@ -15,5 +16,6 @@ public static class ModuleCatalog
     [
         new TopoModule(client),
         new TraderModule(client, repositoryRoot),
+        new ConditioningModule(client, repositoryRoot),
     ];
 }

@@ -7,11 +7,11 @@ namespace FlyBrain.Learning;
 /// <summary>How mixed compartments (neither PAM nor PPL1 share >= 0.75) enter the approach/avoid groups.</summary>
 public enum MixedCompartmentPolicy
 {
-    /// <summary>Avoid with the compartment's measured PAM share, approach with its measured PPL1 share (L4 default).</summary>
-    MeasuredShares,
-
-    /// <summary>Left out of both groups (the learning spec section 7 table).</summary>
+    /// <summary>Left out of both groups (the learning spec section 7 table; default, owner decisions 6 and 15).</summary>
     Unused,
+
+    /// <summary>Non-default option: avoid with the compartment's measured PAM share, approach with its measured PPL1 share.</summary>
+    MeasuredShares,
 }
 
 /// <summary>Readout and recording settings of the learning client (<c>modules/learning/config/learning-client-v1.json</c>).</summary>
@@ -22,7 +22,7 @@ public sealed record LearningOptions
     /// <summary>Weight of one spike in an MBON response (mV-equivalent), as in the Trader pool score.</summary>
     public double SpikeWeightMillivolts { get; init; } = 1.0;
 
-    public MixedCompartmentPolicy MixedCompartments { get; init; } = MixedCompartmentPolicy.MeasuredShares;
+    public MixedCompartmentPolicy MixedCompartments { get; init; } = MixedCompartmentPolicy.Unused;
 
     /// <summary>Frame interval when a trial is recorded for BRAIN VIEW.</summary>
     public int RecordEverySteps { get; init; } = 10;

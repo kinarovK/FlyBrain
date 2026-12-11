@@ -536,21 +536,19 @@ This is the same definition as the Trader pool score (`PoolOverlay`, V4), with
 | `approach` | MBONs of the PPL1-labelled compartments (53) |
 | unused | Mixed compartments (4 MBONs) |
 
-**L4 implementation (2026-12-11):**
-- The owner's L4 instruction reads: "mixed compartments per their measured
-  shares as documented in the spec".
-- The .NET client therefore uses measured shares by default
+**Client setting (decision 15, 2026-12-11):**
+- The default is the table above: mixed compartments are unused
   (`modules/learning/config/learning-client-v1.json`,
-  `mixed_compartments: measured_shares`):
+  `mixed_compartments: unused`). L5 and later use this default.
+- L4 had used measured shares by default, following an L4 instruction that
+  decision 15 calls a mistake. The L4 numbers in section 9.6 were measured
+  that way.
+- `measured_shares` stays as a documented, non-default option:
   - a mixed compartment's MBONs count towards `avoid` with weight `share_pam`
     and towards `approach` with weight `share_ppl1`;
   - MBON22 counts 0.38 avoid and 0 approach; MBON33 counts 0.43 avoid and
     0.57 approach;
   - a group score is then the weighted mean.
-- The table above (mixed unused) remains available as
-  `mixed_compartments: unused`.
-- Which variant L5 uses must be fixed before L5 runs. This is an open point
-  for the owner (section 9.6).
 
 **Approach value:** `V = score(approach) − score(avoid)`.
 
@@ -1225,6 +1223,8 @@ because it acts on pairs rather than on the transmitter evidence of rows.
 - The store round trip (checkpoint → new session → resume) gave the identical
   trial result.
 - About 1.3 s per trial, including the reward and the readout.
+- These numbers use the L4 default, measured shares for mixed compartments.
+  Decision 15 makes `unused` the default from L5 on.
 
 **Note for L5.**
 - A's approach score fell too (2.09 → 0.73). PPL1 weights do not change, so
@@ -1371,6 +1371,23 @@ Consequences:
 - L3 proves the zero-reward condition (section 9.5). It is tested on the
   fixture and through the API: weights, traces and the dynamic state are
   bit-identical after a reward of 0. Only `reward_count` advances.
+
+### Owner decision 15, 2026-12-11
+
+Recorded verbatim:
+
+- Mixed compartments follow the approved decision 6 / spec section 7: they are NOT used in the valence readout.
+  Make "unused" the default in modules/learning/config/learning-client-v1.json (keep "measured shares" only as a documented
+  non-default option). The L4 prompt asked for measured shares by mistake.
+- The finding that the approach group also decreases after reward (network effect) is reported as part of L5, not corrected.
+- L5 runs sequentially; no service limit is raised.
+
+Consequences:
+- Section 7: `unused` is the client default; `measured_shares` is a
+  documented, non-default option.
+- Section 9.2: the L5 protocol uses the default readout. It reports the
+  approach and avoid group changes as they are, without correcting them.
+- L5 runs one session at a time; `max_plastic_sessions` stays 2.
 
 ## 12. Sources (checked 2026-12-08)
 

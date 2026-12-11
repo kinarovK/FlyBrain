@@ -56,11 +56,11 @@ public sealed class LearningClientTests : IDisposable
     // ---- valence maths --------------------------------------------------------------------------------------------
 
     [Fact]
-    public async Task Readout_GroupsPamAsAvoidPpl1AsApproachAndMixedByMeasuredShares()
+    public async Task Readout_GroupsPamAsAvoidPpl1AsApproach_MixedUnusedByDefaultOrByMeasuredShares()
     {
         var fake = new FakeLearningBrainClient();
         var domain = await fake.GetMushroomBodyDomainAsync();
-        var readout = new ValenceReadout(domain.Compartments, new LearningOptions { SpikeWeightMillivolts = 2.0 });
+        var readout = new ValenceReadout(domain.Compartments, new LearningOptions { SpikeWeightMillivolts = 2.0, MixedCompartments = MixedCompartmentPolicy.MeasuredShares });
 
         // Readout order: MBON01 (PAM, 2), MBON11 (PPL1, 2), MBON22 (mixed 0.38/0), MBON33 (mixed 0.43/0.57).
         int[] spikes = [10, 6, 3, 5, 4, 7];
@@ -77,7 +77,8 @@ public sealed class LearningClientTests : IDisposable
         Assert.Equal([("MBON01", 16.5), ("MBON11", 9.0), ("MBON22", 8.0), ("MBON33", 13.0)], response.Compartments.Select(c => (c.Compartment, c.Score)));
         Assert.Equal(0.5, response.Compartments[0].MeanMembraneDeltaMillivolts, 12);
 
-        var unused = new ValenceReadout(domain.Compartments, new LearningOptions { SpikeWeightMillivolts = 2.0, MixedCompartments = MixedCompartmentPolicy.Unused }).Evaluate(spikes, deltas);
+        Assert.Equal(MixedCompartmentPolicy.Unused, new LearningOptions().MixedCompartments); // decision 15
+        var unused = new ValenceReadout(domain.Compartments, new LearningOptions { SpikeWeightMillivolts = 2.0 }).Evaluate(spikes, deltas);
         Assert.Equal((score[0] + score[1]) / 2, unused.Avoid, 12);
         Assert.Equal((score[2] + score[3]) / 2, unused.Approach, 12);
         Assert.Throws<ArgumentException>(() => readout.Evaluate([1], [1.0]));
@@ -87,7 +88,7 @@ public sealed class LearningClientTests : IDisposable
     public void Options_LoadTheRepositoryConfig()
     {
         var options = LearningOptions.Load(LearningOptions.DefaultPath(RepositoryLocator.FindRoot(AppContext.BaseDirectory)));
-        Assert.Equal((1.0, MixedCompartmentPolicy.MeasuredShares, 10), (options.SpikeWeightMillivolts, options.MixedCompartments, options.RecordEverySteps));
+        Assert.Equal((1.0, MixedCompartmentPolicy.Unused, 10), (options.SpikeWeightMillivolts, options.MixedCompartments, options.RecordEverySteps));
     }
 
     // ---- session --------------------------------------------------------------------------------------------------
@@ -143,7 +144,7 @@ public sealed class LearningClientTests : IDisposable
         Assert.All(fake.StepRequests, r => Assert.Null(r.Record)); // no recording unless asked
         Assert.Equal(fake.AllMbons, fake.Readouts[^1]);
         Assert.Equal(("odour-03", 0), (trial.OdourId, trial.TrialIndex));
-        Assert.Equal((40, 30), (trial.Response.AvoidSpikes, trial.Response.ApproachSpikes)); // fake: 10 spikes per MBON at w0; mixed MBONs count where their share > 0
+        Assert.Equal((20, 20), (trial.Response.AvoidSpikes, trial.Response.ApproachSpikes)); // fake: 10 spikes per MBON at w0; mixed MBONs unused (decision 15)
         Assert.Equal(0.5 + 10.0, trial.Response.Avoid, 12); // membrane +0.5 mV, 10 spikes x 1 mV
         Assert.Equal(0.0, trial.Valence, 12);
         Assert.Equal(1, session.TrialCount);
@@ -300,7 +301,7 @@ public sealed class LearningClientTests : IDisposable
             Assert.Equal(fake.DomainFingerprint, root.GetProperty("domain_fingerprint").GetString());
             Assert.Equal(new string('c', 64), root.GetProperty("plasticity_config_sha256").GetString());
             Assert.Equal(0.05, root.GetProperty("parameters").GetProperty("eta").GetDouble());
-            Assert.Equal("measured_shares", root.GetProperty("mixed_compartments").GetString());
+            Assert.Equal("unused", root.GetProperty("mixed_compartments").GetString());
             Assert.True(root.GetProperty("updated_utc").GetDateTimeOffset() >= root.GetProperty("created_utc").GetDateTimeOffset());
         }
 
@@ -350,7 +351,7 @@ public sealed class LearningClientTests : IDisposable
         {
             Assert.Contains("protocol", (await Assert.ThrowsAsync<LearningFingerprintMismatchException>(() => store.ResumeAsync("trader", "run-1", session, protocol: "other"))).Fields);
             Assert.Contains("seed", (await Assert.ThrowsAsync<LearningFingerprintMismatchException>(() => store.ResumeAsync("trader", "run-1", session, seed: 8))).Fields);
-            await using var unused = await LearningSession.OpenAsync(fake, fake.Calibration, new LearningOptions { MixedCompartments = MixedCompartmentPolicy.Unused });
+            await using var unused = await LearningSession.OpenAsync(fake, fake.Calibration, new LearningOptions { MixedCompartments = MixedCompartmentPolicy.MeasuredShares });
             Assert.Contains("mixed_compartments", (await Assert.ThrowsAsync<LearningFingerprintMismatchException>(() => store.ResumeAsync("trader", "run-1", unused))).Fields);
 
             // A tampered weights file is refused too.

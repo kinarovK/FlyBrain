@@ -349,7 +349,11 @@ def _rss_bytes() -> int | None:
             class Counters(ctypes.Structure):
                 _fields_ = [("cb", ctypes.c_ulong), ("PageFaultCount", ctypes.c_ulong), ("PeakWorkingSetSize", ctypes.c_size_t), ("WorkingSetSize", ctypes.c_size_t), ("QuotaPeakPagedPoolUsage", ctypes.c_size_t), ("QuotaPagedPoolUsage", ctypes.c_size_t), ("QuotaPeakNonPagedPoolUsage", ctypes.c_size_t), ("QuotaNonPagedPoolUsage", ctypes.c_size_t), ("PagefileUsage", ctypes.c_size_t), ("PeakPagefileUsage", ctypes.c_size_t)]
             counters = Counters(); counters.cb = ctypes.sizeof(counters)
-            ok = ctypes.windll.psapi.GetProcessMemoryInfo(ctypes.windll.kernel32.GetCurrentProcess(), ctypes.byref(counters), counters.cb)
+            # Private, typed prototypes: without them the 64-bit process pseudo-handle is passed as a 32-bit int
+            # (ERROR_INVALID_HANDLE), and the shared psapi function object may carry argtypes set elsewhere.
+            current_process = ctypes.WINFUNCTYPE(ctypes.c_void_p)(("GetCurrentProcess", ctypes.windll.kernel32))
+            memory_info = ctypes.WINFUNCTYPE(ctypes.c_int, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_ulong)(("GetProcessMemoryInfo", ctypes.windll.psapi))
+            ok = memory_info(current_process(), ctypes.addressof(counters), counters.cb)
             return int(counters.WorkingSetSize) if ok else None
     except Exception:
         return None

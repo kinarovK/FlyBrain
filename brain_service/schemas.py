@@ -388,6 +388,7 @@ class MushroomBodyCompartment(PublicModel):
     share_ppl2: float
     label: Literal["PAM", "PPL1", "mixed"]
     main_dan_types: list[str]
+    mbon_root_ids: list[int] = Field(default_factory=list, description="The MBONs of this compartment (ascending root id), for readouts (task 0011 L4).")
 
 
 class MushroomBodyDomainResponse(PublicModel):
@@ -406,6 +407,24 @@ class MushroomBodyDomainResponse(PublicModel):
 
 
 # ---- task 0011 L3: plasticity -------------------------------------------------------------------------------------
+class CompartmentWeightSummary(PublicModel):
+    compartment: str
+    share_pam: float = Field(description="Effective PAM share used for the dopamine of this compartment (1/0 for labelled compartments).")
+    share_ppl1: float
+    pairs: int
+    mean_ratio: float = Field(description="Mean of w/w0 over the compartment's KC->MBON pairs.")
+    min_ratio: float
+    pairs_below_w0: int
+
+
+class CompartmentWeightsResponse(PublicModel):
+    session_id: str
+    weights_sha256: str
+    reward_count: int
+    trial_count: int
+    compartments: list[CompartmentWeightSummary] = Field(description="One entry per compartment, in the order of the plastic layout (compartment name ascending).")
+
+
 class RewardRequest(PublicModel):
     value: float = Field(description="Reward r in [-1, 1]: positive = reward (PAM compartments), negative = punishment (PPL1). Outside the range or non-finite: 422 INVALID_REWARD.")
     compartments: dict[str, float] | None = Field(default=None, description="Optional explicit dopamine D_c in [0, 1] per compartment (experiments); overrides the level computed from value.")

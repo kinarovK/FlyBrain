@@ -470,6 +470,29 @@ class SessionManager:
         finally:
             lock.release()
 
+    def compartment_weights(self, session_id: str) -> dict:
+        """Read-only w/w0 summary per compartment (task 0011 L4 viewer overlay)."""
+        session = self._plastic(session_id)
+        lock = self._locked(session)
+        try:
+            plastic = session.plasticity
+            weights, weights_sha256 = plastic.weights.copy(), self._weights_sha256(plastic)
+            rewards, trials = plastic.reward_count, plastic.trial_count
+        finally:
+            lock.release()
+        layout = plastic.layout
+        ratio = weights / layout.w0
+        count = len(layout.compartments)
+        pairs = np.bincount(layout.pair_compartment, minlength=count)
+        sums = np.bincount(layout.pair_compartment, weights=ratio, minlength=count)
+        below = np.bincount(layout.pair_compartment, weights=(ratio < 1.0).astype(np.float64), minlength=count)
+        minimum = np.ones(count)
+        np.minimum.at(minimum, layout.pair_compartment, ratio)
+        return {"session_id": session_id, "weights_sha256": weights_sha256, "reward_count": rewards, "trial_count": trials,
+                "compartments": [{"compartment": name, "share_pam": float(layout.share_pam[i]), "share_ppl1": float(layout.share_ppl1[i]), "pairs": int(pairs[i]),
+                                  "mean_ratio": float(sums[i] / pairs[i]) if pairs[i] else 1.0, "min_ratio": float(minimum[i]), "pairs_below_w0": int(round(below[i]))}
+                                 for i, name in enumerate(layout.compartments)]}
+
     def _identity(self) -> dict:
         config, config_sha = self.runtime.plasticity()
         return {"format": PLASTIC_WEIGHTS_FORMAT, "version": 1, "rule": PLASTICITY_RULE, "parameters": plasticity_parameters(config), "plasticity_config_version": config["version"],

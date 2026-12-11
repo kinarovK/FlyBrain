@@ -254,3 +254,11 @@ def test_performance_and_memory_of_plastic_sessions(api, domain, calibration, od
     record_measurement("L3 reward call", f"engine {reward['reward_wall_seconds'] * 1000:.2f} ms ({reward['pairs_changed']} pairs changed), HTTP round trip {reward_http * 1000:.1f} ms; weight export {export_http * 1000:.1f} ms")
     assert overhead <= 0.25, f"plasticity overhead {overhead:.1%} per step"
     assert owned < 8 * 1048576
+
+
+def test_every_mbon_is_listed_under_its_compartment(api) -> None:
+    """Task 0011 L4: the domain endpoint lists the MBON roots of each compartment (all 96 MBONs, each once)."""
+    body = api.get("/api/v1/brain/domains/mushroom_body").json()
+    listed = [root for item in body["compartments"] for root in item["mbon_root_ids"]]
+    assert all(len(item["mbon_root_ids"]) == item["mbon_count"] for item in body["compartments"])
+    assert len(listed) == len(set(listed)) == body["summary"]["neurons_by_group"]["MBON"] == 96

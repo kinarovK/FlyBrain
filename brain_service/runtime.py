@@ -13,8 +13,8 @@ from brain_service.config import ServiceConfig
 from brain_service.errors import ServiceError
 from brain_service.layout import LayoutProvider
 from scripts.brain_positions import BrainPositions
-from scripts.neural_dynamics import NeuralDynamicsError, _load_graph, default_config_path, default_data_dir, load_config, repository_root, validate_config
-from scripts.mushroom_body_domain import DOMAIN_NAME as MUSHROOM_BODY, REQUIRED_TRANSMITTER_MODE as MUSHROOM_BODY_TRANSMITTER_MODE, MushroomBodyDomain, select_mushroom_body
+from scripts.neural_dynamics import NeuralDynamicsError, PlasticLayout, _load_graph, default_config_path, default_data_dir, load_config, load_plasticity_config, repository_root, validate_config
+from scripts.mushroom_body_domain import DOMAIN_NAME as MUSHROOM_BODY, REQUIRED_TRANSMITTER_MODE as MUSHROOM_BODY_TRANSMITTER_MODE, MushroomBodyDomain, plastic_layout, select_mushroom_body
 from scripts.whole_brain_scaling import WHOLE_NODES, WholeTier, load_whole_config, select_tier
 
 
@@ -81,6 +81,10 @@ class BrainRuntime:
         # L2 calibration artifact (read-only); served by /domains/mushroom_body/odours when it matches the prepared domain.
         self.calibration_path = repository_root() / "modules" / "learning" / "config" / "mb-calibration-v1.json"
         self._mushroom_body_fingerprint: str | None = None
+        # L3 plasticity (mushroom_body only): versioned parameters and the shared, immutable plastic-pair layout.
+        self.plasticity_config_path = repository_root() / "brain" / "configs" / "plasticity-v1.default.json"
+        self._plasticity: tuple[dict, str] | None = None
+        self._plastic_layout: PlasticLayout | None = None
 
     def start(self) -> None:
         started = time.perf_counter()
@@ -167,17 +171,48 @@ class BrainRuntime:
         """The prepared mushroom_body domain (prepared on first use)."""
         return self.domain(MUSHROOM_BODY, MUSHROOM_BODY_TRANSMITTER_MODE)
 
+    def mushroom_body_fingerprint(self) -> str:
+        """Fingerprint of the prepared mushroom_body domain (the one recorded by the L2 calibration)."""
+        from scripts.mb_calibration import domain_fingerprint
+        prepared = self.mushroom_body()
+        if self._mushroom_body_fingerprint is None:
+            self._mushroom_body_fingerprint = domain_fingerprint(prepared.mushroom_body, MUSHROOM_BODY_TRANSMITTER_MODE)["fingerprint"]
+        return self._mushroom_body_fingerprint
+
+    def plasticity(self) -> tuple[dict, str]:
+        """(plasticity config, sha256 of its canonical JSON); loaded once."""
+        if self._plasticity is None:
+            import hashlib
+            try:
+                config = load_plasticity_config(self.plasticity_config_path)
+            except NeuralDynamicsError as exc:
+                raise ServiceError("GRAPH_NOT_READY", "The plasticity configuration is invalid.", 503) from exc
+            self._plasticity = (config, hashlib.sha256(json.dumps(config, sort_keys=True).encode("utf-8")).hexdigest())
+        return self._plasticity
+
+    def plastic_layout(self) -> PlasticLayout:
+        """The shared plastic-pair layout of the mushroom_body domain (built once, never modified)."""
+        if self._plastic_layout is None:
+            self._plastic_layout = plastic_layout(self.mushroom_body().mushroom_body)
+        return self._plastic_layout
+
+    def calibration_fingerprint(self) -> str | None:
+        """sha256 of the L2 calibration file, or None without one (recorded in exported weights)."""
+        import hashlib
+        try:
+            return hashlib.sha256(self.calibration_path.read_bytes()).hexdigest()
+        except OSError:
+            return None
+
     def mushroom_body_calibration(self) -> tuple[PreparedDomain, dict, str]:
         """The L2 calibration artifact, checked against the prepared mushroom_body domain: (domain, artifact, fingerprint)."""
-        from scripts.mb_calibration import FORMAT, VERSION, domain_fingerprint
+        from scripts.mb_calibration import FORMAT, VERSION
         prepared = self.mushroom_body()
         try:
             artifact = json.loads(self.calibration_path.read_text(encoding="utf-8"))
         except (OSError, ValueError) as exc:
             raise ServiceError("CALIBRATION_NOT_READY", "No calibration artifact for the mushroom_body domain (modules/learning/config/mb-calibration-v1.json, written by sprint L2).", 503) from exc
-        if self._mushroom_body_fingerprint is None:
-            self._mushroom_body_fingerprint = domain_fingerprint(prepared.mushroom_body, MUSHROOM_BODY_TRANSMITTER_MODE)["fingerprint"]
-        fingerprint = self._mushroom_body_fingerprint
+        fingerprint = self.mushroom_body_fingerprint()
         recorded = artifact.get("domain", {}).get("fingerprint") if isinstance(artifact, dict) else None
         if not isinstance(artifact, dict) or (artifact.get("format"), artifact.get("version")) != (FORMAT, VERSION) or artifact.get("result") != "targets_met" or recorded != fingerprint:
             raise ServiceError("CALIBRATION_MISMATCH", "The calibration artifact does not belong to the prepared mushroom_body domain or does not meet its targets; rerun scripts/mb_calibration.py.", 409,

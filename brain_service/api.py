@@ -13,7 +13,7 @@ from brain_service import API_VERSION, SERVICE_VERSION
 from brain_service.config import ServiceConfig, load_service_config
 from brain_service.errors import ServiceError
 from brain_service.runtime import BrainRuntime
-from brain_service.schemas import CalibratedOdour, BatchReadoutRequest, BatchReadoutResponse, BrainInfoResponse, CreateSessionRequest, HopsRequest, HopsResponse, MushroomBodyChannelsResponse, MushroomBodyDomainResponse, MushroomBodyOdoursResponse, ServiceLimitsInfo, CreateSessionResponse, ErrorEnvelope, LiveResponse, NeuronDiagnosticResponse, ReadyResponse, ResetResponse, SessionResponse, SessionLayoutResponse, SessionRootsResponse, StateResponse, StepRequest, StepResponse
+from brain_service.schemas import CalibratedOdour, PlasticWeights, PlasticWeightsImportResponse, ResetRequest, RewardRequest, RewardResponse, BatchReadoutRequest, BatchReadoutResponse, BrainInfoResponse, CreateSessionRequest, HopsRequest, HopsResponse, MushroomBodyChannelsResponse, MushroomBodyDomainResponse, MushroomBodyOdoursResponse, ServiceLimitsInfo, CreateSessionResponse, ErrorEnvelope, LiveResponse, NeuronDiagnosticResponse, ReadyResponse, ResetResponse, SessionResponse, SessionLayoutResponse, SessionRootsResponse, StateResponse, StepRequest, StepResponse
 from brain_service.sessions import SessionManager
 
 
@@ -88,22 +88,22 @@ def create_app(*, config: ServiceConfig | None = None, runtime: BrainRuntime | N
 
     @app.post("/api/v1/brain/sessions", status_code=201, response_model=CreateSessionResponse, responses={404: {"model": ErrorEnvelope}, 422: {"model": ErrorEnvelope}, 429: {"model": ErrorEnvelope}, 503: {"model": ErrorEnvelope}})
     def create_session(request: CreateSessionRequest) -> CreateSessionResponse:
-        session = manager.create(request.execution_mode, request.transmitter_mode)
+        session = manager.create(request.execution_mode, request.transmitter_mode, request.plasticity)
         identity = {"neural_format": session.domain.phase4_config["format"], "neural_version": session.domain.phase4_config["version"], "transmitter_mode": request.transmitter_mode, "execution_mode": session.domain.mode}
-        return {"api_version": API_VERSION, "session_id": session.session_id, "status": "ready", "execution_mode": session.domain.mode, "neuron_count": int(session.domain.root_ids.size), "transmitter_mode": request.transmitter_mode, "resolved_configuration": identity}
+        return {"api_version": API_VERSION, "session_id": session.session_id, "status": "ready", "execution_mode": session.domain.mode, "neuron_count": int(session.domain.root_ids.size), "transmitter_mode": request.transmitter_mode, "resolved_configuration": identity, "plasticity": session.plasticity is not None}
 
     @app.get("/api/v1/brain/sessions/{session_id}", response_model=SessionResponse, responses={404: {"model": ErrorEnvelope}, 422: {"model": ErrorEnvelope}})
     def get_session(session_id: str) -> SessionResponse:
         session = manager.get(session_id)
-        return {"session_id": session.session_id, "status": session.safety_status, "execution_mode": session.domain.mode, "simulation_step": session.state.step, "neuron_count": int(session.domain.root_ids.size), "resolved_configuration": {"neural_format": session.domain.phase4_config["format"], "neural_version": session.domain.phase4_config["version"], "transmitter_mode": session.domain.phase4_config["transmitter"]["mode"], "execution_mode": session.domain.mode}}
+        return {"session_id": session.session_id, "status": session.safety_status, "execution_mode": session.domain.mode, "simulation_step": session.state.step, "neuron_count": int(session.domain.root_ids.size), "resolved_configuration": {"neural_format": session.domain.phase4_config["format"], "neural_version": session.domain.phase4_config["version"], "transmitter_mode": session.domain.phase4_config["transmitter"]["mode"], "execution_mode": session.domain.mode}, "plasticity": session.plasticity is not None}
 
     @app.delete("/api/v1/brain/sessions/{session_id}", status_code=204, responses={404: {"model": ErrorEnvelope}, 422: {"model": ErrorEnvelope}})
     def delete_session(session_id: str) -> Response:
         manager.delete(session_id); return Response(status_code=204)
 
     @app.post("/api/v1/brain/sessions/{session_id}/reset", response_model=ResetResponse, responses={404: {"model": ErrorEnvelope}, 409: {"model": ErrorEnvelope}, 422: {"model": ErrorEnvelope}})
-    def reset(session_id: str) -> ResetResponse:
-        started = time.perf_counter(); session = manager.reset(session_id)
+    def reset(session_id: str, request: ResetRequest | None = None) -> ResetResponse:
+        started = time.perf_counter(); session = manager.reset(session_id, request.reset_weights if request is not None else False)
         return {"session_id": session.session_id, "status": "reset", "simulation_step": 0, "reset_wall_seconds": time.perf_counter() - started}
 
     # exclude_none keeps responses without "record" byte-identical to the
@@ -114,6 +114,26 @@ def create_app(*, config: ServiceConfig | None = None, runtime: BrainRuntime | N
         response = manager.step(session_id, request.steps, [(entry.root_id, entry.amplitude) for entry in request.stimulus], max_events, request.record)
         response["api_version"] = API_VERSION
         return response
+
+    @app.post("/api/v1/brain/sessions/{session_id}/reward", response_model=RewardResponse, responses={404: {"model": ErrorEnvelope}, 409: {"model": ErrorEnvelope}, 422: {"model": ErrorEnvelope}})
+    def reward(session_id: str, request: RewardRequest) -> RewardResponse:
+        """Applies one reward to a plastic session (learning spec 6.3-6.4): per-compartment dopamine, depression of the eligible KC->MBON pairs."""
+        return manager.reward(session_id, request.value, request.compartments)
+
+    @app.get("/api/v1/brain/sessions/{session_id}/plastic-weights", response_model=PlasticWeights, responses={404: {"model": ErrorEnvelope}, 409: {"model": ErrorEnvelope}, 422: {"model": ErrorEnvelope}})
+    def get_plastic_weights(session_id: str) -> PlasticWeights:
+        """Exports the plastic weights (float32, base64) with checksum, domain/calibration fingerprints, rule parameters and counters."""
+        return manager.export_weights(session_id)
+
+    @app.put("/api/v1/brain/sessions/{session_id}/plastic-weights", response_model=PlasticWeightsImportResponse, responses={404: {"model": ErrorEnvelope}, 409: {"model": ErrorEnvelope}, 422: {"model": ErrorEnvelope}})
+    def put_plastic_weights(session_id: str, request: PlasticWeights) -> PlasticWeightsImportResponse:
+        """Imports exported weights; every fingerprint, the checksum and the [0, w0] bounds are checked."""
+        return manager.import_weights(session_id, request.model_dump())
+
+    @app.post("/api/v1/brain/sessions/{session_id}/reset-weights", response_model=PlasticWeightsImportResponse, responses={404: {"model": ErrorEnvelope}, 409: {"model": ErrorEnvelope}, 422: {"model": ErrorEnvelope}})
+    def reset_weights(session_id: str) -> PlasticWeightsImportResponse:
+        """Sets every plastic weight to w0; the dynamic state and the traces are not touched."""
+        return manager.reset_weights(session_id)
 
     @app.get("/api/v1/brain/sessions/{session_id}/state", response_model=StateResponse, responses={404: {"model": ErrorEnvelope}, 409: {"model": ErrorEnvelope}, 422: {"model": ErrorEnvelope}})
     def state(session_id: str) -> StateResponse:

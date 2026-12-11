@@ -26,6 +26,10 @@ Phase 4 912-neuron domain; `whole` is exactly the 139,255-root Phase 3 domain;
 `mushroom_body` (task 0011 L1, transmitter mode only) is the 5,837-neuron
 mushroom-body domain of the learning spec. Its channels and compartments are
 served read-only by `GET /api/v1/brain/domains/mushroom_body[/channels]`; see
+`brain-service-integration.md`. With `"plasticity": true` (mushroom_body
+only, task 0011 L3) a session gets its own plastic KC→MBON weights and
+eligibility traces. Rewards, weight export/import and reset-weights are under
+`/sessions/{id}/reward`, `/plastic-weights` and `/reset-weights`; see
 `brain-service-integration.md`.
 The graph/CSR domain is immutable and process-shared; session state is private
 and is lost on service restart.
@@ -103,7 +107,10 @@ RESOURCE_LIMIT_EXCEEDED`. Other stable error codes include `GRAPH_NOT_READY`, `L
 `SESSION_NOT_FOUND`, `UNKNOWN_ROOT_ID`, `INVALID_CONFIGURATION`, `UNSUPPORTED_MODE`,
 `INVALID_STEP_COUNT`, `RECORDING_LIMIT_EXCEEDED`, `NUMERICAL_FAILURE`, `RUNAWAY_ACTIVITY`,
 `CALIBRATION_NOT_READY`, `CALIBRATION_MISMATCH` (mushroom-body odours, see
-brain-service-integration.md), and `INTERNAL_ERROR`. Errors use `{"error":{"code", "message", "details"}}`
+brain-service-integration.md), the plasticity codes `PLASTICITY_UNSUPPORTED_MODE`,
+`PLASTICITY_NOT_ENABLED`, `INVALID_REWARD`, `UNKNOWN_COMPARTMENT`,
+`WEIGHTS_FINGERPRINT_MISMATCH`, `WEIGHTS_CHECKSUM_MISMATCH`, `WEIGHTS_OUT_OF_BOUNDS`,
+`WEIGHTS_INVALID`, and `INTERNAL_ERROR`. Errors use `{"error":{"code", "message", "details"}}`
 and do not expose paths or tracebacks.
 
 Delete with `DELETE /api/v1/brain/sessions/{session_id}`. Shutdown rejects new

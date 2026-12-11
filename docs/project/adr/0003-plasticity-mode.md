@@ -70,6 +70,15 @@ existing modes.
   sign policy nor LIF, propagation or safety, and it leaves `reference`,
   `whole` and the Topo/Trader golden fingerprints unchanged. The mushroom-body
   golden counts were re-recorded once for it, in a separate commit.
+- **Implemented in L3 (2026-12-11)** under the pre-approval above:
+  - Traces and plastic weights are in `scripts/neural_dynamics.py`; the
+    service only calls them.
+  - A plastic session owns a copy of the domain's CSR data, about 4 MiB.
+  - Plasticity is opt-in per session (`"plasticity": true`, `mushroom_body`
+    only).
+  - Plasticity off, and plasticity on without a reward, are bit-identical to
+    the frozen engine. Equality tests on the fixture and on real data prove
+    this, and the golden fingerprints are unchanged (learning spec 9.5).
 - **Learned weights are local state with provenance.**
   - They live under `data/learning/<module>/<run-id>/`, which is git-ignored.
   - Each run stores the weights, the domain fingerprint, rule and parameters,

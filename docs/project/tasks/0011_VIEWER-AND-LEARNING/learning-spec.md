@@ -505,12 +505,12 @@ w[p]  ← clip(w[p] + Δw[p], 0, w0[p])
 - `reset` with `reset_weights: true` also sets `w = w0`.
 - `POST …/reset-weights` sets `w = w0` without touching the dynamic state.
 
-### 6.6 Parameters (file `brain/configs/learning-v1.default.json`, created in L3)
+### 6.6 Parameters (file `brain/configs/plasticity-v1.default.json`, created in L3)
 
 | Parameter | Default | Source | Justification |
 |---|---|---|---|
 | plastic set | all 62,261 KC→MBON pairs | literature + data | KC→MBON is the site of dopamine-induced plasticity (Hige et al. 2015). |
-| τe | 50 ms (500 steps) | modelling assumption | Must cover one trial (≤ 20 ms drive + settle) up to the reward call. Biological pairing windows are on the scale of seconds; the simulation compresses time. |
+| τe | 50 ms (500 steps) | modelling assumption | Must cover one trial up to the reward call. Biological pairing windows are on the scale of seconds; the simulation compresses time. (Written for a drive of ≤ 20 ms. The L2 calibration chose 80 ms drive + 50 ms settle, so a KC that fires early in the drive keeps e^(−130/50) ≈ 7 % of its last increment at the reward; see section 9.5.) |
 | e_max | 5 | modelling assumption | Stops a few bursting KCs from dominating an update. |
 | η | 0.05 per spike-equivalent | modelling assumption | With one reward and e ≈ 1–3, a pair loses 5–15 % of `w0`; ten paired trials can depress active pairs by more than half. Strong depression after pairing is reported (Hige et al. 2015) but not converted into this unit. |
 | r range | [−1, 1] | modelling assumption | Normalised reward; modules scale their own signals into it. |
@@ -571,24 +571,26 @@ responses are unchanged, and OpenAPI tests cover the new schemas.
   step contract does not change.
 - Limits: the existing `max_sessions` (4) applies.
 
-**L3:**
+**L3 (implemented 2026-12-11; the contract in `docs/brain-service-integration.md`):**
 
 | Route | Body → result | Errors |
 |---|---|---|
-| `POST /sessions` with `"plasticity": {"enabled": true}` | Only valid for `mushroom_body` | `422 PLASTICITY_UNSUPPORTED` for other modes |
-| `POST /sessions/{id}/plasticity` | `{"enabled": bool}`. Off means no eligibility updates and rewards are rejected; the state is identical to the frozen engine on the same domain | `409 SESSION_BUSY` |
-| `POST /sessions/{id}/reward` | `{"value": r, "compartments": {"MBON01": 0.5, …}?}` → `{pairs_changed, sum_abs_dw, min_w_ratio, weights_sha256, reward_count}` | `422 INVALID_REWARD` (r outside [−1, 1], non-finite, D outside [0, 1]), `422 UNKNOWN_COMPARTMENT`, `409 PLASTICITY_DISABLED`, `409 SESSION_BUSY` |
-| `GET /sessions/{id}/plastic-weights` | `{format: "flybrain-plastic-weights", version: 1, rule: "kc-mbon-three-factor-v1", parameters, domain_fingerprint, pair_count, pairs_order: "pre_root,post_root ascending", w0_sha256, weights_f32_b64, weights_sha256, reward_count}` | — |
-| `PUT /sessions/{id}/plastic-weights` | Same body | `409 DOMAIN_FINGERPRINT_MISMATCH`, `422 WEIGHTS_CHECKSUM_MISMATCH`, `422 WEIGHTS_OUT_OF_BOUNDS` (any w outside [0, w0]), `422 RULE_MISMATCH` |
-| `POST /sessions/{id}/reset-weights` | `w = w0` | — |
-| `POST /sessions/{id}/reset` | `{"reset_weights": false}` (default keeps weights) | — |
+| `POST /sessions` with `"plasticity": true` | Only valid for `mushroom_body`; the response and `GET /sessions/{id}` carry `"plasticity"` | `422 PLASTICITY_UNSUPPORTED_MODE` for other modes; `429 RESOURCE_LIMIT_EXCEEDED` above `max_plastic_sessions` |
+| `POST /sessions/{id}/reward` | `{"value": r, "compartments": {"MBON01": 0.5, …}?}` → `{dopamine (per compartment), pairs_changed, sum_abs_dw, weights {min_ratio, mean_ratio, max_ratio, pairs_below_w0}, weights_sha256, reward_count, trial_count, reward_wall_seconds}` | `422 INVALID_REWARD` (r outside [−1, 1], non-finite, D outside [0, 1]), `422 UNKNOWN_COMPARTMENT`, `409 PLASTICITY_NOT_ENABLED`, `409 SESSION_BUSY` |
+| `GET /sessions/{id}/plastic-weights` | `{format: "flybrain-plastic-weights", version: 1, rule, parameters, plasticity_config_version, plasticity_config_sha256, domain_fingerprint, calibration_fingerprint, pair_count, pairs_order, w0_sha256, weights_f32_b64, weights_sha256, reward_count, trial_count}` | `409 PLASTICITY_NOT_ENABLED` |
+| `PUT /sessions/{id}/plastic-weights` | Same body | `409 WEIGHTS_FINGERPRINT_MISMATCH` (any identity field: domain or calibration fingerprint, rule, parameters, config sha, pair list), `422 WEIGHTS_CHECKSUM_MISMATCH`, `422 WEIGHTS_OUT_OF_BOUNDS` (any w outside [0, w0]), `422 WEIGHTS_INVALID` |
+| `POST /sessions/{id}/reset-weights` | `w = w0`, counters 0; dynamic state and traces untouched | `409 PLASTICITY_NOT_ENABLED` |
+| `POST /sessions/{id}/reset` | `{"reset_weights": false}` (default keeps weights; traces always cleared) | `409 PLASTICITY_NOT_ENABLED` for `reset_weights` on a frozen session |
+
+Not implemented in v1: switching plasticity on or off for an existing session
+(`POST /sessions/{id}/plasticity`). A session is created plastic or frozen.
+A plastic session without reward calls is bit-identical to a frozen one.
 
 **New service limits** (in `brain-service-v1.default.json`, never raised to make a test pass):
 
 | Limit | Default | Notes |
 |---|---:|---|
 | `max_plastic_sessions` | 2 | — |
-| `max_reward_calls_per_request_burst` | 1 | Rewards are one call each; no batching in v1 |
 
 **Domain fingerprint:** sha256 over
 
@@ -597,6 +599,12 @@ responses are unchanged, and OpenAPI tests cover the new schemas.
 - the ascending root ids,
 - the plastic pair list,
 - `w0` as float32.
+
+As implemented (L2/L3), the fingerprint is the one in the calibration file
+(`scripts/mb_calibration.py::domain_fingerprint`). It covers the source
+manifest, rule version, root ids, plastic pair list, transmitter mode and the
+sha256 of the whole propagation matrix, so `w0` is included. Exported weights
+also carry `w0_sha256` (float32) and the sha256 of the calibration file.
 
 **Learned state** (local only, `data/learning/`, git-ignored):
 
@@ -1098,6 +1106,65 @@ the full calibration, including the 3-odour check. An alternative is to remove
 only the net-excitatory APL→KC pairs (also 16 odours); it is less principled,
 because it acts on pairs rather than on the transmitter evidence of rows.
 
+### 9.5 L3 plasticity engine check (2026-12-11)
+
+**Wiring.**
+- The rule lives in `scripts/neural_dynamics.py`, the shared engine. The
+  service only calls these functions.
+- `advance_dynamic_state(..., plasticity=None)` updates the KC traces after a
+  step only when it is given a plastic state. The frozen path runs the same
+  instructions as before.
+- A plastic session propagates with its own copy of the domain's CSR `data`
+  array (indices and indptr shared), initialised to the exact float64 `w0`.
+- The immutable pair layout is built once per domain and shared by all
+  plastic sessions: the positions of the 62,261 pairs in the CSR data, `w0`,
+  KC and compartment per pair, and the effective PAM/PPL1 shares.
+- `apply_reward` writes only pairs with Δw ≠ 0, as float32-representable
+  values, so an exported float32 weight file imports back exactly.
+
+**Bit-identity.**
+- A plastic session without a reward call equals a frozen session bit for
+  bit: steps, recordings, state, spikes. This is tested on the fixture
+  (engine and API) and on real data with the calibrated odours.
+- Reward 0 leaves weights, traces and the dynamic state bit-identical.
+- The golden files are unchanged: Topo, Trader, mushroom-body counts and the
+  pre-V1 step responses.
+- New golden file: `tests/golden/plastic-weights-v1.json`. It pins the
+  weights after a fixed stimulus/reward sequence, on the fixture and on the
+  real domain.
+
+**A/B sanity check (a preview of L5, not its metric).**
+- Odours: A = odour-08, B = odour-11, the lowest-overlap pair (KC Jaccard
+  0.009).
+- Protocol: pre-test, then 5 × (A trial, reward +1), then post-test.
+- Spikes of the MBONs in PAM compartments per trial:
+  - A: 133 → 83 (**−37.6 %**);
+  - B: 240 → 240 (**0 %**).
+- MBONs in PPL1 compartments: A 87 → 52, B unchanged. Their weights did not
+  change; their input from other MBONs fell.
+- Weights: 716 of 62,261 pairs fell below w0 (712–716 changed per reward).
+  The 607 PAM pairs of A-active KCs ended at a mean w/w0 of 0.868 (minimum
+  0.664).
+- Pairs in PPL1 compartments, and pairs of KCs that were never active, are
+  unchanged.
+
+**Performance (dev machine, calibrated odour trial, best of 3).**
+- Step time: plasticity off 0.729 ms/step, on 0.760 ms/step (**+4.2 %**;
+  target ≤ 25 %).
+- Memory per plastic session: **3.84 MiB** (CSR data copy 3.80 MiB plus
+  traces; working set +4.0 MiB at creation). The shared layout takes 3.1 MiB
+  once per domain.
+- Reward call: about 1 ms in the engine and about 4 ms over HTTP. Weight
+  export: about 4 ms.
+
+**Note on τe.**
+- With the calibrated 80 ms drive and 50 ms settle, the trace at the reward
+  call is about 1.3 for the most active KCs, so one reward changes a pair by
+  at most 6.7 %.
+- Section 6.6 expected 5–15 % with e ≈ 1–3. The default is kept as approved;
+  L5 will show whether it is enough. Changing it needs a spec amendment
+  (section 10).
+
 ## 10. Risks and go/no-go points
 
 | Point | Failure | What we do |
@@ -1223,6 +1290,20 @@ Consequences:
 - Section 9.4: final results with the 15-state table; the triple measurements
   are history.
 - Section 10: L2 passed; new state-coverage risk.
+
+### Owner notes, 2026-12-11
+
+Recorded verbatim:
+
+- L2 open point 1 confirmed: the minimum calibrated odour count is 15.
+- L2 open point 2 accepted: the L6 zero-reward control may use the 15 cached test trials, provided L3 proves that reward 0
+  leaves all plastic weights and the engine state bit-identical.
+
+Consequences:
+- Section 9.1 already uses 15.
+- L3 proves the zero-reward condition (section 9.5). It is tested on the
+  fixture and through the API: weights, traces and the dynamic state are
+  bit-identical after a reward of 0. Only `reward_count` advances.
 
 ## 12. Sources (checked 2026-12-08)
 

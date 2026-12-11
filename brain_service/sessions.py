@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import base64
+import hashlib
+import math
 import threading
 import time
 import uuid
@@ -12,7 +14,12 @@ from brain_service.config import ServiceConfig
 from brain_service.errors import ServiceError
 from brain_service.runtime import BrainRuntime, PreparedDomain
 from brain_service.schemas import RecordingRequest, TopChangedRoots
-from scripts.neural_dynamics import DynamicState, advance_dynamic_state, evaluate_safety, initialize_dynamic_state
+from scripts.neural_dynamics import (PLASTICITY_RULE, DynamicState, NeuralDynamicsError, PlasticityState, advance_dynamic_state, apply_reward, clear_eligibility,
+                                     dopamine_levels, evaluate_safety, export_plastic_weights, import_plastic_weights, initialize_dynamic_state, initialize_plasticity,
+                                     plasticity_parameters, reset_plastic_weights, weight_summary)
+
+PLASTIC_WEIGHTS_FORMAT = "flybrain-plastic-weights"
+PLASTIC_PAIRS_ORDER = "pre_root,post_root ascending (the mushroom_body domain's KC->MBON pair list)"
 
 
 MEMBRANE_ENCODING = "float16-delta-le-base64"
@@ -85,11 +92,24 @@ class BrainSession:
     consecutive_synchronous_steps: int = 0
     lock: threading.Lock = field(default_factory=threading.Lock)
     sorted_root_ids: np.ndarray = field(init=False)
+    # Task 0011 L3: per-session plastic state (mushroom_body only); None = the frozen engine, unchanged.
+    plasticity: PlasticityState | None = None
 
     def __post_init__(self) -> None:
         self.sorted_root_ids = np.sort(self.domain.root_ids.copy())
 
-    def reset(self) -> None:
+    @property
+    def matrix(self):
+        """Propagation matrix: the shared domain matrix, or the plastic session's own copy of its weights."""
+        return self.domain.matrix if self.plasticity is None else self.plasticity.matrix
+
+    def reset(self, reset_weights: bool = False) -> None:
+        if self.plasticity is not None:
+            if self.state.step > 0:
+                self.plasticity.trial_count += 1  # a reset after simulated steps ends a trial
+            clear_eligibility(self.plasticity)
+            if reset_weights:
+                reset_plastic_weights(self.plasticity)
         self.state = initialize_dynamic_state(self.domain.root_ids.size, self.domain.phase4_config)
         self.total_spike_counts.fill(0); self.first_spike_step.fill(-1)
         self.total_spikes, self.safety_status, self.safety_reason, self.consecutive_synchronous_steps = 0, "completed", None, 0
@@ -102,14 +122,19 @@ class SessionManager:
         self._registry_lock = threading.Lock()
         self._whole_operation_lock = threading.Lock()
 
-    def create(self, mode: str, transmitter_mode: str) -> BrainSession:
+    def create(self, mode: str, transmitter_mode: str, plasticity: bool = False) -> BrainSession:
+        if plasticity and mode != "mushroom_body":
+            raise ServiceError("PLASTICITY_UNSUPPORTED_MODE", "Plasticity exists only in execution_mode 'mushroom_body' (transmitter mode).", 422, {"execution_mode": mode})
         with self._registry_lock:
             if len(self._sessions) >= self.config.max_sessions:
                 raise ServiceError("RESOURCE_LIMIT_EXCEEDED", "Maximum active session limit reached.", 429)
             if mode == "whole" and sum(session.domain.mode == "whole" for session in self._sessions.values()) >= self.config.max_whole_brain_sessions:
                 raise ServiceError("RESOURCE_LIMIT_EXCEEDED", "Maximum whole-brain session limit reached.", 429)
+            if plasticity and sum(session.plasticity is not None for session in self._sessions.values()) >= self.config.max_plastic_sessions:
+                raise ServiceError("RESOURCE_LIMIT_EXCEEDED", "Maximum plastic session limit reached.", 429, {"max_plastic_sessions": self.config.max_plastic_sessions})
             domain = self.runtime.domain(mode, transmitter_mode)
-            session = BrainSession(str(uuid.uuid4()), domain, initialize_dynamic_state(domain.root_ids.size, domain.phase4_config), np.zeros(domain.root_ids.size, dtype=np.uint64), np.full(domain.root_ids.size, -1, dtype=np.int64))
+            plastic = initialize_plasticity(domain.matrix, self.runtime.plastic_layout(), self.runtime.plasticity()[0], domain.phase4_config) if plasticity else None
+            session = BrainSession(str(uuid.uuid4()), domain, initialize_dynamic_state(domain.root_ids.size, domain.phase4_config), np.zeros(domain.root_ids.size, dtype=np.uint64), np.full(domain.root_ids.size, -1, dtype=np.int64), plasticity=plastic)
             self._sessions[session.session_id] = session
             return session
 
@@ -125,8 +150,10 @@ class SessionManager:
             if self._sessions.pop(session_id, None) is None:
                 raise ServiceError("SESSION_NOT_FOUND", "The requested session does not exist.", 404)
 
-    def reset(self, session_id: str) -> BrainSession:
+    def reset(self, session_id: str, reset_weights: bool = False) -> BrainSession:
         session = self.get(session_id)
+        if reset_weights and session.plasticity is None:
+            raise ServiceError("PLASTICITY_NOT_ENABLED", "reset_weights needs a plastic session (create it with \"plasticity\": true).", 409)
         if not session.lock.acquire(blocking=False):
             raise ServiceError("SESSION_BUSY", "The session is executing another mutation.", 409)
         whole_acquired = False
@@ -135,7 +162,7 @@ class SessionManager:
                 whole_acquired = self._whole_operation_lock.acquire(blocking=False)
                 if not whole_acquired:
                     raise ServiceError("RESOURCE_LIMIT_EXCEEDED", "A whole-brain operation is already active.", 429)
-            session.reset(); return session
+            session.reset(reset_weights); return session
         finally:
             if whole_acquired:
                 self._whole_operation_lock.release()
@@ -317,7 +344,7 @@ class SessionManager:
                 # decides where the caller looks at the state between steps.
                 nonlocal peak_count, request_counts
                 for _ in range(count_steps):
-                    spikes, candidate_peak = advance_dynamic_state(session.state, session.domain.matrix, external, session.domain.phase4_config)
+                    spikes, candidate_peak = advance_dynamic_state(session.state, session.matrix, external, session.domain.phase4_config, plasticity=session.plasticity)
                     indices = np.flatnonzero(spikes); count = int(indices.size); peak_count = max(peak_count, count)
                     request_counts += spikes; session.total_spike_counts += spikes
                     unseen = spikes & (session.first_spike_step < 0); session.first_spike_step[unseen] = session.state.step - 1
@@ -403,6 +430,107 @@ class SessionManager:
                     frame["spike_counts"] = chunk_counts[indices].astype(int).tolist()
             recording["frames"].append(frame)
         return recording
+
+    # ---- plasticity (task 0011 L3) ------------------------------------------------------------------------------
+    def _plastic(self, session_id: str) -> BrainSession:
+        session = self.get(session_id)
+        if session.plasticity is None:
+            raise ServiceError("PLASTICITY_NOT_ENABLED", "The session was created without plasticity (\"plasticity\": true, mushroom_body only).", 409)
+        return session
+
+    def _locked(self, session: BrainSession):
+        if not session.lock.acquire(blocking=False):
+            raise ServiceError("SESSION_BUSY", "The session is executing another mutation.", 409)
+        return session.lock
+
+    @staticmethod
+    def _weights_sha256(plastic: PlasticityState) -> str:
+        return hashlib.sha256(export_plastic_weights(plastic).tobytes()).hexdigest()
+
+    def reward(self, session_id: str, value: float, compartments: dict[str, float] | None) -> dict:
+        """Applies one reward to the session's traces (spec 6.3-6.4). The dynamic state is not touched."""
+        session = self._plastic(session_id)
+        layout = session.plasticity.layout
+        if not isinstance(value, (int, float)) or isinstance(value, bool) or not math.isfinite(value) or not -1.0 <= value <= 1.0:
+            raise ServiceError("INVALID_REWARD", "value must be a finite number in [-1, 1].", 422, {"value": str(value)})
+        for name, level in (compartments or {}).items():
+            if name not in layout.compartments:
+                raise ServiceError("UNKNOWN_COMPARTMENT", "Unknown compartment (see GET /api/v1/brain/domains/mushroom_body).", 422, {"compartment": name})
+            if not isinstance(level, (int, float)) or not math.isfinite(level) or not 0.0 <= level <= 1.0:
+                raise ServiceError("INVALID_REWARD", "Explicit compartment dopamine must be a finite number in [0, 1].", 422, {"compartment": name})
+        lock = self._locked(session)
+        try:
+            started = time.perf_counter()
+            dopamine = dopamine_levels(layout, float(value), compartments)
+            result = apply_reward(session.plasticity, dopamine)
+            elapsed = time.perf_counter() - started
+            return {"session_id": session_id, "value": float(value), "dopamine": {name: float(level) for name, level in zip(layout.compartments, dopamine)},
+                    **result, "weights": weight_summary(session.plasticity), "weights_sha256": self._weights_sha256(session.plasticity),
+                    "reward_count": session.plasticity.reward_count, "trial_count": session.plasticity.trial_count, "reward_wall_seconds": elapsed}
+        finally:
+            lock.release()
+
+    def _identity(self) -> dict:
+        config, config_sha = self.runtime.plasticity()
+        return {"format": PLASTIC_WEIGHTS_FORMAT, "version": 1, "rule": PLASTICITY_RULE, "parameters": plasticity_parameters(config), "plasticity_config_version": config["version"],
+                "plasticity_config_sha256": config_sha, "domain_fingerprint": self.runtime.mushroom_body_fingerprint(), "calibration_fingerprint": self.runtime.calibration_fingerprint()}
+
+    def export_weights(self, session_id: str) -> dict:
+        session = self._plastic(session_id)
+        lock = self._locked(session)
+        try:
+            plastic = session.plasticity
+            values = export_plastic_weights(plastic)
+            return {**self._identity(), "pair_count": int(values.size), "pairs_order": PLASTIC_PAIRS_ORDER, "w0_sha256": plastic.layout.w0_sha256,
+                    "weights_f32_b64": base64.b64encode(values.tobytes()).decode("ascii"), "weights_sha256": hashlib.sha256(values.tobytes()).hexdigest(),
+                    "reward_count": plastic.reward_count, "trial_count": plastic.trial_count,
+                    "note": "Learned KC->MBON weights of a simplified model: model state, not biological memory."}
+        finally:
+            lock.release()
+
+    def import_weights(self, session_id: str, body: dict) -> dict:
+        """Imports exported weights after checking every fingerprint, the checksum and the bounds. Traces and the
+        dynamic state are not touched; the counters are taken from the file."""
+        session = self._plastic(session_id)
+        plastic = session.plasticity
+        expected = {**self._identity(), "pair_count": int(plastic.layout.w0.size), "pairs_order": PLASTIC_PAIRS_ORDER, "w0_sha256": plastic.layout.w0_sha256}
+        mismatched = sorted(key for key, value in expected.items() if body.get(key) != value)
+        if mismatched:
+            raise ServiceError("WEIGHTS_FINGERPRINT_MISMATCH", "The weight file belongs to another domain, calibration, rule or parameter set.", 409,
+                               {"fields": mismatched, **{f"expected_{key}": expected[key] for key in mismatched if key.endswith(("fingerprint", "sha256"))}})
+        try:
+            raw = base64.b64decode(body.get("weights_f32_b64", ""), validate=True)
+        except (ValueError, TypeError) as exc:
+            raise ServiceError("WEIGHTS_INVALID", "weights_f32_b64 is not valid base64.", 422) from exc
+        if len(raw) != 4 * plastic.layout.w0.size:
+            raise ServiceError("WEIGHTS_INVALID", "weights_f32_b64 has the wrong length.", 422, {"bytes": len(raw), "expected_bytes": 4 * int(plastic.layout.w0.size)})
+        if hashlib.sha256(raw).hexdigest() != body.get("weights_sha256"):
+            raise ServiceError("WEIGHTS_CHECKSUM_MISMATCH", "weights_sha256 does not match the weights.", 422)
+        counters = [body.get("reward_count"), body.get("trial_count")]
+        if any(not isinstance(c, int) or isinstance(c, bool) or c < 0 for c in counters):
+            raise ServiceError("WEIGHTS_INVALID", "reward_count and trial_count must be non-negative integers.", 422)
+        lock = self._locked(session)
+        try:
+            try:
+                import_plastic_weights(plastic, np.frombuffer(raw, dtype="<f4"))
+            except NeuralDynamicsError as exc:
+                raise ServiceError("WEIGHTS_OUT_OF_BOUNDS", "Weights must be finite and within [0, w0] per pair.", 422) from exc
+            plastic.reward_count, plastic.trial_count = counters
+            return {"session_id": session_id, "status": "imported", "weights": weight_summary(plastic), "weights_sha256": self._weights_sha256(plastic),
+                    "reward_count": plastic.reward_count, "trial_count": plastic.trial_count}
+        finally:
+            lock.release()
+
+    def reset_weights(self, session_id: str) -> dict:
+        """w = w0 and counters zero; the dynamic state and the traces are not touched (spec 6.5)."""
+        session = self._plastic(session_id)
+        lock = self._locked(session)
+        try:
+            reset_plastic_weights(session.plasticity)
+            return {"session_id": session_id, "status": "weights_reset", "weights": weight_summary(session.plasticity), "weights_sha256": self._weights_sha256(session.plasticity),
+                    "reward_count": 0, "trial_count": 0}
+        finally:
+            lock.release()
 
     def close(self) -> None:
         with self._registry_lock:

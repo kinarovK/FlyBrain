@@ -27,6 +27,7 @@ class StimulusEntry(PublicModel):
 class CreateSessionRequest(PublicModel):
     execution_mode: Literal["reference", "whole", "mushroom_body"] = "reference"
     transmitter_mode: Literal["unsigned", "transmitter"] = "unsigned"
+    plasticity: bool = Field(default=False, description="Plastic KC->MBON weights and eligibility traces (task 0011 L3, rule kc-mbon-three-factor-v1). Only execution_mode 'mushroom_body'; otherwise 422 PLASTICITY_UNSUPPORTED_MODE. Without a reward call a plastic session behaves bit-identically to a frozen one.")
 
 
 class ResolvedConfigIdentity(PublicModel):
@@ -105,6 +106,7 @@ class CreateSessionResponse(PublicModel):
     neuron_count: int
     transmitter_mode: str
     resolved_configuration: ResolvedConfigIdentity
+    plasticity: bool = False
 
 
 class SessionResponse(PublicModel):
@@ -114,6 +116,7 @@ class SessionResponse(PublicModel):
     simulation_step: int
     neuron_count: int
     resolved_configuration: ResolvedConfigIdentity
+    plasticity: bool = False
 
 
 class StepEvent(PublicModel):
@@ -160,6 +163,10 @@ class StepResponse(PublicModel):
     returned_event_count: int
     engine_wall_seconds: float
     recording: StepRecording | None = Field(default=None, description="Present only when the request asked for a recording.")
+
+
+class ResetRequest(PublicModel):
+    reset_weights: bool = Field(default=False, description="Plastic sessions only: also set every plastic weight back to w0. A reset always clears the eligibility traces and keeps the weights otherwise.")
 
 
 class ResetResponse(PublicModel):
@@ -298,6 +305,7 @@ class ServiceLimitsInfo(PublicModel):
     max_record_frames: int
     max_record_roots: int
     max_record_snapshot_mb: int
+    max_plastic_sessions: int
 
 
 class HopsRequest(PublicModel):
@@ -394,6 +402,61 @@ class MushroomBodyDomainResponse(PublicModel):
     rss_after_bytes: int | None = Field(default=None, description="Service process working set right after preparation.")
     peak_rss_after_bytes: int | None = Field(default=None, description="Peak working set of the service process so far, read right after preparation.")
     note: str
+
+
+
+# ---- task 0011 L3: plasticity -------------------------------------------------------------------------------------
+class RewardRequest(PublicModel):
+    value: float = Field(description="Reward r in [-1, 1]: positive = reward (PAM compartments), negative = punishment (PPL1). Outside the range or non-finite: 422 INVALID_REWARD.")
+    compartments: dict[str, float] | None = Field(default=None, description="Optional explicit dopamine D_c in [0, 1] per compartment (experiments); overrides the level computed from value.")
+
+
+class PlasticWeightSummary(PublicModel):
+    min_ratio: float = Field(description="Smallest w / w0 over all plastic pairs.")
+    mean_ratio: float
+    max_ratio: float
+    pairs_below_w0: int
+
+
+class RewardResponse(PublicModel):
+    session_id: str
+    value: float
+    dopamine: dict[str, float] = Field(description="Dopamine level D_c applied per compartment (MBON cell type).")
+    pairs_changed: int
+    sum_abs_dw: float
+    weights: PlasticWeightSummary
+    weights_sha256: str
+    reward_count: int
+    trial_count: int
+    reward_wall_seconds: float
+
+
+class PlasticWeights(PublicModel):
+    format: Literal["flybrain-plastic-weights"]
+    version: Literal[1]
+    rule: str
+    parameters: dict[str, float]
+    plasticity_config_version: int
+    plasticity_config_sha256: str
+    domain_fingerprint: str
+    calibration_fingerprint: str | None = Field(description="sha256 of modules/learning/config/mb-calibration-v1.json, or null without one.")
+    pair_count: int
+    pairs_order: str
+    w0_sha256: str
+    weights_f32_b64: str = Field(description="Little-endian float32 weight per plastic pair, base64.")
+    weights_sha256: str = Field(description="sha256 of the decoded float32 bytes.")
+    reward_count: int
+    trial_count: int = Field(description="Resets after simulated steps since the weights were last set to w0.")
+    note: str = ""
+
+
+class PlasticWeightsImportResponse(PublicModel):
+    session_id: str
+    status: Literal["imported", "weights_reset"]
+    weights: PlasticWeightSummary
+    weights_sha256: str
+    reward_count: int
+    trial_count: int
 
 
 BrainInfoResponse.model_rebuild()

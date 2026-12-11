@@ -270,7 +270,9 @@ Graph:
 - The induced graph uses the engine's weight transform and signs.
 - In this domain only, DAN and DPM output rows (63,071) are excluded from fast
   propagation. These neurons are drawn and receive input, but do not drive others.
-- Propagation therefore uses 622,813 rows and 498,073 pairs.
+- Also in this domain only, APL output rows without a confident transmitter
+  prediction (7,337) are excluded (owner decision 13).
+- Propagation therefore uses 615,476 rows and 497,641 pairs.
 - The domain is prepared on first use, in about 5–10 s.
 - The counts are pinned by `tests/golden/mushroom-body-domain-v1.json`.
 
@@ -281,8 +283,44 @@ Graph:
 | `GET /api/v1/brain/domains/mushroom_body/odours` | The calibrated odour channels of sprint L2 (`modules/learning/config/mb-calibration-v1.json`, read-only): `domain_fingerprint`, `drive_steps`, `settle_steps`, mean/max Jaccard, and per odour `odour_id`, `rank`, `glomeruli`, `channel_ids`, `pn_root_ids`, `amplitude_mV_per_ms` (global amplitude × `amplitude_factor`), `kc_fraction`, `kc_active`. Served only when the artifact meets its targets and its domain fingerprint equals the prepared domain's: otherwise `409 CALIBRATION_MISMATCH`; without the file `503 CALIBRATION_NOT_READY`. |
 
 Stimulate a channel by sending the same amplitude to all of its `root_ids`
-through the usual `/step`; the step contract is unchanged. Weights are fixed:
-there is no plasticity before sprint L3 (ADR 0003).
+through the usual `/step`; the step contract is unchanged.
+
+### Plastic sessions (task 0011 L3)
+
+Plasticity is opt-in per session and exists only in `mushroom_body`
+(ADR 0003, learning spec section 6, rule `kc-mbon-three-factor-v1`):
+
+- **KC→MBON weights:** each of the 62,261 KC→MBON pairs has a per-session
+  weight `w`, starting at its structural value `w0`. Propagation uses the
+  session's weights.
+- **Eligibility traces:** each Kenyon cell's trace rises with its spikes,
+  decays with τe = 50 ms and is capped at 5.
+- **Weight changes happen only on a reward call:**
+  - each compartment c gets the dopamine level
+    `D_c = a_PAM(c)·max(r,0) + a_PPL1(c)·max(−r,0)`;
+  - `Δw = −η·D_c·e_KC·w0` with η = 0.05, and `w` is clipped to `[0, w0]`.
+- **No reward, no change:** a plastic session without a reward call is
+  bit-identical to a frozen one.
+- **Isolation:** the shared domain is never modified.
+
+Parameters: `brain/configs/plasticity-v1.default.json`.
+
+| Request | Result |
+|---|---|
+| `POST /api/v1/brain/sessions` with `"plasticity": true` | A plastic session (`"plasticity": true` in the response and in `GET .../sessions/{id}`). Other modes: `422 PLASTICITY_UNSUPPORTED_MODE`. At most `max_plastic_sessions` (2): otherwise `429 RESOURCE_LIMIT_EXCEEDED`. |
+| `POST .../sessions/{id}/reward` `{"value": r, "compartments": {"MBON01": 0.5}?}` | `r` in [−1, 1] (positive = reward, PAM; negative = punishment, PPL1). Optional explicit `D_c` in [0, 1] per compartment. Returns `dopamine` per compartment, `pairs_changed`, `sum_abs_dw`, `weights` (`min_ratio`, `mean_ratio`, `max_ratio` of w/w0, `pairs_below_w0`), `weights_sha256`, `reward_count`, `trial_count`, `reward_wall_seconds`. The dynamic state is not touched. |
+| `GET .../sessions/{id}/plastic-weights` | `format` `flybrain-plastic-weights` v1, `rule`, `parameters`, `plasticity_config_version`, `plasticity_config_sha256`, `domain_fingerprint`, `calibration_fingerprint` (sha256 of the L2 calibration file, or null), `pair_count`, `pairs_order`, `w0_sha256`, `weights_f32_b64` (little-endian float32), `weights_sha256`, `reward_count`, `trial_count`. |
+| `PUT .../sessions/{id}/plastic-weights` | Imports such a body. Every identity field must match: `409 WEIGHTS_FINGERPRINT_MISMATCH` (details list the fields). Bad checksum: `422 WEIGHTS_CHECKSUM_MISMATCH`; a weight outside [0, w0]: `422 WEIGHTS_OUT_OF_BOUNDS`; bad base64 or length: `422 WEIGHTS_INVALID`. Export → import is exact. |
+| `POST .../sessions/{id}/reset-weights` | `w = w0`, counters 0. The dynamic state and the traces are not touched. |
+| `POST .../sessions/{id}/reset` with optional `{"reset_weights": true}` | Always clears the traces. It keeps the weights unless `reset_weights` is true. A reset after simulated steps counts one trial (`trial_count`). |
+
+- Reward, export and reset-weights on a session without plasticity return
+  `409 PLASTICITY_NOT_ENABLED`; so does a reset with `reset_weights`.
+- A non-finite reward, or one outside [−1, 1], returns `422 INVALID_REWARD`.
+- An unknown compartment name returns `422 UNKNOWN_COMPARTMENT`.
+- Recording works the same in plastic sessions.
+- Learned weights are model state, not biological memory. Store them only
+  under `data/learning/` (git-ignored).
 
 Encoding history: the first V1 version (task 0011, sprint V1) sent absolute
 float16 membrane (`membrane_f16_b64`, `baseline_membrane_f16_b64`,
@@ -305,6 +343,7 @@ Default limits are:
 | Recording frames per request (`max_record_frames`) | 512 |
 | Recorded roots per request (`max_record_roots`) | 20,000 |
 | Top-changed snapshot memory per request (`max_record_snapshot_mb`) | 512 MiB |
+| Plastic sessions (`max_plastic_sessions`, mushroom_body only; about 4 MiB each) | 2 |
 
 Recording limits are checked before any state changes and return
 `422 RECORDING_LIMIT_EXCEEDED` with the requested and maximum values in
@@ -337,7 +376,9 @@ Important stable codes include:
 | `GRAPH_NOT_READY`, `LAYOUT_NOT_READY` | 503 |
 | `SESSION_NOT_FOUND`, `UNKNOWN_ROOT_ID` | 404 |
 | `SESSION_BUSY`, `RUNAWAY_ACTIVITY`, `NUMERICAL_FAILURE` | 409 |
+| `PLASTICITY_NOT_ENABLED`, `WEIGHTS_FINGERPRINT_MISMATCH` | 409 |
 | `INVALID_CONFIGURATION`, `INVALID_STEP_COUNT`, `RECORDING_LIMIT_EXCEEDED` | 422 |
+| `PLASTICITY_UNSUPPORTED_MODE`, `INVALID_REWARD`, `UNKNOWN_COMPARTMENT`, `WEIGHTS_CHECKSUM_MISMATCH`, `WEIGHTS_OUT_OF_BOUNDS`, `WEIGHTS_INVALID` | 422 |
 | `RESOURCE_LIMIT_EXCEEDED` | 429 |
 | `INTERNAL_ERROR` | 500 |
 

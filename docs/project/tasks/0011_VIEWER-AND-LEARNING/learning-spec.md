@@ -726,6 +726,42 @@ is also reported.
 
 Anything else is a **fail**, reported as a negative result.
 
+**Pre-registration (2026-12-12).**
+- File: `modules/learning/experiments/conditioning-v1/protocol.json`,
+  written by `scripts/conditioning_protocol.py`.
+- Committed in `d5d8774e60eece83012cc64ce3a7773af9a17cd9`, before any real L5 run.
+- SHA-256 of the file: `65d748d9cd96b3bbd7b4e50fac8232a538df2600d83b4d393ac4d6375fd0dfd4`.
+- From this commit on, the protocol, the metric and the pass criteria do not
+  change. Every run stores the SHA-256, and the analysis refuses runs made
+  with another protocol.
+
+The file makes these points of this section concrete:
+- **Seeded draws.** Each seed's draws are written into the file: the pair
+  (A, B), the training order, the 10 shuffled-reward trials and the
+  perturbation seed. They come from one `numpy.random.default_rng(seed)`, in a
+  fixed call order. The .NET runner reads them from the file, and a test
+  regenerates them.
+- **Odour pairs.** There is no overlap filter beyond the calibration: every
+  pair of the 16 odours already meets max Jaccard ≤ 0.40. Each seed's Jaccard
+  is recorded (0.022–0.182).
+- **Learning condition.** After each B trial there is a reward call with
+  r = 0. L3 proves this is the same as no call: weights, traces and state stay
+  bit-identical.
+- **Plasticity off.** A frozen session (plasticity not enabled), so no reward
+  call is possible.
+- **Random perturbation.**
+  - Generator: SplitMix64(perturbation seed), with a Fisher–Yates order over
+    all pairs with w0 > 0, and another over the learning run's per-pair
+    depression fractions.
+  - Pairs are depressed in that order until Σ(w0 − w) equals the learning
+    run's total.
+  - It is applied by weight import after the pre-test. This condition has no
+    training trials.
+- **Readout.** Mixed compartments are unused (decision 15).
+- **Smoke test.** The gate smoke test uses pilot seeds 1001–1002 with 6
+  training trials, learning and zero reward only. It is not part of the
+  result.
+
 ### 9.3 L6 Trader walk-forward
 
 **Data and split.** The Trader module's 2024 hourly series, the same data as the frozen Trader:

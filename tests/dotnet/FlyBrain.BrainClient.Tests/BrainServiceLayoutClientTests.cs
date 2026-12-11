@@ -49,7 +49,7 @@ public sealed class BrainServiceLayoutClientTests
             """));
         var client = new BrainServiceClient(httpClient);
 
-        var exception = await Assert.ThrowsAsync<BrainServiceException>(() => client.GetSessionLayoutAsync("s"));
+        var exception = await Assert.ThrowsAnyAsync<BrainServiceException>(() => client.GetSessionLayoutAsync("s"));
 
         Assert.Equal(HttpStatusCode.ServiceUnavailable, exception.StatusCode);
         Assert.Equal("LAYOUT_NOT_READY", exception.Code);

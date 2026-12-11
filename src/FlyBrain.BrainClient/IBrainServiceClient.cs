@@ -48,6 +48,37 @@ public interface IBrainServiceClient
 
     Task DeleteSessionAsync(string sessionId, CancellationToken cancellationToken = default);
 
+    // ---- Plastic mushroom_body sessions (task 0011 L3/L4). Clients without support throw NotSupportedException. ----
+
+    /// <summary>
+    /// Resets the dynamic state and clears the eligibility traces. A plastic session keeps its weights unless
+    /// <paramref name="resetWeights"/> is true (on a frozen session that throws <see cref="PlasticityNotEnabledException"/>).
+    /// </summary>
+    Task<BrainResetResult> ResetSessionAsync(string sessionId, bool resetWeights, CancellationToken cancellationToken = default) =>
+        resetWeights
+            ? throw new NotSupportedException("This brain client does not support plastic sessions.")
+            : ResetSessionAsync(sessionId, cancellationToken);
+
+    /// <summary>Applies one reward r in [-1, 1] to a plastic session; the dynamic state is not touched.</summary>
+    Task<BrainRewardResult> RewardAsync(string sessionId, BrainRewardRequest request, CancellationToken cancellationToken = default) =>
+        throw new NotSupportedException("This brain client does not support plastic sessions.");
+
+    /// <summary>Exports the plastic weights with checksum, fingerprints, rule parameters and counters.</summary>
+    Task<PlasticWeights> ExportPlasticWeightsAsync(string sessionId, CancellationToken cancellationToken = default) =>
+        throw new NotSupportedException("This brain client does not support plastic sessions.");
+
+    /// <summary>Imports exported weights; the service checks every fingerprint, the checksum and the [0, w0] bounds.</summary>
+    Task<PlasticWeightsImportResult> ImportPlasticWeightsAsync(string sessionId, PlasticWeights weights, CancellationToken cancellationToken = default) =>
+        throw new NotSupportedException("This brain client does not support plastic sessions.");
+
+    /// <summary>Sets every plastic weight back to w0 (dynamic state and traces untouched).</summary>
+    Task<PlasticWeightsImportResult> ResetPlasticWeightsAsync(string sessionId, CancellationToken cancellationToken = default) =>
+        throw new NotSupportedException("This brain client does not support plastic sessions.");
+
+    /// <summary>w/w0 summary per compartment of a plastic session (read-only, task 0011 L4).</summary>
+    Task<CompartmentWeights> GetCompartmentWeightsAsync(string sessionId, CancellationToken cancellationToken = default) =>
+        throw new NotSupportedException("This brain client does not support plastic sessions.");
+
     /// <summary>Directed graph distance from source roots (read-only, sprint V4). Clients without support throw.</summary>
     Task<BrainHops> GetHopsAsync(string sessionId, BrainHopsRequest request, CancellationToken cancellationToken = default) =>
         throw new NotSupportedException("This brain client does not support hop queries.");

@@ -115,7 +115,7 @@ public sealed class BrainServiceRecordingClientTests
             {"error":{"code":"RECORDING_LIMIT_EXCEEDED","message":"Recording would produce more frames than the configured limit.","details":{"frames":600,"max_record_frames":512}}}
             """));
 
-        var exception = await Assert.ThrowsAsync<BrainServiceException>(() => new BrainServiceClient(httpClient).StepWithRecordingAsync(
+        var exception = await Assert.ThrowsAnyAsync<BrainServiceException>(() => new BrainServiceClient(httpClient).StepWithRecordingAsync(
             "s", new BrainStepRequest { Steps = 600 }, new BrainRecordRequest { EverySteps = 1 }));
 
         Assert.Equal(HttpStatusCode.UnprocessableEntity, exception.StatusCode);

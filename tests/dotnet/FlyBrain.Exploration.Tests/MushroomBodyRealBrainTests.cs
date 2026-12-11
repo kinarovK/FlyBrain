@@ -143,7 +143,7 @@ public sealed class MushroomBodyRealBrainTests(ITestOutputHelper output)
         {
             // No calibration meets the targets yet (L2 blocked): the service answers 503 CALIBRATION_NOT_READY.
             using var plain = Http();
-            var error = await Assert.ThrowsAsync<BrainServiceException>(() => new BrainServiceClient(plain).GetMushroomBodyOdoursAsync());
+            var error = await Assert.ThrowsAnyAsync<BrainServiceException>(() => new BrainServiceClient(plain).GetMushroomBodyOdoursAsync());
             Assert.Equal("CALIBRATION_NOT_READY", error.Code);
             return;
         }

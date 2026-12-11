@@ -192,6 +192,9 @@ public sealed class MushroomBodyCompartment
     [JsonPropertyName("share_ppl2")] public required double SharePpl2 { get; init; }
     [JsonPropertyName("label")] public required string Label { get; init; }
     [JsonPropertyName("main_dan_types")] public required List<string> MainDanTypes { get; init; }
+
+    /// <summary>The MBONs of this compartment, ascending (task 0011 L4; empty for older services).</summary>
+    [JsonPropertyName("mbon_root_ids")] public List<long> MbonRootIds { get; init; } = [];
 }
 
 /// <summary>GET /api/v1/brain/domains/mushroom_body: counts, compartments and preparation cost.</summary>
@@ -263,6 +266,13 @@ public sealed class CreateBrainSessionRequest
 
     [JsonPropertyName("transmitter_mode")]
     public BrainTransmitterMode TransmitterMode { get; init; } = BrainTransmitterMode.Unsigned;
+
+    /// <summary>
+    /// True: a plastic session (mushroom_body only; task 0011 L3) with its own KC->MBON weights and eligibility traces.
+    /// Null (default) is not sent, so the request is unchanged for frozen sessions.
+    /// </summary>
+    [JsonPropertyName("plasticity")]
+    public bool? Plasticity { get; init; }
 }
 
 public sealed class BrainSession
@@ -287,6 +297,10 @@ public sealed class BrainSession
 
     [JsonPropertyName("resolved_configuration")]
     public required BrainResolvedConfiguration ResolvedConfiguration { get; init; }
+
+    /// <summary>True for a plastic session (false for services older than task 0011 L3).</summary>
+    [JsonPropertyName("plasticity")]
+    public bool Plasticity { get; init; }
 }
 
 public sealed class BrainResolvedConfiguration

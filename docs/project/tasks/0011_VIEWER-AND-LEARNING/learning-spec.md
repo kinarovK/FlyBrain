@@ -536,6 +536,22 @@ This is the same definition as the Trader pool score (`PoolOverlay`, V4), with
 | `approach` | MBONs of the PPL1-labelled compartments (53) |
 | unused | Mixed compartments (4 MBONs) |
 
+**L4 implementation (2026-12-11):**
+- The owner's L4 instruction reads: "mixed compartments per their measured
+  shares as documented in the spec".
+- The .NET client therefore uses measured shares by default
+  (`modules/learning/config/learning-client-v1.json`,
+  `mixed_compartments: measured_shares`):
+  - a mixed compartment's MBONs count towards `avoid` with weight `share_pam`
+    and towards `approach` with weight `share_ppl1`;
+  - MBON22 counts 0.38 avoid and 0 approach; MBON33 counts 0.43 avoid and
+    0.57 approach;
+  - a group score is then the weighted mean.
+- The table above (mixed unused) remains available as
+  `mixed_compartments: unused`.
+- Which variant L5 uses must be fixed before L5 runs. This is an open point
+  for the owner (section 9.6).
+
 **Approach value:** `V = score(approach) − score(avoid)`.
 
 Why this mapping: MBONs signal whether to approach or avoid, and the combined
@@ -1164,6 +1180,57 @@ because it acts on pairs rather than on the transmitter evidence of rows.
 - Section 6.6 expected 5–15 % with e ≈ 1–3. The default is kept as approved;
   L5 will show whether it is enough. Changing it needs a spec amendment
   (section 10).
+
+### 9.6 L4 learning client check (2026-12-11)
+
+**Client.**
+- `FlyBrain.BrainClient` covers all plasticity calls and maps every stable
+  error code to a typed exception.
+- The service gained two read-only additions; the engine, rule and domain are
+  unchanged:
+  - `mbon_root_ids` per compartment in `GET /domains/mushroom_body`;
+  - `GET /sessions/{id}/plastic-weights/compartments`.
+- `FlyBrain.Learning` (net9.0, no WPF): `LearningCalibration`,
+  `ValenceReadout` (section 7), `LearningSession` (a trial = reset keeping
+  weights → calibrated drive (800 steps at 40 mV/ms) → settle (500 steps) →
+  one readout batch of all 96 MBONs), `LearningRunStore` and `LearningCurve`.
+- An MBON's response = its membrane change since the trial start + 1 mV × its
+  spikes.
+
+**Learned state on disk (git-ignored):** `data/learning/<module>/<run-id>/`
+- `metadata.json`: format `flybrain-learning-run` v1, module, run id,
+  protocol, seed; fingerprints of the domain, the calibration and the
+  plasticity config; rule and parameters; readout settings; trial, reward and
+  service-trial counters; weights checksum; created and updated timestamps.
+- `weights.json`: the service's export body.
+- `trials.jsonl`: one line per trial with odour, phase, approach, avoid, V,
+  group spikes, per-compartment responses, the reward and the weights checksum
+  after it.
+- A checkpoint writes the weights and the metadata atomically.
+- A resume restores the checkpoint, drops trial lines written after it, and is
+  refused on any fingerprint, readout-setting, protocol or seed mismatch.
+
+**Real-brain smoke run (gate, 20 trials).**
+- Setup: A = odour-08, B = odour-11; 10 × (A, r = +1) interleaved with
+  10 × (B, r = 0); then one test trial each of A and B.
+- Weights changed after every A reward (686–716 pairs per reward). B trials
+  and their zero rewards left the weights bit-identical.
+- PAM pairs below w0: 623. PPL1 pairs below w0: 0.
+- A:
+  - avoid score 3.81 → 0.98 (−74 %);
+  - avoid spikes 143 → 48;
+  - approach 2.09 → 0.73;
+  - V −1.72 → −0.25.
+- B: avoid 6.61 → 6.65 (+0.6 %); V −2.52 → −2.53.
+- The store round trip (checkpoint → new session → resume) gave the identical
+  trial result.
+- About 1.3 s per trial, including the reward and the readout.
+
+**Note for L5.**
+- A's approach score fell too (2.09 → 0.73). PPL1 weights do not change, so
+  this drop comes through the network.
+- V(A) still rose by 1.47, because the avoid score fell more.
+- This is the same effect as the PPL1 drop in section 9.5.
 
 ## 10. Risks and go/no-go points
 

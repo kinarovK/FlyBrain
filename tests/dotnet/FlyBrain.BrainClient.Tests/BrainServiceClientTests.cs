@@ -82,7 +82,7 @@ public sealed class BrainServiceClientTests
             """)));
         var client = new BrainServiceClient(httpClient);
 
-        var exception = await Assert.ThrowsAsync<BrainServiceException>(
+        var exception = await Assert.ThrowsAnyAsync<BrainServiceException>(
             () => client.GetSessionStateAsync("missing"));
 
         Assert.Equal(HttpStatusCode.NotFound, exception.StatusCode);
@@ -169,7 +169,7 @@ public sealed class BrainServiceClientTests
             """)));
         var client = new BrainServiceClient(httpClient);
 
-        var exception = await Assert.ThrowsAsync<BrainServiceException>(
+        var exception = await Assert.ThrowsAnyAsync<BrainServiceException>(
             () => client.GetNeuronDiagnosticAsync("test-session", 720575940605686886));
 
         Assert.Equal("UNKNOWN_ROOT_ID", exception.Code);
@@ -209,7 +209,7 @@ public sealed class BrainServiceClientTests
             """)));
         var client = new BrainServiceClient(httpClient);
 
-        var exception = await Assert.ThrowsAsync<BrainServiceException>(() => client.ReadoutAsync("test-session", [1]));
+        var exception = await Assert.ThrowsAnyAsync<BrainServiceException>(() => client.ReadoutAsync("test-session", [1]));
 
         Assert.Equal("UNKNOWN_ROOT_ID", exception.Code);
         Assert.Equal(HttpStatusCode.NotFound, exception.StatusCode);

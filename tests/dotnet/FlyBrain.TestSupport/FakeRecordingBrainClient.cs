@@ -74,6 +74,28 @@ public sealed class FakeRecordingBrainClient : IBrainServiceClient
         return MushroomBodyOdours is null ? throw new NotSupportedException() : Task.FromResult(MushroomBodyOdours);
     }
 
+    /// <summary>Returned by <see cref="GetMushroomBodyDomainAsync"/>; null = a client without domain metadata.</summary>
+    public MushroomBodyDomainInfo? MushroomBodyDomain { get; set; }
+
+    public Task<MushroomBodyDomainInfo> GetMushroomBodyDomainAsync(CancellationToken cancellationToken = default) =>
+        MushroomBodyDomain is null ? throw new NotSupportedException() : Task.FromResult(MushroomBodyDomain);
+
+    /// <summary>Domain metadata whose compartments (PAM, PPL1, mixed) own the given fake roots as MBONs (task 0011 L4).</summary>
+    public static MushroomBodyDomainInfo DomainOver(params (string Compartment, string Label, double Pam, double Ppl1, long[] Mbons)[] compartments)
+    {
+        using var summary = System.Text.Json.JsonDocument.Parse("{\"neurons_by_group\":{}}");
+        return new MushroomBodyDomainInfo
+        {
+            Domain = "mushroom_body", RuleVersion = "mushroom-body-domain-v1", RequiredTransmitterMode = "transmitter", Summary = summary.RootElement.Clone(),
+            Compartments = compartments.Select(c => new MushroomBodyCompartment
+            {
+                Compartment = c.Compartment, MbonCount = c.Mbons.Length, KcMbonSynapses = 1, DanMbonSynapses = 1, SharePam = c.Pam, SharePpl1 = c.Ppl1, SharePpl2 = 0,
+                Label = c.Label, MainDanTypes = [], MbonRootIds = [.. c.Mbons],
+            }).ToList(),
+            PreparationSeconds = 0, PreflightRequiredBytes = 0,
+        };
+    }
+
     /// <summary>Calibrated odours over consecutive fake roots: odour i owns <paramref name="rootsPerOdour"/> roots.</summary>
     public static MushroomBodyOdours OdoursOver(IReadOnlyList<long> roots, int odourCount, int rootsPerOdour, double amplitude = 20.0, int driveSteps = 300, int settleSteps = 500)
     {

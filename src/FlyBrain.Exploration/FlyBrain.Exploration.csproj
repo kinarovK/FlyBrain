@@ -11,6 +11,7 @@
     <ProjectReference Include="..\FlyBrain.Common\FlyBrain.Common.csproj" />
     <ProjectReference Include="..\FlyBrain.Visualization\FlyBrain.Visualization.csproj" />
     <ProjectReference Include="..\FlyBrain.Modules.Abstractions\FlyBrain.Modules.Abstractions.csproj" />
+    <ProjectReference Include="..\FlyBrain.Learning\FlyBrain.Learning.csproj" />
   </ItemGroup>
 
   <ItemGroup>

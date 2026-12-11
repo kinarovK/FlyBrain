@@ -66,6 +66,35 @@ public sealed class CalibratedOdourExplorationTests
     }
 
     [Fact]
+    public async Task MushroomBodyRunsCarryTheFrozenLearningOverlay()
+    {
+        var client = new FakeRecordingBrainClient(40);
+        client.MushroomBodyChannels = FakeRecordingBrainClient.ChannelsOver(client.RootIds, ("DA1", 2));
+        client.MushroomBodyOdours = FakeRecordingBrainClient.OdoursOver(client.RootIds, odourCount: 2, rootsPerOdour: 4, amplitude: 25.0, driveSteps: 20, settleSteps: 10);
+        var mbons = client.RootIds.Skip(30).ToArray();
+        client.MushroomBodyDomain = FakeRecordingBrainClient.DomainOver(("MBON01", "PAM", 1.0, 0.0, mbons[..2]), ("MBON11", "PPL1", 0.0, 1.0, mbons[2..4]), ("MBON33", "mixed", 0.43, 0.57, mbons[4..5]));
+        await using var session = new ExplorationSession(client, repositoryRoot: Root);
+        await session.EnsureSessionAsync("mushroom_body");
+        Assert.NotNull(session.Readout);
+
+        var effective = session.Effective(Odour() with { Odour = "1" });
+        var result = await session.RunAsync(ExplorationPlan.Create(effective, "mushroom_body", session.ResolveStimulusRoots(effective), Presets().Defaults));
+
+        var overlay = Assert.IsType<FlyBrain.Visualization.Viewer.LearningOverlay>(result.Run.Learning);
+        Assert.False(overlay.Plastic);
+        Assert.Equal(["MBON01", "MBON11", "MBON33"], overlay.Compartments.Select(c => c.Compartment));
+        Assert.All(overlay.Compartments, c => Assert.Equal(1.0, c.MeanRatio));
+        Assert.Equal(overlay.Approach - overlay.Avoid, overlay.Valence, 12);
+
+        // Without compartment MBON lists (an older service) the sandbox still runs, without the overlay.
+        client.MushroomBodyDomain = null;
+        await session.EnsureSessionAsync("reference");
+        await session.EnsureSessionAsync("mushroom_body");
+        Assert.Null(session.Readout);
+        Assert.Null((await session.RunAsync(ExplorationPlan.Create(effective, "mushroom_body", session.ResolveStimulusRoots(effective), Presets().Defaults))).Run.Learning);
+    }
+
+    [Fact]
     public async Task WithoutACalibrationTheChannelsStillWorkAndTheOdourPresetExplainsWhy()
     {
         var client = new FakeRecordingBrainClient(20);

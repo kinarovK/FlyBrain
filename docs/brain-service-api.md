@@ -29,7 +29,8 @@ served read-only by `GET /api/v1/brain/domains/mushroom_body[/channels]`; see
 `brain-service-integration.md`. With `"plasticity": true` (mushroom_body
 only, task 0011 L3) a session gets its own plastic KC→MBON weights and
 eligibility traces. Rewards, weight export/import and reset-weights are under
-`/sessions/{id}/reward`, `/plastic-weights` and `/reset-weights`; see
+`/sessions/{id}/reward`, `/plastic-weights` and `/reset-weights`, plus the
+read-only `/plastic-weights/compartments` summary (task 0011 L4); see
 `brain-service-integration.md`.
 The graph/CSR domain is immutable and process-shared; session state is private
 and is lost on service restart.

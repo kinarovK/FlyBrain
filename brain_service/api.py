@@ -13,7 +13,7 @@ from brain_service import API_VERSION, SERVICE_VERSION
 from brain_service.config import ServiceConfig, load_service_config
 from brain_service.errors import ServiceError
 from brain_service.runtime import BrainRuntime
-from brain_service.schemas import CalibratedOdour, PlasticWeights, PlasticWeightsImportResponse, ResetRequest, RewardRequest, RewardResponse, BatchReadoutRequest, BatchReadoutResponse, BrainInfoResponse, CreateSessionRequest, HopsRequest, HopsResponse, MushroomBodyChannelsResponse, MushroomBodyDomainResponse, MushroomBodyOdoursResponse, ServiceLimitsInfo, CreateSessionResponse, ErrorEnvelope, LiveResponse, NeuronDiagnosticResponse, ReadyResponse, ResetResponse, SessionResponse, SessionLayoutResponse, SessionRootsResponse, StateResponse, StepRequest, StepResponse
+from brain_service.schemas import CalibratedOdour, CompartmentWeightsResponse, PlasticWeights, PlasticWeightsImportResponse, ResetRequest, RewardRequest, RewardResponse, BatchReadoutRequest, BatchReadoutResponse, BrainInfoResponse, CreateSessionRequest, HopsRequest, HopsResponse, MushroomBodyChannelsResponse, MushroomBodyDomainResponse, MushroomBodyOdoursResponse, ServiceLimitsInfo, CreateSessionResponse, ErrorEnvelope, LiveResponse, NeuronDiagnosticResponse, ReadyResponse, ResetResponse, SessionResponse, SessionLayoutResponse, SessionRootsResponse, StateResponse, StepRequest, StepResponse
 from brain_service.sessions import SessionManager
 
 
@@ -66,7 +66,11 @@ def create_app(*, config: ServiceConfig | None = None, runtime: BrainRuntime | N
         """Domain metadata: counts and the compartment table (prepares the domain on first use)."""
         built = active_runtime.mushroom_body().mushroom_body
         memory = active_runtime.preparation_memory.get("mushroom_body", {})
-        return {"domain": "mushroom_body", "rule_version": built.summary["rule_version"], "required_transmitter_mode": "transmitter", "summary": built.summary, "compartments": built.compartments, "preparation_seconds": built.timings["total_seconds"], "preflight_required_bytes": built.resource_estimate.required_bytes, **memory, "note": "Structural metadata from FlyWire v783 annotations and connectivity; compartments are derived from DAN->MBON synapses (learning spec section 5)."}
+        mbons: dict[str, set[int]] = {}
+        for post, name in zip(built.kc_mbon_post_local.tolist(), built.kc_mbon_compartment.tolist()):
+            mbons.setdefault(str(name), set()).add(int(built.root_ids[post]))
+        compartments = [{**item, "mbon_root_ids": sorted(mbons.get(item["compartment"], ()))} for item in built.compartments]
+        return {"domain": "mushroom_body", "rule_version": built.summary["rule_version"], "required_transmitter_mode": "transmitter", "summary": built.summary, "compartments": compartments, "preparation_seconds": built.timings["total_seconds"], "preflight_required_bytes": built.resource_estimate.required_bytes, **memory, "note": "Structural metadata from FlyWire v783 annotations and connectivity; compartments are derived from DAN->MBON synapses (learning spec section 5)."}
 
     @app.get("/api/v1/brain/domains/mushroom_body/odours", response_model=MushroomBodyOdoursResponse, responses={409: {"model": ErrorEnvelope}, 503: {"model": ErrorEnvelope}})
     def mushroom_body_odours() -> MushroomBodyOdoursResponse:
@@ -124,6 +128,11 @@ def create_app(*, config: ServiceConfig | None = None, runtime: BrainRuntime | N
     def get_plastic_weights(session_id: str) -> PlasticWeights:
         """Exports the plastic weights (float32, base64) with checksum, domain/calibration fingerprints, rule parameters and counters."""
         return manager.export_weights(session_id)
+
+    @app.get("/api/v1/brain/sessions/{session_id}/plastic-weights/compartments", response_model=CompartmentWeightsResponse, responses={404: {"model": ErrorEnvelope}, 409: {"model": ErrorEnvelope}})
+    def get_compartment_weights(session_id: str) -> CompartmentWeightsResponse:
+        """Read-only w/w0 summary (mean, min, pairs below w0) per compartment of a plastic session (task 0011 L4 viewer overlay)."""
+        return manager.compartment_weights(session_id)
 
     @app.put("/api/v1/brain/sessions/{session_id}/plastic-weights", response_model=PlasticWeightsImportResponse, responses={404: {"model": ErrorEnvelope}, 409: {"model": ErrorEnvelope}, 422: {"model": ErrorEnvelope}})
     def put_plastic_weights(session_id: str, request: PlasticWeights) -> PlasticWeightsImportResponse:

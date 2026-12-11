@@ -102,7 +102,7 @@ public sealed class MushroomBodyClientTests
             Content = new StringContent("""{"error":{"code":"CALIBRATION_MISMATCH","message":"other domain","details":{"domain_fingerprint":"a","artifact_fingerprint":"b"}}}""", Encoding.UTF8, "application/json"),
         }));
 
-        var error = await Assert.ThrowsAsync<BrainServiceException>(() => client.GetMushroomBodyOdoursAsync());
+        var error = await Assert.ThrowsAnyAsync<BrainServiceException>(() => client.GetMushroomBodyOdoursAsync());
 
         Assert.Equal((HttpStatusCode.Conflict, "CALIBRATION_MISMATCH"), (error.StatusCode, error.Code));
     }

@@ -278,7 +278,7 @@ Graph:
 
 | Request | Result |
 |---|---|
-| `GET /api/v1/brain/domains/mushroom_body` | Counts (`summary`), the 35 compartments (MBON cell type, DAN→MBON synapse shares, label `PAM`/`PPL1`/`mixed`), preparation seconds, preflight estimate and the service working set around preparation. |
+| `GET /api/v1/brain/domains/mushroom_body` | Counts (`summary`), the 35 compartments (MBON cell type, DAN→MBON synapse shares, label `PAM`/`PPL1`/`mixed`, and since task 0011 L4 `mbon_root_ids`: the compartment's MBONs, ascending), preparation seconds, preflight estimate and the service working set around preparation. |
 | `GET /api/v1/brain/domains/mushroom_body/channels` | The 54 glomerulus channels, ordered by PN→KC synapses (descending) then glomerulus name: `channel_id` (`glom-<glomerulus>`), `rank`, `glomerulus`, `pn_cell_types`, `root_ids`, `pn_kc_synapses`, `kcs_contacted`. |
 | `GET /api/v1/brain/domains/mushroom_body/odours` | The calibrated odour channels of sprint L2 (`modules/learning/config/mb-calibration-v1.json`, read-only): `domain_fingerprint`, `drive_steps`, `settle_steps`, mean/max Jaccard, and per odour `odour_id`, `rank`, `glomeruli`, `channel_ids`, `pn_root_ids`, `amplitude_mV_per_ms` (global amplitude × `amplitude_factor`), `kc_fraction`, `kc_active`. Served only when the artifact meets its targets and its domain fingerprint equals the prepared domain's: otherwise `409 CALIBRATION_MISMATCH`; without the file `503 CALIBRATION_NOT_READY`. |
 
@@ -311,6 +311,7 @@ Parameters: `brain/configs/plasticity-v1.default.json`.
 | `POST .../sessions/{id}/reward` `{"value": r, "compartments": {"MBON01": 0.5}?}` | `r` in [−1, 1] (positive = reward, PAM; negative = punishment, PPL1). Optional explicit `D_c` in [0, 1] per compartment. Returns `dopamine` per compartment, `pairs_changed`, `sum_abs_dw`, `weights` (`min_ratio`, `mean_ratio`, `max_ratio` of w/w0, `pairs_below_w0`), `weights_sha256`, `reward_count`, `trial_count`, `reward_wall_seconds`. The dynamic state is not touched. |
 | `GET .../sessions/{id}/plastic-weights` | `format` `flybrain-plastic-weights` v1, `rule`, `parameters`, `plasticity_config_version`, `plasticity_config_sha256`, `domain_fingerprint`, `calibration_fingerprint` (sha256 of the L2 calibration file, or null), `pair_count`, `pairs_order`, `w0_sha256`, `weights_f32_b64` (little-endian float32), `weights_sha256`, `reward_count`, `trial_count`. |
 | `PUT .../sessions/{id}/plastic-weights` | Imports such a body. Every identity field must match: `409 WEIGHTS_FINGERPRINT_MISMATCH` (details list the fields). Bad checksum: `422 WEIGHTS_CHECKSUM_MISMATCH`; a weight outside [0, w0]: `422 WEIGHTS_OUT_OF_BOUNDS`; bad base64 or length: `422 WEIGHTS_INVALID`. Export → import is exact. |
+| `GET .../sessions/{id}/plastic-weights/compartments` | Read-only (task 0011 L4): per compartment `pairs`, `mean_ratio` and `min_ratio` of w/w0, `pairs_below_w0`, and the effective `share_pam` / `share_ppl1`; plus `weights_sha256`, `reward_count`, `trial_count`. Feeds the BRAIN VIEW LEARNING overlay. |
 | `POST .../sessions/{id}/reset-weights` | `w = w0`, counters 0. The dynamic state and the traces are not touched. |
 | `POST .../sessions/{id}/reset` with optional `{"reset_weights": true}` | Always clears the traces. It keeps the weights unless `reset_weights` is true. A reset after simulated steps counts one trial (`trial_count`). |
 
@@ -321,6 +322,24 @@ Parameters: `brain/configs/plasticity-v1.default.json`.
 - Recording works the same in plastic sessions.
 - Learned weights are model state, not biological memory. Store them only
   under `data/learning/` (git-ignored).
+
+**.NET learning client (task 0011 L4).** `FlyBrain.BrainClient` covers every
+call above (`CreateBrainSessionRequest.Plasticity`, `RewardAsync`,
+`ExportPlasticWeightsAsync` / `ImportPlasticWeightsAsync`,
+`ResetPlasticWeightsAsync`, `ResetSessionAsync(id, resetWeights)`,
+`GetCompartmentWeightsAsync`) and maps every stable error code to its own
+`BrainServiceException` subclass (for example `PlasticityNotEnabledException`,
+`WeightsFingerprintMismatchException` with the differing `Fields`).
+`FlyBrain.Learning` builds on it:
+
+- `LearningCalibration` reads the L2 artifact.
+- `LearningSession` owns one plastic session. A trial is a reset (weights
+  kept), the calibrated drive and settle, and one MBON readout batch, scored
+  as approach/avoid and V (learning spec section 7).
+- `LearningRunStore` keeps `data/learning/<module>/<run-id>/` with
+  `metadata.json`, `weights.json` and `trials.jsonl`. A resume is refused on
+  any fingerprint mismatch.
+- `LearningCurve` gives per-odour V over trials.
 
 Encoding history: the first V1 version (task 0011, sprint V1) sent absolute
 float16 membrane (`membrane_f16_b64`, `baseline_membrane_f16_b64`,

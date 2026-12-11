@@ -362,3 +362,24 @@ def test_plasticity_errors_have_stable_codes(tmp_path: Path) -> None:
         assert set(schema["paths"]["/api/v1/brain/sessions/{session_id}/plastic-weights"]) == {"get", "put"}
         assert "plasticity" in schema["components"]["schemas"]["CreateSessionRequest"]["properties"]
         assert "reset_weights" in schema["components"]["schemas"]["ResetRequest"]["properties"]
+
+
+def test_compartment_weight_summary_and_mbon_roots_per_compartment(tmp_path: Path) -> None:
+    """Task 0011 L4 read-only additions: MBON root ids per compartment and the w/w0 summary per compartment."""
+    with client(tmp_path) as api:
+        domain = api.get("/api/v1/brain/domains/mushroom_body").json()
+        assert {c["compartment"]: c["mbon_root_ids"] for c in domain["compartments"]} == {"MBON01": [301], "MBON11": [302], "MBON22": [303]}
+        frozen = api.post("/api/v1/brain/sessions", json=MB).json()["session_id"]
+        assert api.get(f"/api/v1/brain/sessions/{frozen}/plastic-weights/compartments").json()["error"]["code"] == "PLASTICITY_NOT_ENABLED"
+        session = api.post("/api/v1/brain/sessions", json={**MB, "plasticity": True}).json()["session_id"]
+        initial = api.get(f"/api/v1/brain/sessions/{session}/plastic-weights/compartments").json()
+        assert [(c["compartment"], c["pairs"], c["mean_ratio"], c["min_ratio"], c["pairs_below_w0"]) for c in initial["compartments"]] == [
+            ("MBON01", 2, 1.0, 1.0, 0), ("MBON11", 2, 1.0, 1.0, 0), ("MBON22", 1, 1.0, 1.0, 0)]
+        trial(api, session)
+        reward = api.post(f"/api/v1/brain/sessions/{session}/reward", json={"value": 1}).json()
+        after = api.get(f"/api/v1/brain/sessions/{session}/plastic-weights/compartments").json()
+        assert after["weights_sha256"] == reward["weights_sha256"] and after["reward_count"] == 1
+        by_name = {c["compartment"]: c for c in after["compartments"]}
+        assert by_name["MBON01"]["min_ratio"] < 1.0 and by_name["MBON01"]["pairs_below_w0"] == reward["weights"]["pairs_below_w0"] > 0
+        assert by_name["MBON11"]["mean_ratio"] == 1.0 and by_name["MBON01"]["min_ratio"] == pytest.approx(reward["weights"]["min_ratio"])
+        assert (by_name["MBON01"]["share_pam"], by_name["MBON11"]["share_ppl1"]) == (1.0, 1.0)

@@ -35,6 +35,7 @@ public sealed class BrainViewerViewModel : INotifyPropertyChanged
     private IReadOnlyList<ViewerTimelineSegment> _segments = [];
     private IReadOnlyList<PoolMeans>? _poolMeans;
     private RecordedRun? _run;
+    private LearningOverlay? _learning;
     private int[]? _subset; // layout index of each recorded root when the recording covers a subset (level of detail)
     private Dictionary<int, int>? _recordingIndexOfLayout;
 
@@ -191,6 +192,7 @@ public sealed class BrainViewerViewModel : INotifyPropertyChanged
         }
 
         ShowRecording(recording, pools);
+        ShowLearning(run.Learning);
         Run = run;
         PoolMeans = pools;
         var total = Math.Max(1, run.Frames.Count);
@@ -208,6 +210,26 @@ public sealed class BrainViewerViewModel : INotifyPropertyChanged
             Pause();
             Seek(_segments[segmentIndex].FirstFrame);
         }
+    }
+
+    /// <summary>LEARNING overlay of the shown run (mushroom_body runs, task 0011 L4), or null.</summary>
+    public LearningOverlay? Learning { get => _learning; private set => Set(ref _learning, value); }
+
+    /// <summary>Shows or replaces the LEARNING overlay (null removes it); needs a loaded layout.</summary>
+    public void ShowLearning(LearningOverlay? overlay)
+    {
+        if (_layoutIndex is null)
+        {
+            throw new InvalidOperationException("Load the layout before a learning overlay.");
+        }
+
+        if (overlay is null && Learning is null)
+        {
+            return;
+        }
+
+        Learning = overlay;
+        Send(ViewerProtocol.SetLearning(overlay, _layoutIndex));
     }
 
     /// <summary>Pool overlay means per frame of the shown run (Trader), or null.</summary>
@@ -245,6 +267,7 @@ public sealed class BrainViewerViewModel : INotifyPropertyChanged
         _recording = recording;
         _subset = subset;
         _recordingIndexOfLayout = subset?.Select((layoutIndex, index) => (layoutIndex, index)).ToDictionary(pair => pair.layoutIndex, pair => pair.index);
+        ShowLearning(null);
         Run = null;
         Segments = [];
         PoolMeans = null;
@@ -332,6 +355,11 @@ public sealed class BrainViewerViewModel : INotifyPropertyChanged
         Run = null;
         Segments = [];
         PoolMeans = null;
+        if (_layoutIndex is not null)
+        {
+            ShowLearning(null);
+        }
+
         _currentIndex = 0;
         Send(ViewerProtocol.Clear());
         Send(ViewerProtocol.SetSubset(null));

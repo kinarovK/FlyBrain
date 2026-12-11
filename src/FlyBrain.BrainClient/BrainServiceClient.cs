@@ -125,6 +125,42 @@ public sealed class BrainServiceClient : IBrainServiceClient
             new HttpRequestMessage(HttpMethod.Post, $"api/v1/brain/sessions/{EscapeSessionId(sessionId)}/reset"),
             cancellationToken);
 
+    public Task<BrainResetResult> ResetSessionAsync(string sessionId, bool resetWeights, CancellationToken cancellationToken = default) =>
+        SendForJsonAsync<BrainResetResult>(
+            CreateJsonRequest(HttpMethod.Post, $"api/v1/brain/sessions/{EscapeSessionId(sessionId)}/reset", new BrainResetRequest { ResetWeights = resetWeights }),
+            cancellationToken);
+
+    public Task<BrainRewardResult> RewardAsync(string sessionId, BrainRewardRequest request, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        return SendForJsonAsync<BrainRewardResult>(
+            CreateJsonRequest(HttpMethod.Post, $"api/v1/brain/sessions/{EscapeSessionId(sessionId)}/reward", request),
+            cancellationToken);
+    }
+
+    public Task<PlasticWeights> ExportPlasticWeightsAsync(string sessionId, CancellationToken cancellationToken = default) =>
+        SendForJsonAsync<PlasticWeights>(
+            new HttpRequestMessage(HttpMethod.Get, $"api/v1/brain/sessions/{EscapeSessionId(sessionId)}/plastic-weights"),
+            cancellationToken);
+
+    public Task<PlasticWeightsImportResult> ImportPlasticWeightsAsync(string sessionId, PlasticWeights weights, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(weights);
+        return SendForJsonAsync<PlasticWeightsImportResult>(
+            CreateJsonRequest(HttpMethod.Put, $"api/v1/brain/sessions/{EscapeSessionId(sessionId)}/plastic-weights", weights),
+            cancellationToken);
+    }
+
+    public Task<PlasticWeightsImportResult> ResetPlasticWeightsAsync(string sessionId, CancellationToken cancellationToken = default) =>
+        SendForJsonAsync<PlasticWeightsImportResult>(
+            new HttpRequestMessage(HttpMethod.Post, $"api/v1/brain/sessions/{EscapeSessionId(sessionId)}/reset-weights"),
+            cancellationToken);
+
+    public Task<CompartmentWeights> GetCompartmentWeightsAsync(string sessionId, CancellationToken cancellationToken = default) =>
+        SendForJsonAsync<CompartmentWeights>(
+            new HttpRequestMessage(HttpMethod.Get, $"api/v1/brain/sessions/{EscapeSessionId(sessionId)}/plastic-weights/compartments"),
+            cancellationToken);
+
     public async Task DeleteSessionAsync(string sessionId, CancellationToken cancellationToken = default)
     {
         using var request = new HttpRequestMessage(
@@ -189,7 +225,7 @@ public sealed class BrainServiceClient : IBrainServiceClient
             Message = $"Brain Service returned HTTP {(int)response.StatusCode} ({response.ReasonPhrase}).",
         };
 
-        return new BrainServiceException(response.StatusCode, error);
+        return BrainServiceException.Create(response.StatusCode, error);
     }
 
     private static string EscapeSessionId(string sessionId)

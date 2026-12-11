@@ -136,11 +136,13 @@ try {
     if ($RunReal -and $allOk) {
         # Real-data Python tests (task 0011 L1 onwards): run in-process against the local FlyWire data.
         $env:FLYBRAIN_REAL = "1"
+        # Real-data Python tests may append measurement rows to the report too (task 0011 L3).
+        $env:FLYBRAIN_GATE_MEASUREMENTS = Join-Path $LogDir "measurements.md"
         if ($RecordGolden) { $env:FLYBRAIN_RECORD_GOLDEN = "1" }
         try {
             $allOk = (Invoke-Step "real-pytest" { & $Python -m pytest tests\python\real -q -p no:cacheprovider } { param($t) Get-PytestSummary $t }) -and $allOk
         } finally {
-            Remove-Item Env:FLYBRAIN_REAL, Env:FLYBRAIN_RECORD_GOLDEN -ErrorAction SilentlyContinue
+            Remove-Item Env:FLYBRAIN_REAL, Env:FLYBRAIN_RECORD_GOLDEN, Env:FLYBRAIN_GATE_MEASUREMENTS -ErrorAction SilentlyContinue
         }
     }
 

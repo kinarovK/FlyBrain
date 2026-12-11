@@ -65,6 +65,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "FlyBrain.Learning", "src\Fl
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "FlyBrain.Learning.Tests", "tests\dotnet\FlyBrain.Learning.Tests\FlyBrain.Learning.Tests.csproj", "{1FF18454-BD2B-412B-B1B9-A4888D704A21}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Learning.Experiments", "src\Learning.Experiments\Learning.Experiments.csproj", "{A900EA2D-7C83-4FC3-8625-D2B871B2BAF9}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -187,6 +189,10 @@ Global
 		{1FF18454-BD2B-412B-B1B9-A4888D704A21}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{1FF18454-BD2B-412B-B1B9-A4888D704A21}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{1FF18454-BD2B-412B-B1B9-A4888D704A21}.Release|Any CPU.Build.0 = Release|Any CPU
+		{A900EA2D-7C83-4FC3-8625-D2B871B2BAF9}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{A900EA2D-7C83-4FC3-8625-D2B871B2BAF9}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{A900EA2D-7C83-4FC3-8625-D2B871B2BAF9}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{A900EA2D-7C83-4FC3-8625-D2B871B2BAF9}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -221,5 +227,6 @@ Global
 		{90E24AF1-186F-4B67-8439-B14891E9DA63} = {C1CB73B0-7F2F-54F1-B6B0-263DB23BBD9F}
 		{DE72CBF2-9718-4B0D-9D5D-BCFE5155B68E} = {13E02AC9-D88C-5965-9920-4B210300261C}
 		{1FF18454-BD2B-412B-B1B9-A4888D704A21} = {C1CB73B0-7F2F-54F1-B6B0-263DB23BBD9F}
+		{A900EA2D-7C83-4FC3-8625-D2B871B2BAF9} = {13E02AC9-D88C-5965-9920-4B210300261C}
 	EndGlobalSection
 EndGlobal

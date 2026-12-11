@@ -34,10 +34,10 @@ import numpy as np
 import scipy.sparse as sp
 
 try:  # Supports direct scripts and package imports by the service runtime.
-    from .neural_dynamics import NeuralDynamicsError, _annotation_rows, _load_graph, _row_weights, _transmitter_signs, validate_config
+    from .neural_dynamics import NeuralDynamicsError, PlasticLayout, build_plastic_layout, _annotation_rows, _load_graph, _row_weights, _transmitter_signs, validate_config
     from .whole_brain_scaling import ResourceEstimate, _estimate_counts
 except ImportError:  # pragma: no cover - direct script execution compatibility
-    from neural_dynamics import NeuralDynamicsError, _annotation_rows, _load_graph, _row_weights, _transmitter_signs, validate_config
+    from neural_dynamics import NeuralDynamicsError, PlasticLayout, build_plastic_layout, _annotation_rows, _load_graph, _row_weights, _transmitter_signs, validate_config
     from whole_brain_scaling import ResourceEstimate, _estimate_counts
 
 DOMAIN_NAME = "mushroom_body"
@@ -78,6 +78,8 @@ class MushroomBodyDomain:
     summary: dict[str, Any]
     resource_estimate: ResourceEstimate
     timings: dict[str, float] = field(default_factory=dict)
+    # Compartment (MBON cell type, spec 5) of each plastic pair, aligned with kc_mbon_pre_local (task 0011 L3).
+    kc_mbon_compartment: np.ndarray = field(default_factory=lambda: np.empty(0, dtype=object))
 
 
 def classify(row: dict[str, str]) -> str | None:
@@ -212,6 +214,7 @@ def select_mushroom_body(data_dir: Path, phase4_config: dict[str, Any], whole_co
         csr_pair_count=int(matrix.nnz), p99_syn_count=p99, sign_counts=sign_counts, graph_metadata=metadata,
         channels=channels, compartments=compartments, kc_mbon_pre_local=kc_mbon_pre_local, kc_mbon_post_local=kc_mbon_post_local,
         summary=summary, resource_estimate=estimate, timings=timings,
+        kc_mbon_compartment=np.array([str(cell_types[int(post)]) for post in kc_mbon_post_local], dtype=object),
     )
 
 
@@ -318,6 +321,12 @@ def _summary(groups, cell_types, local_pre, local_post, local_syn, keep, modulat
         "kc_mbon_pairs_sha256": _sha256(root_ids[kc_mbon_pre_local], root_ids[kc_mbon_post_local]),
         "matrix_note": "DAN (PAM, PPL1, PPL2) and DPM output rows are excluded from fast propagation in this domain (spec decision 1), and so are APL output rows without a confident transmitter prediction (owner decision 13).",
     }
+
+
+def plastic_layout(domain: MushroomBodyDomain) -> PlasticLayout:
+    """The domain's plastic KC->MBON pair layout for L3 (spec 6.1): pair positions in the matrix, w0, KC and compartment per pair."""
+    return build_plastic_layout(domain.matrix, domain.kc_mbon_pre_local, domain.kc_mbon_post_local, np.flatnonzero(np.isin(domain.groups, KC_GROUPS)),
+                                domain.kc_mbon_compartment, domain.compartments)
 
 
 def golden_view(domain: MushroomBodyDomain) -> dict[str, Any]:

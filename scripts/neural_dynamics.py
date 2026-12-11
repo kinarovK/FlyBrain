@@ -7,6 +7,7 @@ trading, behavioral interpretation, or external service integration.
 from __future__ import annotations
 
 import csv
+import hashlib
 import ctypes
 import json
 import math
@@ -381,13 +382,18 @@ def lif_step(membrane: np.ndarray, current: np.ndarray, refractory: np.ndarray, 
     return next_membrane, next_current, next_refractory, spikes, candidate_peak
 
 
-def advance_dynamic_state(state: DynamicState, matrix: sp.csr_matrix, external_current: float | np.ndarray, config: dict[str, Any], *, external_mask: np.ndarray | None = None) -> tuple[np.ndarray, float]:
+def advance_dynamic_state(state: DynamicState, matrix: sp.csr_matrix, external_current: float | np.ndarray, config: dict[str, Any], *, external_mask: np.ndarray | None = None, plasticity: "PlasticityState | None" = None) -> tuple[np.ndarray, float]:
     """Advance exactly one accepted Phase 4 LIF step in-place.
 
     ``external_current`` is either the existing scalar/profile drive or a
     service-owned dense vector constructed from a validated sparse request.
     The sparse matrix update, delay, refractory ordering, and threshold/reset
     behavior remain solely in :func:`lif_step`.
+
+    ``plasticity`` (task 0011 L3, mushroom_body only): the session's plastic
+    state. Pass its ``matrix`` as ``matrix``; after the step the KC eligibility
+    traces are updated from this step's spikes. Without it nothing else runs,
+    so every existing mode is unchanged.
     """
     mask = np.ones(state.membrane.size, dtype=bool) if external_mask is None else external_mask
     membrane, current, refractory, spikes, candidate_peak = lif_step(
@@ -397,7 +403,191 @@ def advance_dynamic_state(state: DynamicState, matrix: sp.csr_matrix, external_c
     state.membrane, state.current, state.refractory = membrane, current, refractory
     state.previous_spikes = spikes.astype(np.float64)
     state.step += 1
+    if plasticity is not None:
+        update_eligibility(plasticity, spikes)
     return spikes, candidate_peak
+
+
+# ---- Plasticity (task 0011 L3, learning spec section 6: rule kc-mbon-three-factor-v1) ------------------------------
+PLASTICITY_FORMAT = "flybrain-plasticity"
+PLASTICITY_RULE = "kc-mbon-three-factor-v1"
+
+
+def default_plasticity_config_path() -> Path:
+    return repository_root() / "brain" / "configs" / "plasticity-v1.default.json"
+
+
+def load_plasticity_config(path: Path | None = None) -> dict[str, Any]:
+    """The versioned plasticity parameters; every parameter carries value, source and justification."""
+    config = _read_json(default_plasticity_config_path() if path is None else path)
+    if config.get("format") != PLASTICITY_FORMAT or config.get("version") != 1 or config.get("rule") != PLASTICITY_RULE:
+        raise NeuralDynamicsError("Unsupported plasticity configuration format/version/rule.")
+    for name in ("plastic_set", "tau_e_ms", "e_max", "eta", "reward_range", "weight_bounds", "dopamine"):
+        entry = config.get(name)
+        if not isinstance(entry, dict) or "value" not in entry or not entry.get("source") or not entry.get("justification"):
+            raise NeuralDynamicsError(f"Plasticity parameter {name} needs value, source and justification.")
+    _finite_number(config["tau_e_ms"]["value"], "tau_e_ms", positive=True)
+    _finite_number(config["e_max"]["value"], "e_max", positive=True)
+    _finite_number(config["eta"]["value"], "eta", positive=True)
+    if config["reward_range"]["value"] != [-1.0, 1.0]:
+        raise NeuralDynamicsError("reward_range must be [-1, 1] in rule v1.")
+    return config
+
+
+def plasticity_parameters(config: dict[str, Any]) -> dict[str, float]:
+    """The numeric parameters of the rule (what an exported weight file records)."""
+    return {"tau_e_ms": float(config["tau_e_ms"]["value"]), "e_max": float(config["e_max"]["value"]), "eta": float(config["eta"]["value"])}
+
+
+@dataclass(frozen=True)
+class PlasticLayout:
+    """Immutable plastic-pair layout of a domain, shared by all its plastic sessions.
+
+    Pairs are in the domain's pair order (pre root, post root ascending). ``positions`` index the CSR ``data`` array of
+    the domain matrix; ``w0`` are the structural weights there (float64, never modified).
+    """
+    positions: np.ndarray        # int64, position of each pair in matrix.data
+    w0: np.ndarray               # float64 structural weight per pair
+    lower: np.ndarray            # float64 bound per pair: min(0, w0)
+    upper: np.ndarray            # float64 bound per pair: max(0, w0)
+    w0_f32: np.ndarray           # float32 view of w0 (the exported value of an unchanged pair)
+    kc_local: np.ndarray         # int64 local indices of the domain's Kenyon cells, ascending
+    pair_kc: np.ndarray          # int64 index into kc_local per pair
+    compartments: tuple[str, ...]
+    pair_compartment: np.ndarray # int64 index into compartments per pair
+    share_pam: np.ndarray        # float64 effective PAM share per compartment (labelled: 1/0, mixed: measured)
+    share_ppl1: np.ndarray       # float64 effective PPL1 share per compartment
+    w0_sha256: str
+
+
+def build_plastic_layout(matrix: sp.csr_matrix, pre_local: np.ndarray, post_local: np.ndarray, kc_local: np.ndarray, pair_compartment: np.ndarray, compartments: list[dict[str, Any]]) -> PlasticLayout:
+    """Locates every plastic pair in the CSR matrix; each must be an explicit entry (the domain builds it so)."""
+    if not (matrix.has_canonical_format and matrix.has_sorted_indices):
+        raise NeuralDynamicsError("The plastic domain matrix must be in canonical CSR format.")
+    pre, post = np.asarray(pre_local, dtype=np.int64), np.asarray(post_local, dtype=np.int64)
+    starts, ends = matrix.indptr[pre].astype(np.int64), matrix.indptr[pre + 1].astype(np.int64)
+    positions = np.empty(pre.size, dtype=np.int64)
+    for k in range(pre.size):  # one-time, per domain
+        row = matrix.indices[starts[k]:ends[k]]
+        j = int(np.searchsorted(row, post[k]))
+        if j >= row.size or int(row[j]) != int(post[k]):
+            raise NeuralDynamicsError("A plastic pair is not an entry of the domain matrix.")
+        positions[k] = starts[k] + j
+    w0 = np.array(matrix.data[positions], dtype=np.float64)
+    kc = np.asarray(kc_local, dtype=np.int64)
+    kc_index = np.full(matrix.shape[0], -1, dtype=np.int64); kc_index[kc] = np.arange(kc.size)
+    pair_kc = kc_index[pre]
+    if np.any(pair_kc < 0):
+        raise NeuralDynamicsError("A plastic pair does not start at a Kenyon cell.")
+    names = tuple(str(item["compartment"]) for item in compartments)
+    lookup = {name: i for i, name in enumerate(names)}
+    try:
+        pair_comp = np.array([lookup[str(name)] for name in pair_compartment], dtype=np.int64)
+    except KeyError as exc:
+        raise NeuralDynamicsError("A plastic pair has no compartment.") from exc
+    pam = np.array([1.0 if item["label"] == "PAM" else 0.0 if item["label"] == "PPL1" else float(item["share_pam"]) for item in compartments], dtype=np.float64)
+    ppl1 = np.array([1.0 if item["label"] == "PPL1" else 0.0 if item["label"] == "PAM" else float(item["share_ppl1"]) for item in compartments], dtype=np.float64)
+    for array in (positions, w0, pair_kc, pair_comp, pam, ppl1, kc):
+        array.setflags(write=False)
+    return PlasticLayout(positions, w0, np.minimum(w0, 0.0), np.maximum(w0, 0.0), w0.astype(np.float32), kc, pair_kc, names, pair_comp, pam, ppl1,
+                         hashlib.sha256(w0.astype("<f4").tobytes()).hexdigest())
+
+
+@dataclass
+class PlasticityState:
+    """Per-session plastic state: the session's own propagation matrix (CSR data copied, structure shared with the
+    domain), the KC eligibility traces and counters. The domain matrix is never modified."""
+    layout: PlasticLayout
+    matrix: sp.csr_matrix
+    trace: np.ndarray
+    decay: float
+    e_max: float
+    eta: float
+    reward_count: int = 0
+    trial_count: int = 0
+
+    @property
+    def weights(self) -> np.ndarray:
+        """Current pair weights (float64 copy)."""
+        return self.matrix.data[self.layout.positions]
+
+
+def initialize_plasticity(domain_matrix: sp.csr_matrix, layout: PlasticLayout, plasticity_config: dict[str, Any], config: dict[str, Any]) -> PlasticityState:
+    """w = w0 (the session matrix has exactly the domain's values), traces zero."""
+    matrix = sp.csr_matrix((domain_matrix.data.copy(), domain_matrix.indices, domain_matrix.indptr), shape=domain_matrix.shape, copy=False)
+    matrix.has_sorted_indices = True; matrix.has_canonical_format = True
+    parameters = plasticity_parameters(plasticity_config)
+    decay = math.exp(-float(config["lif"]["dt_ms"]) / parameters["tau_e_ms"])
+    return PlasticityState(layout, matrix, np.zeros(layout.kc_local.size, dtype=np.float64), decay, parameters["e_max"], parameters["eta"])
+
+
+def update_eligibility(plastic: PlasticityState, spikes: np.ndarray) -> None:
+    """e <- min(e * exp(-dt / tau_e) + s, e_max) per KC, s = 1 if the KC spiked in this step (spec 6.2)."""
+    plastic.trace *= plastic.decay
+    plastic.trace += spikes[plastic.layout.kc_local]
+    np.minimum(plastic.trace, plastic.e_max, out=plastic.trace)
+
+
+def clear_eligibility(plastic: PlasticityState) -> None:
+    plastic.trace.fill(0.0)
+
+
+def reset_plastic_weights(plastic: PlasticityState) -> None:
+    """w = w0 exactly; counters back to zero (they describe the weights' history)."""
+    plastic.matrix.data[plastic.layout.positions] = plastic.layout.w0
+    plastic.reward_count = plastic.trial_count = 0
+
+
+def dopamine_levels(layout: PlasticLayout, reward: float, explicit: dict[str, float] | None = None) -> np.ndarray:
+    """D_c = a_PAM(c) max(r, 0) + a_PPL1(c) max(-r, 0) per compartment (spec 6.3); ``explicit`` sets D_c directly."""
+    levels = layout.share_pam * max(reward, 0.0) + layout.share_ppl1 * max(-reward, 0.0)
+    for name, value in (explicit or {}).items():
+        levels[layout.compartments.index(name)] = value
+    return levels
+
+
+def apply_reward(plastic: PlasticityState, dopamine: np.ndarray) -> dict[str, Any]:
+    """dw = -eta * D_c * e_KC * w0, w <- clip(w + dw, [0, w0]) (spec 6.4). Only pairs with dw != 0 are written.
+
+    A written weight is stored as a float32-representable value so that an exported (float32) weight file imports
+    back exactly; a pair whose float32 value equals that of w0 keeps w0 exactly.
+    """
+    layout = plastic.layout
+    dw = -plastic.eta * dopamine[layout.pair_compartment] * plastic.trace[layout.pair_kc] * layout.w0
+    changed = np.flatnonzero(dw != 0.0)
+    if changed.size:
+        current = plastic.matrix.data[layout.positions[changed]]
+        proposed = np.clip(current + dw[changed], layout.lower[changed], layout.upper[changed]).astype(np.float32)
+        new = np.where(proposed == layout.w0_f32[changed], layout.w0[changed], proposed.astype(np.float64))
+        moved = new != current
+        changed, new = changed[moved], new[moved]
+        plastic.matrix.data[layout.positions[changed]] = new
+    plastic.reward_count += 1
+    return {"pairs_changed": int(changed.size), "sum_abs_dw": float(np.abs(dw).sum())}
+
+
+def weight_summary(plastic: PlasticityState) -> dict[str, float]:
+    ratio = plastic.weights / plastic.layout.w0
+    return {"min_ratio": float(ratio.min()), "mean_ratio": float(ratio.mean()), "max_ratio": float(ratio.max()), "pairs_below_w0": int((ratio < 1.0).sum())}
+
+
+def export_plastic_weights(plastic: PlasticityState) -> np.ndarray:
+    """Little-endian float32 weights in pair order."""
+    return plastic.weights.astype("<f4")
+
+
+def import_plastic_weights(plastic: PlasticityState, values: np.ndarray) -> None:
+    """Sets the weights from an exported float32 vector (bounds checked; exact inverse of the export)."""
+    layout = plastic.layout
+    values = np.asarray(values, dtype="<f4")
+    if values.shape != layout.w0.shape or not np.isfinite(values).all():
+        raise NeuralDynamicsError("Plastic weight vector has the wrong length or non-finite values.")
+    as64 = values.astype(np.float64)
+    unchanged = values == layout.w0_f32
+    restored = np.where(unchanged, layout.w0, as64)
+    if np.any((restored < layout.lower) | (restored > layout.upper)):
+        raise NeuralDynamicsError("Plastic weights outside [0, w0].")
+    plastic.matrix.data[layout.positions] = restored
 
 
 def evaluate_safety(*, membrane: np.ndarray, current: np.ndarray, candidate_peak: float, spike_count: int, neuron_spike_counts: np.ndarray, consecutive_synchronous_steps: int, config: dict[str, Any]) -> tuple[str | None, str | None, int]:

@@ -762,6 +762,49 @@ The file makes these points of this section concrete:
   training trials, learning and zero reward only. It is not part of the
   result.
 
+**Outcome (official run, 2026-12-12): PASS.**
+
+The full pre-registered protocol ran once:
+- 12 seeds × 5 conditions, 60 runs, one session at a time;
+- 66.6 min of run steps, about 3.3 s per trial.
+- This machine was about 3× slower than in L4, so the run took longer than
+  the 30–40 min estimate.
+
+The files are `modules/learning/experiments/conditioning-v1/summary.json`
+and `results.md`. Raw runs stay local in `data/learning/conditioning/`.
+
+| Criterion | Value | Met |
+|---|---|---|
+| Holm-adjusted p < 0.01 for all four controls | 0.000977 for each control (raw exact p 1/4096: all 12 paired differences positive) | yes |
+| Median DI_learning > 0 | +1.642 | yes |
+| ≥ 10 of 12 seeds with DI_learning > 0 | 12 of 12 (range +0.678 to +2.385) | yes |
+| Zero reward and plasticity off: weights bit-identical, DI exactly 0 | all 12 seeds | yes |
+
+**Other conditions (median DI):**
+- shuffled reward −0.022 (6 of 12 seeds > 0);
+- random perturbation +0.039 (6 of 12 seeds > 0);
+- zero reward and plasticity off 0.
+
+**Approach and avoid group changes** (median post − pre, learning
+condition). Decision 15: these are reported, not corrected.
+- A: avoid −3.463, approach −1.605. The approach group falls as well,
+  through the network, because PPL1 weights do not change. V(A) rises
+  because the avoid group falls about twice as much.
+- B: approach −0.175, avoid −0.328.
+- Shuffled reward lowers both groups for both odours, because rewards fall on
+  A and B trials alike.
+
+**Reporting note.** For seeds 6 and 10, `pairs_depressed` in the
+perturbation records reads 62,261, a counting bug since fixed. The true
+counts are 789 and 890 changed pairs. Σ|Δw| matches the learning run on every
+seed, and the weights and DI are unaffected (`results.md`).
+
+**What this means.** In this simplified model, the three-factor rule with the
+pre-registered readout passes the pre-registered criteria for this paired
+reward-learning task. It is not a claim about the behaviour of real flies.
+The calibrated odours are glomerulus combinations, and the approach/avoid
+mapping is an application choice (decision 6).
+
 ### 9.3 L6 Trader walk-forward
 
 **Data and split.** The Trader module's 2024 hourly series, the same data as the frozen Trader:

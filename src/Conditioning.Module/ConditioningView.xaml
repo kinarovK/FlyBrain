@@ -1,0 +1,123 @@
+<UserControl x:Class="Conditioning.Module.ConditioningView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:charts="clr-namespace:Conditioning.Module.Controls"
+             Background="#10151C" Foreground="#E7EDF5">
+  <UserControl.Resources>
+    <BooleanToVisibilityConverter x:Key="BoolToVisibility"/>
+    <Style TargetType="Border"><Setter Property="Background" Value="#18212C"/><Setter Property="CornerRadius" Value="10"/><Setter Property="Padding" Value="14"/></Style>
+    <Style TargetType="Button"><Setter Property="Margin" Value="0,0,6,0"/><Setter Property="Padding" Value="14,8"/><Setter Property="Background" Value="#2B9CCB"/><Setter Property="Foreground" Value="White"/><Setter Property="BorderThickness" Value="0"/></Style>
+    <Style x:Key="Label" TargetType="TextBlock"><Setter Property="Foreground" Value="#8EA1B6"/><Setter Property="Margin" Value="0,8,0,2"/></Style>
+    <Style TargetType="ComboBox"><Setter Property="MinWidth" Value="120"/></Style>
+  </UserControl.Resources>
+  <Grid Margin="18">
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto"/>
+      <RowDefinition Height="*"/>
+    </Grid.RowDefinitions>
+
+    <StackPanel Grid.Row="0" Margin="0,0,0,12">
+      <TextBlock FontSize="24" FontWeight="SemiBold" Text="CONDITIONING — does reward change the fly's response to an odour?"/>
+      <TextBlock Foreground="#8EA1B6" TextWrapping="Wrap"
+                 Text="Two calibrated odour channels A and B (fixed glomerulus combinations, not real odours). A is followed by reward +1, B is not. Plastic KC→MBON weights in a simplified mushroom-body model; V = approach group − avoid group (an application choice, decisions 6 and 15)."/>
+      <TextBlock Margin="0,4,0,0" Foreground="#AAB7C5" TextWrapping="Wrap" Text="{Binding Status}"/>
+    </StackPanel>
+
+    <Grid Grid.Row="1">
+      <Grid.ColumnDefinitions><ColumnDefinition Width="360"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+
+      <ScrollViewer Grid.Column="0" VerticalScrollBarVisibility="Auto" Margin="0,0,12,0">
+        <StackPanel>
+          <Border Margin="0,0,0,12">
+            <StackPanel>
+              <TextBlock FontWeight="SemiBold" Text="RUN"/>
+              <TextBlock Style="{StaticResource Label}" Text="Seed (pre-registered protocol) or custom pair"/>
+              <ComboBox ItemsSource="{Binding SeedChoices}" SelectedItem="{Binding SelectedSeed}"/>
+              <StackPanel Visibility="{Binding IsCustom, Converter={StaticResource BoolToVisibility}}">
+                <TextBlock Style="{StaticResource Label}" Text="Odour A (rewarded) and odour B"/>
+                <StackPanel Orientation="Horizontal">
+                  <ComboBox ItemsSource="{Binding OdourIds}" SelectedItem="{Binding CustomOdourA}" Margin="0,0,6,0"/>
+                  <ComboBox ItemsSource="{Binding OdourIds}" SelectedItem="{Binding CustomOdourB}"/>
+                </StackPanel>
+                <TextBlock Style="{StaticResource Label}" Text="Custom seed · training trials per odour"/>
+                <StackPanel Orientation="Horizontal">
+                  <TextBox Width="90" Text="{Binding CustomSeed, UpdateSourceTrigger=LostFocus}" Margin="0,0,6,0"/>
+                  <TextBox Width="50" Text="{Binding CustomTrialsPerOdour, UpdateSourceTrigger=LostFocus}"/>
+                </StackPanel>
+              </StackPanel>
+              <TextBlock Style="{StaticResource Label}" Text="Condition (learning or a control)"/>
+              <ComboBox ItemsSource="{Binding ConditionChoices}" SelectedItem="{Binding SelectedCondition}"/>
+              <TextBlock Margin="0,8,0,0" Foreground="#AAB7C5" TextWrapping="Wrap" Text="{Binding PlanText}"/>
+              <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                <Button Content="Step" Command="{Binding StepCommand}" ToolTip="Run the next trial (and its reward)"/>
+                <Button Content="Run all" Command="{Binding RunAllCommand}"/>
+                <Button Content="Stop" Command="{Binding StopCommand}" Background="#7A4B2B"/>
+                <Button Content="Reset" Command="{Binding ResetCommand}" Background="#3B4A5A"/>
+              </StackPanel>
+              <ProgressBar Margin="0,10,0,0" Height="6" Minimum="0" Maximum="1" Value="{Binding Progress, Mode=OneWay}"/>
+              <TextBlock Margin="0,6,0,0" Foreground="#AAB7C5" TextWrapping="Wrap" Text="{Binding StepText}"/>
+              <TextBlock Margin="0,6,0,0" Foreground="#6F8196" TextWrapping="Wrap" FontSize="11"
+                         Text="App runs stay in memory. Open BRAIN VIEW to replay trials with the LEARNING overlay."/>
+            </StackPanel>
+          </Border>
+
+          <Border>
+            <StackPanel>
+              <TextBlock FontWeight="SemiBold" TextWrapping="Wrap" Text="{Binding OfficialHeadline}"/>
+              <ItemsControl ItemsSource="{Binding Official.Rows}" Margin="0,8,0,0">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                    <TextBlock Foreground="#AAB7C5" TextWrapping="Wrap">
+                      <Run Text="{Binding Condition, Mode=OneWay}"/><Run Text=": median DI "/><Run Text="{Binding MedianDi, Mode=OneWay}"/>
+                      <Run Text="· seeds &gt; 0:"/> <Run Text="{Binding SeedsPositive, Mode=OneWay}"/>
+                      <Run Text="· p"/> <Run Text="{Binding RawP, Mode=OneWay}"/> <Run Text="(Holm"/> <Run Text="{Binding HolmP, Mode=OneWay}"/><Run Text=")"/>
+                    </TextBlock>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <ItemsControl ItemsSource="{Binding Official.Criteria}" Margin="0,8,0,0">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate><TextBlock Foreground="#8EA1B6" TextWrapping="Wrap" FontSize="11" Text="{Binding}"/></DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <TextBlock Margin="0,6,0,0" Foreground="#8EA1B6" TextWrapping="Wrap" FontSize="11" Text="{Binding Official.GroupChanges}"/>
+            </StackPanel>
+          </Border>
+        </StackPanel>
+      </ScrollViewer>
+
+      <Grid Grid.Column="1">
+        <Grid.RowDefinitions><RowDefinition Height="2*"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="300"/></Grid.ColumnDefinitions>
+        <Border Grid.Row="0" Grid.Column="0" Margin="0,0,12,12">
+          <charts:ValenceChart Series="{Binding CurveSeries}"/>
+        </Border>
+        <Border Grid.Row="0" Grid.Column="1" Margin="0,0,0,12">
+          <charts:PrePostChart Bars="{Binding PrePostBars}"/>
+        </Border>
+        <Border Grid.Row="1" Grid.ColumnSpan="2" Margin="0,0,0,12">
+          <TextBlock TextWrapping="Wrap" Text="{Binding OutcomeText}"/>
+        </Border>
+        <Border Grid.Row="2" Grid.Column="0" Margin="0,0,12,0">
+          <DataGrid ItemsSource="{Binding SessionResults}" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column"
+                    Background="Transparent" RowBackground="#18212C" AlternatingRowBackground="#1D2834" Foreground="#E7EDF5"
+                    GridLinesVisibility="None" BorderThickness="0">
+            <DataGrid.ColumnHeaderStyle>
+              <Style TargetType="DataGridColumnHeader"><Setter Property="Background" Value="#121A23"/><Setter Property="Foreground" Value="#8EA1B6"/><Setter Property="Padding" Value="8,4"/></Style>
+            </DataGrid.ColumnHeaderStyle>
+            <DataGrid.Columns>
+              <DataGridTextColumn Header="Seed" Binding="{Binding Seed}" Width="0.7*"/>
+              <DataGridTextColumn Header="A vs B" Binding="{Binding Pair}" Width="1.5*"/>
+              <DataGridTextColumn Header="Condition" Binding="{Binding Condition}" Width="1.5*"/>
+              <DataGridTextColumn Header="DI" Binding="{Binding Di}" Width="0.7*"/>
+              <DataGridTextColumn Header="Detail" Binding="{Binding Detail}" Width="2*"/>
+            </DataGrid.Columns>
+          </DataGrid>
+        </Border>
+        <Border Grid.Row="2" Grid.Column="1">
+          <ListBox ItemsSource="{Binding Log}" Background="Transparent" Foreground="#AAB7C5" BorderThickness="0" FontSize="11"/>
+        </Border>
+      </Grid>
+    </Grid>
+  </Grid>
+</UserControl>

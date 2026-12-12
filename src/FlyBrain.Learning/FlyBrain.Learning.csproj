@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Task 0011 L4: .NET learning client for plastic mushroom_body sessions (no WPF). -->
+  <PropertyGroup>
+    <TargetFramework>net9.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\FlyBrain.BrainClient\FlyBrain.BrainClient.csproj" />
+    <ProjectReference Include="..\FlyBrain.Common\FlyBrain.Common.csproj" />
+    <ProjectReference Include="..\FlyBrain.Visualization\FlyBrain.Visualization.csproj" />
+    <ProjectReference Include="..\FlyBrain.Modules.Abstractions\FlyBrain.Modules.Abstractions.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="FlyBrain.Learning.Tests" />
+  </ItemGroup>
+</Project>

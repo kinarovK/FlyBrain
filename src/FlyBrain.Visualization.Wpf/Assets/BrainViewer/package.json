@@ -1,0 +1,1 @@
+{ "type": "module", "private": true, "description": "Marks the viewer scripts as ES modules for node --test; not shipped." }

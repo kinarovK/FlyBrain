@@ -1,0 +1,3424 @@
+{
+ "format": "flybrain-mb-calibration",
+ "version": 1,
+ "created_by": "scripts/mb_calibration.py",
+ "spec": "docs/project/tasks/0011_VIEWER-AND-LEARNING/learning-spec.md (sections 3, 7, 9.1, 9.4; owner decisions 12, 13 and 14)",
+ "note": "Calibration of a simplified model on structural connectivity. Odour channels are fixed glomerulus combinations, not real odours.",
+ "result": "targets_met",
+ "reasons": [],
+ "domain": {
+  "name": "mushroom_body",
+  "source_manifest_sha256": "795ec5f8fdfd513eec8a35097c4296beb830c59260b5de16dff98c71113b780f",
+  "rule_version": "mushroom-body-domain-v1",
+  "root_ids_sha256": "a8639911ba9629d5a2bf744c1b98d7174a3c934853eb31ede75d51fb3c75359e",
+  "kc_mbon_pairs_sha256": "a096892c94fb8984980cc09ebbaff88d0ed88883f647274f0f91fcf796d40976",
+  "matrix_sha256": "ebc86ebe510a23fa27ee6eaac080770a73616f4dc3aff94c0329788570523f12",
+  "transmitter_mode": "transmitter",
+  "fingerprint": "81cf403271ce843ce7aed3a2d52e0578843ca3f901fe921e171677e5c4c1a234",
+  "neurons": 5837,
+  "kenyon_cells": 5177
+ },
+ "targets": {
+  "kc_fraction_min": 0.02,
+  "kc_fraction_max": 0.1,
+  "mean_jaccard_max": 0.2,
+  "max_jaccard_max": 0.4,
+  "min_odours": 15,
+  "aim_odours": 16
+ },
+ "measurement": {
+  "window": "drive + settle",
+  "active": "at least one spike in the window",
+  "dt_ms": 0.1,
+  "safety": "engine evaluate_safety per step (service policy)",
+  "no_drive_steps": 1000,
+  "no_drive_spikes": 0
+ },
+ "grids": {
+  "amplitudes_mV_per_ms": [
+   2.0,
+   3.0,
+   5.0,
+   10.0,
+   20.0,
+   40.0,
+   100.0
+  ],
+  "durations_ms": [
+   20,
+   30,
+   40,
+   50,
+   60,
+   80
+  ],
+  "settle_ms": 50,
+  "amplitude_factors": [
+   0.5,
+   0.63,
+   0.79,
+   1.0,
+   1.26,
+   1.59,
+   2.0
+  ]
+ },
+ "candidates": {
+  "seed": 20261208,
+  "count": 32,
+  "k_min": 4,
+  "k_max": 8,
+  "glomeruli_by_rank": "0-based indices into the channel order of GET /api/v1/brain/domains/mushroom_body/channels",
+  "list": [
+   {
+    "candidate_index": 1,
+    "glomeruli": [
+     "DC3",
+     "VA7m",
+     "DL2d",
+     "DL5",
+     "VM4",
+     "VP1d"
+    ],
+    "pn_count": 30,
+    "amplitude_factor": 1.0,
+    "kc_fraction": 0.03419,
+    "in_band": true,
+    "selected": true,
+    "safety_status": "completed"
+   },
+   {
+    "candidate_index": 2,
+    "glomeruli": [
+     "VA6",
+     "VM3",
+     "V",
+     "DC4"
+    ],
+    "pn_count": 10,
+    "amplitude_factor": 1.0,
+    "kc_fraction": 0.01159,
+    "in_band": false,
+    "selected": false,
+    "safety_status": "completed"
+   },
+   {
+    "candidate_index": 3,
+    "glomeruli": [
+     "DP1l",
+     "VC2",
+     "VL2p",
+     "DM3",
+     "DL3"
+    ],
+    "pn_count": 15,
+    "amplitude_factor": 1.0,
+    "kc_fraction": 0.020475,
+    "in_band": true,
+    "selected": true,
+    "safety_status": "completed"
+   },
+   {
+    "candidate_index": 4,
+    "glomeruli": [
+     "DA1",
+     "VA3",
+     "DM6",
+     "VM5v"
+    ],
+    "pn_count": 31,
+    "amplitude_factor": 1.0,
+    "kc_fraction": 0.034962,
+    "in_band": true,
+    "selected": true,
+    "safety_status": "completed"
+   },
+   {
+    "candidate_index": 5,
+    "glomeruli": [
+     "DC3",
+     "DL5",
+     "DM3",
+     "VM4"
+    ],
+    "pn_count": 14,
+    "amplitude_factor": 1.0,
+    "kc_fraction": 0.014873,
+    "in_band": false,
+    "selected": false,
+    "safety_status": "completed"
+   },
+   {
+    "candidate_index": 6,
+    "glomeruli": [
+     "DC1",
+     "DM4",
+     "VA3",
+     "DL2v",
+     "VA6",
+     "VC4",
+     "VL2p",
+     "VA5"
+    ],
+    "pn_count": 31,
+    "amplitude_factor": 1.0,
+    "kc_fraction": 0.252463,
+    "in_band": false,
+    "selected": false,
+    "safety_status": "completed"
+   },
+   {
+    "candidate_index": 7,
+    "glomeruli": [
+     "VC3",
+     "DL2v",
+     "VA4",
+     "VA7m",
+     "VA5",
+     "VM1",
+     "VM7v",
+     "VL1"
+    ],
+    "pn_count": 40,
+    "amplitude_factor": 1.0,
+    "kc_fraction": 0.07089,
+    "in_band": true,
+    "selected": true,
+    "safety_status": "completed"
+   },
+   {
+    "candidate_index": 8,
+    "glomeruli": [
+     "DM2",
+     "VA6",
+     "VM3",
+     "VM7v"
+    ],
+    "pn_count": 14,
+    "amplitude_factor": 1.0,
+    "kc_fraction": 0.020862,
+    "in_band": true,
+    "selected": true,
+    "safety_status": "completed"
+   },
+   {
+    "candidate_index": 9,
+    "glomeruli": [
+     "VM5d",
+     "DA1",
+     "VM6",
+     "VA5",
+     "VC1",
+     "VM4",
+     "DA2"
+    ],
+    "pn_count": 50,
+    "amplitude_factor": 1.0,
+    "kc_fraction": 0.071663,
+    "in_band": true,
+    "selected": true,
+    "safety_status": "completed"
+   },
+   {
+    "candidate_index": 10,
+    "glomeruli": [
+     "DP1m",
+     "DC1",
+     "DA1",
+     "DM4",
+     "VA2",
+     "VC3",
+     "DC2"
+    ],
+    "pn_count": 35,
+    "amplitude_factor": 1.0,
+    "kc_fraction": 0.502608,
+    "in_band": false,
+    "selected": false,
+    "safety_status": "completed"
+   },
+   {
+    "candidate_index": 11,
+    "glomeruli": [
+     "DL1",
+     "VM6",
+     "VL2p",
+     "VA1v"
+    ],
+    "pn_count": 17,
+    "amplitude_factor": 1.0,
+    "kc_fraction": 0.02202,
+    "in_band": true,
+    "selected": true,
+    "safety_status": "completed"
+   },
+   {
+    "candidate_index": 12,
+    "glomeruli": [
+     "DP1l",
+     "VC5",
+     "VC4",
+     "VP2",
+     "VL1"
+    ],
+    "pn_count": 16,
+    "amplitude_factor": 1.0,
+    "kc_fraction": 0.01526,
+    "in_band": false,
+    "selected": false,
+    "safety_status": "completed"
+   },
+   {
+    "candidate_index": 13,
+    "glomeruli": [
+     "VA3",
+     "VA1d",
+     "DC2",
+     "D",
+     "VA1v",
+     "VM7v",
+     "DA4l",
+     "DL4"
+    ],
+    "pn_count": 37,
+    "amplitude_factor": 1.0,
+    "kc_fraction": 0.0678,
+    "in_band": true,
+    "selected": true,
+    "safety_status": "completed"
+   },
+   {
+    "candidate_index": 14,
+    "glomeruli": [
+     "DP1l",
+     "VA3",
+     "VL2a",
+     "VC4",
+     "VA7l",
+     "DA4l"
+    ],
+    "pn_count": 17,
+    "amplitude_factor": 1.0,
+    "kc_fraction": 0.041144,
+    "in_band": true,
+    "selected": true,
+    "safety_status": "completed"
+   },
+   {
+    "candidate_index": 15,
+    "glomeruli": [
+     "DA1",
+     "VA4",
+     "DC2",
+     "VM5v",
+     "VM4",
+     "DL4"
+    ],
+    "pn_count": 34,
+    "amplitude_factor": 1.0,
+    "kc_fraction": 0.032065,
+    "in_band": true,
+    "selected": true,
+    "safety_status": "completed"
+   },
+   {
+    "candidate_index": 16,
+    "glomeruli": [
+     "DA1",
+     "D",
+     "VA1v",
+     "VM7v",
+     "DM3",
+     "DA4l"
+    ],
+    "pn_count": 38,
+    "amplitude_factor": 1.0,
+    "kc_fraction": 0.039598,
+    "in_band": true,
+    "selected": true,
+    "safety_status": "completed"
+   },
+   {
+    "candidate_index": 17,
+    "glomeruli": [
+     "DC1",
+     "DL1",
+     "VA6",
+     "VA1d",
+     "D",
+     "VM3",
+     "VM1"
+    ],
+    "pn_count": 28,
+    "amplitude_factor": 1.0,
+    "kc_fraction": 0.086537,
+    "in_band": true,
+    "selected": true,
+    "safety_status": "completed"
+   },
+   {
+    "candidate_index": 18,
+    "glomeruli": [
+     "DM2",
+     "VC3",
+     "VM7d",
+     "VC4"
+    ],
+    "pn_count": 22,
+    "amplitude_factor": 1.0,
+    "kc_fraction": 0.024532,
+    "in_band": true,
+    "selected": true,
+    "safety_status": "completed"
+   },
+   {
+    "candidate_index": 19,
+    "glomeruli": [
+     "VA4",
+     "VM3",
+     "DM5",
+     "V",
+     "VC1",
+     "DA2"
+    ],
+    "pn_count": 26,
+    "amplitude_factor": 1.0,
+    "kc_fraction": 0.027429,
+    "in_band": true,
+    "selected": true,
+    "safety_status": "completed"
+   },
+   {
+    "candidate_index": 20,
+    "glomeruli": [
+     "DC1",
+     "VM3",
+     "DL5",
+     "V"
+    ],
+    "pn_count": 10,
+    "amplitude_factor": 1.0,
+    "kc_fraction": 0.017191,
+    "in_band": false,
+    "selected": false,
+    "safety_status": "completed"
+   },
+   {
+    "candidate_index": 21,
+    "glomeruli": [
+     "VA7m",
+     "VL2p",
+     "V",
+     "VP1d"
+    ],
+    "pn_count": 12,
+    "amplitude_factor": 1.0,
+    "kc_fraction": 0.01526,
+    "in_band": false,
+    "selected": false,
+    "safety_status": "completed"
+   },
+   {
+    "candidate_index": 22,
+    "glomeruli": [
+     "DP1m",
+     "DC1",
+     "D",
+     "VM7d",
+     "VM3",
+     "VA5",
+     "DA4m",
+     "VL1"
+    ],
+    "pn_count": 29,
+    "amplitude_factor": 1.0,
+    "kc_fraction": 0.078037,
+    "in_band": true,
+    "selected": true,
+    "safety_status": "completed"
+   },
+   {
+    "candidate_index": 23,
+    "glomeruli": [
+     "VM5d",
+     "VA4",
+     "DL2d",
+     "VM5v"
+    ],
+    "pn_count": 27,
+    "amplitude_factor": 1.0,
+    "kc_fraction": 0.025111,
+    "in_band": true,
+    "selected": true,
+    "safety_status": "completed"
+   },
+   {
+    "candidate_index": 24,
+    "glomeruli": [
+     "DM1",
+     "VA1d",
+     "VL2a",
+     "VA7m",
+     "VC1",
+     "VP1m",
+     "DA4m"
+    ],
+    "pn_count": 22,
+    "amplitude_factor": 1.0,
+    "kc_fraction": 0.049643,
+    "in_band": true,
+    "selected": false,
+    "safety_status": "completed"
+   },
+   {
+    "candidate_index": 25,
+    "glomeruli": [
+     "DL1",
+     "VL2a",
+     "D",
+     "DL2d",
+     "VM2",
+     "VA1v",
+     "DA3"
+    ],
+    "pn_count": 39,
+    "amplitude_factor": 1.0,
+    "kc_fraction": 0.051381,
+    "in_band": true,
+    "selected": false,
+    "safety_status": "completed"
+   },
+   {
+    "candidate_index": 26,
+    "glomeruli": [
+     "VA2",
+     "VA1d",
+     "VL2a",
+     "DM5",
+     "VM5v",
+     "VC1",
+     "VP2"
+    ],
+    "pn_count": 25,
+    "amplitude_factor": 1.0,
+    "kc_fraction": 0.043848,
+    "in_band": true,
+    "selected": false,
+    "safety_status": "completed"
+   },
+   {
+    "candidate_index": 27,
+    "glomeruli": [
+     "DA1",
+     "VC3",
+     "D",
+     "VC1",
+     "VP2"
+    ],
+    "pn_count": 33,
+    "amplitude_factor": 1.0,
+    "kc_fraction": 0.032838,
+    "in_band": true,
+    "selected": false,
+    "safety_status": "completed"
+   },
+   {
+    "candidate_index": 28,
+    "glomeruli": [
+     "DM2",
+     "VA6",
+     "DC2",
+     "DL2d",
+     "DM3",
+     "DC4",
+     "VP2"
+    ],
+    "pn_count": 26,
+    "amplitude_factor": 1.0,
+    "kc_fraction": 0.035349,
+    "in_band": true,
+    "selected": false,
+    "safety_status": "completed"
+   },
+   {
+    "candidate_index": 29,
+    "glomeruli": [
+     "VC5",
+     "VA4",
+     "VA7m",
+     "V",
+     "VM1",
+     "VM4"
+    ],
+    "pn_count": 24,
+    "amplitude_factor": 1.0,
+    "kc_fraction": 0.038632,
+    "in_band": true,
+    "selected": false,
+    "safety_status": "completed"
+   },
+   {
+    "candidate_index": 30,
+    "glomeruli": [
+     "DC1",
+     "DM6",
+     "VM3",
+     "VC1",
+     "VP2",
+     "VP1d"
+    ],
+    "pn_count": 18,
+    "amplitude_factor": 1.0,
+    "kc_fraction": 0.032258,
+    "in_band": true,
+    "selected": false,
+    "safety_status": "completed"
+   },
+   {
+    "candidate_index": 31,
+    "glomeruli": [
+     "DM2",
+     "DM6",
+     "VC5",
+     "DM5",
+     "VA7l",
+     "DC4",
+     "VP1d",
+     "DA3"
+    ],
+    "pn_count": 30,
+    "amplitude_factor": 1.0,
+    "kc_fraction": 0.050415,
+    "in_band": true,
+    "selected": false,
+    "safety_status": "completed"
+   },
+   {
+    "candidate_index": 32,
+    "glomeruli": [
+     "DC1",
+     "VA2",
+     "DL2v",
+     "VM7d",
+     "VC2",
+     "V",
+     "VM7v",
+     "VA7l"
+    ],
+    "pn_count": 27,
+    "amplitude_factor": 1.0,
+    "kc_fraction": 0.094649,
+    "in_band": true,
+    "selected": false,
+    "safety_status": "completed"
+   }
+  ]
+ },
+ "selected": {
+  "amplitude_mV_per_ms": 40.0,
+  "drive_ms": 80,
+  "drive_steps": 800,
+  "settle_ms": 50,
+  "settle_steps": 500,
+  "amplitude_factors_used": false,
+  "odour_count": 16,
+  "mean_jaccard": 0.08395,
+  "max_jaccard": 0.292868
+ },
+ "odours": [
+  {
+   "odour_id": "odour-01",
+   "rank": 1,
+   "candidate_index": 1,
+   "glomeruli": [
+    "DC3",
+    "VA7m",
+    "DL2d",
+    "DL5",
+    "VM4",
+    "VP1d"
+   ],
+   "channel_ids": [
+    "glom-DC3",
+    "glom-VA7m",
+    "glom-DL2d",
+    "glom-DL5",
+    "glom-VM4",
+    "glom-VP1d"
+   ],
+   "pn_root_ids": [
+    720575940605421442,
+    720575940608898005,
+    720575940609891886,
+    720575940609903077,
+    720575940613419695,
+    720575940613655483,
+    720575940617207185,
+    720575940617642832,
+    720575940617781383,
+    720575940618461121,
+    720575940620068518,
+    720575940620103590,
+    720575940621123113,
+    720575940622574532,
+    720575940623913364,
+    720575940624834697,
+    720575940624941244,
+    720575940628035543,
+    720575940628316047,
+    720575940629011655,
+    720575940630131663,
+    720575940630217086,
+    720575940630928715,
+    720575940634939327,
+    720575940637943374,
+    720575940639080765,
+    720575940639680957,
+    720575940640398477,
+    720575940640971995,
+    720575940642046453
+   ],
+   "amplitude_factor": 1.0,
+   "amplitude_mV_per_ms": 40.0,
+   "kc_active": 177,
+   "kc_fraction": 0.03419,
+   "kc_active_sha256": "cb3f02b4f728438083beb3ba7b9f36946652fe9327d45ad67752025287893c88",
+   "mbon_active": 64,
+   "apl_active": 2,
+   "safety_status": "completed"
+  },
+  {
+   "odour_id": "odour-03",
+   "rank": 2,
+   "candidate_index": 3,
+   "glomeruli": [
+    "DP1l",
+    "VC2",
+    "VL2p",
+    "DM3",
+    "DL3"
+   ],
+   "channel_ids": [
+    "glom-DP1l",
+    "glom-VC2",
+    "glom-VL2p",
+    "glom-DM3",
+    "glom-DL3"
+   ],
+   "pn_root_ids": [
+    720575940614727903,
+    720575940618865112,
+    720575940619807397,
+    720575940620638335,
+    720575940621203632,
+    720575940628467611,
+    720575940628739560,
+    720575940628882450,
+    720575940630097103,
+    720575940630549370,
+    720575940630778428,
+    720575940634710629,
+    720575940635604581,
+    720575940635983770,
+    720575940648650884
+   ],
+   "amplitude_factor": 1.0,
+   "amplitude_mV_per_ms": 40.0,
+   "kc_active": 106,
+   "kc_fraction": 0.020475,
+   "kc_active_sha256": "975098c1e0707e411f842dc655431ec6219cc93d87092a3149c8ad7fe4d86e71",
+   "mbon_active": 56,
+   "apl_active": 2,
+   "safety_status": "completed"
+  },
+  {
+   "odour_id": "odour-04",
+   "rank": 3,
+   "candidate_index": 4,
+   "glomeruli": [
+    "DA1",
+    "VA3",
+    "DM6",
+    "VM5v"
+   ],
+   "channel_ids": [
+    "glom-DA1",
+    "glom-VA3",
+    "glom-DM6",
+    "glom-VM5v"
+   ],
+   "pn_root_ids": [
+    720575940603231916,
+    720575940604407468,
+    720575940604431584,
+    720575940605102694,
+    720575940610505170,
+    720575940612699761,
+    720575940613345442,
+    720575940614309535,
+    720575940617229632,
+    720575940619385765,
+    720575940619456728,
+    720575940619637780,
+    720575940620189790,
+    720575940620437339,
+    720575940621185050,
+    720575940621239679,
+    720575940622287142,
+    720575940622785062,
+    720575940623303108,
+    720575940623543881,
+    720575940623902471,
+    720575940624661552,
+    720575940625431866,
+    720575940625493400,
+    720575940626034819,
+    720575940629009513,
+    720575940630066007,
+    720575940631328104,
+    720575940637208718,
+    720575940637469254,
+    720575940656090017
+   ],
+   "amplitude_factor": 1.0,
+   "amplitude_mV_per_ms": 40.0,
+   "kc_active": 181,
+   "kc_fraction": 0.034962,
+   "kc_active_sha256": "e8748a4b9985f8dffcce7b753b5d1ea5fe66663599bb95111072f9150fb83e83",
+   "mbon_active": 63,
+   "apl_active": 2,
+   "safety_status": "completed"
+  },
+  {
+   "odour_id": "odour-07",
+   "rank": 4,
+   "candidate_index": 7,
+   "glomeruli": [
+    "VC3",
+    "DL2v",
+    "VA4",
+    "VA7m",
+    "VA5",
+    "VM1",
+    "VM7v",
+    "VL1"
+   ],
+   "channel_ids": [
+    "glom-VC3",
+    "glom-DL2v",
+    "glom-VA4",
+    "glom-VA7m",
+    "glom-VA5",
+    "glom-VM1",
+    "glom-VM7v",
+    "glom-VL1"
+   ],
+   "pn_root_ids": [
+    720575940605309361,
+    720575940606590338,
+    720575940607439964,
+    720575940608628419,
+    720575940609891886,
+    720575940611022515,
+    720575940614714178,
+    720575940615160386,
+    720575940615394719,
+    720575940617668747,
+    720575940619337536,
+    720575940619531373,
+    720575940619838912,
+    720575940619902598,
+    720575940619928429,
+    720575940620068518,
+    720575940620465904,
+    720575940620467438,
+    720575940620595053,
+    720575940621256212,
+    720575940621316033,
+    720575940621333696,
+    720575940621533985,
+    720575940622574532,
+    720575940623444715,
+    720575940623945404,
+    720575940627772009,
+    720575940628035543,
+    720575940628077568,
+    720575940628181520,
+    720575940631161570,
+    720575940632868563,
+    720575940633499548,
+    720575940637009636,
+    720575940637231593,
+    720575940637864355,
+    720575940639680957,
+    720575940640398477,
+    720575940642086389,
+    720575940644004768
+   ],
+   "amplitude_factor": 1.0,
+   "amplitude_mV_per_ms": 40.0,
+   "kc_active": 367,
+   "kc_fraction": 0.07089,
+   "kc_active_sha256": "26cb0eaabe542830e12ea45147331148c0f2ae7990566a4dcc782eeee70cd0a9",
+   "mbon_active": 76,
+   "apl_active": 2,
+   "safety_status": "completed"
+  },
+  {
+   "odour_id": "odour-08",
+   "rank": 5,
+   "candidate_index": 8,
+   "glomeruli": [
+    "DM2",
+    "VA6",
+    "VM3",
+    "VM7v"
+   ],
+   "channel_ids": [
+    "glom-DM2",
+    "glom-VA6",
+    "glom-VM3",
+    "glom-VM7v"
+   ],
+   "pn_root_ids": [
+    720575940605309361,
+    720575940608628419,
+    720575940610048981,
+    720575940616566133,
+    720575940617917760,
+    720575940619337536,
+    720575940621256212,
+    720575940627480586,
+    720575940630024566,
+    720575940636873791,
+    720575940637594334,
+    720575940637628762,
+    720575940638624189,
+    720575940638633535
+   ],
+   "amplitude_factor": 1.0,
+   "amplitude_mV_per_ms": 40.0,
+   "kc_active": 108,
+   "kc_fraction": 0.020862,
+   "kc_active_sha256": "81d7874de5bcda7ef7de839aca456fe3faa71e423f3e0173b7507a0b01a785c6",
+   "mbon_active": 47,
+   "apl_active": 2,
+   "safety_status": "completed"
+  },
+  {
+   "odour_id": "odour-09",
+   "rank": 6,
+   "candidate_index": 9,
+   "glomeruli": [
+    "VM5d",
+    "DA1",
+    "VM6",
+    "VA5",
+    "VC1",
+    "VM4",
+    "DA2"
+   ],
+   "channel_ids": [
+    "glom-VM5d",
+    "glom-DA1",
+    "glom-VM6",
+    "glom-VA5",
+    "glom-VC1",
+    "glom-VM4",
+    "glom-DA2"
+   ],
+   "pn_root_ids": [
+    720575940603231916,
+    720575940604407468,
+    720575940605102694,
+    720575940606649865,
+    720575940608898005,
+    720575940610052266,
+    720575940611372714,
+    720575940611849187,
+    720575940613345442,
+    720575940614309535,
+    720575940616020795,
+    720575940617229632,
+    720575940617642832,
+    720575940618461121,
+    720575940619385765,
+    720575940619838912,
+    720575940621185050,
+    720575940621239679,
+    720575940621333696,
+    720575940622311704,
+    720575940622364184,
+    720575940622734835,
+    720575940622762995,
+    720575940623303108,
+    720575940623543881,
+    720575940624057853,
+    720575940624106442,
+    720575940624834697,
+    720575940626034819,
+    720575940626937617,
+    720575940627035388,
+    720575940628259407,
+    720575940629279544,
+    720575940630066007,
+    720575940632698797,
+    720575940632868563,
+    720575940633190847,
+    720575940633499548,
+    720575940634325087,
+    720575940635082871,
+    720575940637009636,
+    720575940637208718,
+    720575940637231593,
+    720575940637469254,
+    720575940637526190,
+    720575940638719104,
+    720575940639121571,
+    720575940639337461,
+    720575940640971995,
+    720575940644961588
+   ],
+   "amplitude_factor": 1.0,
+   "amplitude_mV_per_ms": 40.0,
+   "kc_active": 371,
+   "kc_fraction": 0.071663,
+   "kc_active_sha256": "a0dadb3b3e7e931f72869fae373b4b1178a9c4268af586728843dea630279e1b",
+   "mbon_active": 66,
+   "apl_active": 2,
+   "safety_status": "completed"
+  },
+  {
+   "odour_id": "odour-11",
+   "rank": 7,
+   "candidate_index": 11,
+   "glomeruli": [
+    "DL1",
+    "VM6",
+    "VL2p",
+    "VA1v"
+   ],
+   "channel_ids": [
+    "glom-DL1",
+    "glom-VM6",
+    "glom-VL2p",
+    "glom-VA1v"
+   ],
+   "pn_root_ids": [
+    720575940616079035,
+    720575940618865112,
+    720575940620199962,
+    720575940621696747,
+    720575940622368792,
+    720575940623739076,
+    720575940624057853,
+    720575940625014928,
+    720575940627042064,
+    720575940628283560,
+    720575940628467611,
+    720575940629097922,
+    720575940629733626,
+    720575940630989354,
+    720575940632167085,
+    720575940632698797,
+    720575940633165025
+   ],
+   "amplitude_factor": 1.0,
+   "amplitude_mV_per_ms": 40.0,
+   "kc_active": 114,
+   "kc_fraction": 0.02202,
+   "kc_active_sha256": "90af5208ba757485f121bd6de81aa21516028e7457229b88a824da12900a5417",
+   "mbon_active": 60,
+   "apl_active": 2,
+   "safety_status": "completed"
+  },
+  {
+   "odour_id": "odour-13",
+   "rank": 8,
+   "candidate_index": 13,
+   "glomeruli": [
+    "VA3",
+    "VA1d",
+    "DC2",
+    "D",
+    "VA1v",
+    "VM7v",
+    "DA4l",
+    "DL4"
+   ],
+   "channel_ids": [
+    "glom-VA3",
+    "glom-VA1d",
+    "glom-DC2",
+    "glom-D",
+    "glom-VA1v",
+    "glom-VM7v",
+    "glom-DA4l",
+    "glom-DL4"
+   ],
+   "pn_root_ids": [
+    720575940603985952,
+    720575940604431584,
+    720575940605309361,
+    720575940608628419,
+    720575940608970197,
+    720575940611703080,
+    720575940612197374,
+    720575940616824588,
+    720575940617343316,
+    720575940618499238,
+    720575940619337536,
+    720575940619456728,
+    720575940620199962,
+    720575940620266406,
+    720575940621256212,
+    720575940621696747,
+    720575940622448589,
+    720575940622811430,
+    720575940623739076,
+    720575940625014928,
+    720575940625564676,
+    720575940627160322,
+    720575940627708688,
+    720575940627844734,
+    720575940628283560,
+    720575940629009513,
+    720575940629097922,
+    720575940629733626,
+    720575940630493818,
+    720575940630547909,
+    720575940630989354,
+    720575940631193052,
+    720575940633165025,
+    720575940633804212,
+    720575940640804853,
+    720575940649045369,
+    720575940656090017
+   ],
+   "amplitude_factor": 1.0,
+   "amplitude_mV_per_ms": 40.0,
+   "kc_active": 351,
+   "kc_fraction": 0.0678,
+   "kc_active_sha256": "1fc50371723ad53a1285bc88a6347d92e84c39addb646ab63c5a5b72f11202fb",
+   "mbon_active": 67,
+   "apl_active": 2,
+   "safety_status": "completed"
+  },
+  {
+   "odour_id": "odour-14",
+   "rank": 9,
+   "candidate_index": 14,
+   "glomeruli": [
+    "DP1l",
+    "VA3",
+    "VL2a",
+    "VC4",
+    "VA7l",
+    "DA4l"
+   ],
+   "channel_ids": [
+    "glom-DP1l",
+    "glom-VA3",
+    "glom-VL2a",
+    "glom-VC4",
+    "glom-VA7l",
+    "glom-DA4l"
+   ],
+   "pn_root_ids": [
+    720575940603464672,
+    720575940604431584,
+    720575940608970197,
+    720575940609447179,
+    720575940609454603,
+    720575940618277184,
+    720575940618295454,
+    720575940619456728,
+    720575940624001321,
+    720575940625784153,
+    720575940626986885,
+    720575940629009513,
+    720575940635933119,
+    720575940635983770,
+    720575940648650884,
+    720575940649045369,
+    720575940656090017
+   ],
+   "amplitude_factor": 1.0,
+   "amplitude_mV_per_ms": 40.0,
+   "kc_active": 213,
+   "kc_fraction": 0.041144,
+   "kc_active_sha256": "75b338baca307f407aa34797ef54985f7a6ef8b5d3f144108637eec2faeb8713",
+   "mbon_active": 64,
+   "apl_active": 2,
+   "safety_status": "completed"
+  },
+  {
+   "odour_id": "odour-15",
+   "rank": 10,
+   "candidate_index": 15,
+   "glomeruli": [
+    "DA1",
+    "VA4",
+    "DC2",
+    "VM5v",
+    "VM4",
+    "DL4"
+   ],
+   "channel_ids": [
+    "glom-DA1",
+    "glom-VA4",
+    "glom-DC2",
+    "glom-VM5v",
+    "glom-VM4",
+    "glom-DL4"
+   ],
+   "pn_root_ids": [
+    720575940603231916,
+    720575940604407468,
+    720575940605102694,
+    720575940608898005,
+    720575940610505170,
+    720575940613345442,
+    720575940614309535,
+    720575940616824588,
+    720575940617229632,
+    720575940617343316,
+    720575940617642832,
+    720575940617668747,
+    720575940618461121,
+    720575940619385765,
+    720575940619637780,
+    720575940620189790,
+    720575940621185050,
+    720575940621239679,
+    720575940622287142,
+    720575940623303108,
+    720575940623543881,
+    720575940624661552,
+    720575940624834697,
+    720575940625431866,
+    720575940626034819,
+    720575940627160322,
+    720575940627708688,
+    720575940630066007,
+    720575940630493818,
+    720575940631193052,
+    720575940637208718,
+    720575940637469254,
+    720575940640971995,
+    720575940642086389
+   ],
+   "amplitude_factor": 1.0,
+   "amplitude_mV_per_ms": 40.0,
+   "kc_active": 166,
+   "kc_fraction": 0.032065,
+   "kc_active_sha256": "3ca69c119f6ee6da1f505c77f8a44f0b86a0c678c32bc9c813ed0ebbd0fbbf52",
+   "mbon_active": 61,
+   "apl_active": 2,
+   "safety_status": "completed"
+  },
+  {
+   "odour_id": "odour-16",
+   "rank": 11,
+   "candidate_index": 16,
+   "glomeruli": [
+    "DA1",
+    "D",
+    "VA1v",
+    "VM7v",
+    "DM3",
+    "DA4l"
+   ],
+   "channel_ids": [
+    "glom-DA1",
+    "glom-D",
+    "glom-VA1v",
+    "glom-VM7v",
+    "glom-DM3",
+    "glom-DA4l"
+   ],
+   "pn_root_ids": [
+    720575940603231916,
+    720575940603985952,
+    720575940604407468,
+    720575940605102694,
+    720575940605309361,
+    720575940608628419,
+    720575940608970197,
+    720575940611703080,
+    720575940612197374,
+    720575940613345442,
+    720575940614309535,
+    720575940614727903,
+    720575940617229632,
+    720575940618499238,
+    720575940619337536,
+    720575940619385765,
+    720575940620199962,
+    720575940621185050,
+    720575940621239679,
+    720575940621256212,
+    720575940621696747,
+    720575940623303108,
+    720575940623543881,
+    720575940623739076,
+    720575940625014928,
+    720575940626034819,
+    720575940627844734,
+    720575940628283560,
+    720575940629097922,
+    720575940629733626,
+    720575940630066007,
+    720575940630549370,
+    720575940630989354,
+    720575940633165025,
+    720575940633804212,
+    720575940637208718,
+    720575940637469254,
+    720575940649045369
+   ],
+   "amplitude_factor": 1.0,
+   "amplitude_mV_per_ms": 40.0,
+   "kc_active": 205,
+   "kc_fraction": 0.039598,
+   "kc_active_sha256": "3f175e21b3fc83fa93c75cf7e0039bb04c935b998f1684d6e6f7229214ba7404",
+   "mbon_active": 62,
+   "apl_active": 2,
+   "safety_status": "completed"
+  },
+  {
+   "odour_id": "odour-17",
+   "rank": 12,
+   "candidate_index": 17,
+   "glomeruli": [
+    "DC1",
+    "DL1",
+    "VA6",
+    "VA1d",
+    "D",
+    "VM3",
+    "VM1"
+   ],
+   "channel_ids": [
+    "glom-DC1",
+    "glom-DL1",
+    "glom-VA6",
+    "glom-VA1d",
+    "glom-D",
+    "glom-VM3",
+    "glom-VM1"
+   ],
+   "pn_root_ids": [
+    720575940603985952,
+    720575940606590338,
+    720575940610048981,
+    720575940611703080,
+    720575940612197374,
+    720575940616079035,
+    720575940616566133,
+    720575940617917760,
+    720575940618499238,
+    720575940620266406,
+    720575940621529435,
+    720575940622368792,
+    720575940622448589,
+    720575940622811430,
+    720575940623444715,
+    720575940625564676,
+    720575940627042064,
+    720575940627480586,
+    720575940627844734,
+    720575940628077568,
+    720575940630547909,
+    720575940632167085,
+    720575940633804212,
+    720575940636873791,
+    720575940637056887,
+    720575940637594334,
+    720575940640804853,
+    720575940644004768
+   ],
+   "amplitude_factor": 1.0,
+   "amplitude_mV_per_ms": 40.0,
+   "kc_active": 448,
+   "kc_fraction": 0.086537,
+   "kc_active_sha256": "27c51935f2a85d1c1687211ecf9ddb31b1025c014f1d0157e884bcb26991e855",
+   "mbon_active": 75,
+   "apl_active": 2,
+   "safety_status": "completed"
+  },
+  {
+   "odour_id": "odour-18",
+   "rank": 13,
+   "candidate_index": 18,
+   "glomeruli": [
+    "DM2",
+    "VC3",
+    "VM7d",
+    "VC4"
+   ],
+   "channel_ids": [
+    "glom-DM2",
+    "glom-VC3",
+    "glom-VM7d",
+    "glom-VC4"
+   ],
+   "pn_root_ids": [
+    720575940607439964,
+    720575940609447179,
+    720575940609454603,
+    720575940610100437,
+    720575940613167007,
+    720575940615394719,
+    720575940617903168,
+    720575940619902598,
+    720575940619928429,
+    720575940620465904,
+    720575940621316033,
+    720575940621533985,
+    720575940623945404,
+    720575940624001321,
+    720575940626986885,
+    720575940628524292,
+    720575940630024566,
+    720575940631462200,
+    720575940635933119,
+    720575940637628762,
+    720575940638624189,
+    720575940638633535
+   ],
+   "amplitude_factor": 1.0,
+   "amplitude_mV_per_ms": 40.0,
+   "kc_active": 127,
+   "kc_fraction": 0.024532,
+   "kc_active_sha256": "ff61306cc6279681c45b46ab120cdc7a4c75acf8daf3f32af79a47d08fffea7c",
+   "mbon_active": 56,
+   "apl_active": 2,
+   "safety_status": "completed"
+  },
+  {
+   "odour_id": "odour-19",
+   "rank": 14,
+   "candidate_index": 19,
+   "glomeruli": [
+    "VA4",
+    "VM3",
+    "DM5",
+    "V",
+    "VC1",
+    "DA2"
+   ],
+   "channel_ids": [
+    "glom-VA4",
+    "glom-VM3",
+    "glom-DM5",
+    "glom-V",
+    "glom-VC1",
+    "glom-DA2"
+   ],
+   "pn_root_ids": [
+    720575940610048981,
+    720575940610052266,
+    720575940611849187,
+    720575940613864401,
+    720575940616566133,
+    720575940617668747,
+    720575940617917760,
+    720575940622311704,
+    720575940622364184,
+    720575940622734835,
+    720575940622762995,
+    720575940624106442,
+    720575940626143806,
+    720575940626937617,
+    720575940627480586,
+    720575940628259407,
+    720575940629926159,
+    720575940630546540,
+    720575940633190847,
+    720575940637526190,
+    720575940638719104,
+    720575940639337461,
+    720575940640032896,
+    720575940642086389,
+    720575940642492576,
+    720575940644258327
+   ],
+   "amplitude_factor": 1.0,
+   "amplitude_mV_per_ms": 40.0,
+   "kc_active": 142,
+   "kc_fraction": 0.027429,
+   "kc_active_sha256": "fbe8ae46a1e4a4c5faa6785e12ccfbad0b6db3b36851c86c7f5ec02c378c687e",
+   "mbon_active": 58,
+   "apl_active": 2,
+   "safety_status": "completed"
+  },
+  {
+   "odour_id": "odour-22",
+   "rank": 15,
+   "candidate_index": 22,
+   "glomeruli": [
+    "DP1m",
+    "DC1",
+    "D",
+    "VM7d",
+    "VM3",
+    "VA5",
+    "DA4m",
+    "VL1"
+   ],
+   "channel_ids": [
+    "glom-DP1m",
+    "glom-DC1",
+    "glom-D",
+    "glom-VM7d",
+    "glom-VM3",
+    "glom-VA5",
+    "glom-DA4m",
+    "glom-VL1"
+   ],
+   "pn_root_ids": [
+    720575940603985952,
+    720575940604352172,
+    720575940610048981,
+    720575940610100437,
+    720575940611703080,
+    720575940612197374,
+    720575940613167007,
+    720575940615160386,
+    720575940616566133,
+    720575940617903168,
+    720575940617917760,
+    720575940618308825,
+    720575940618499238,
+    720575940619838912,
+    720575940620595053,
+    720575940621333696,
+    720575940621529435,
+    720575940622726271,
+    720575940627480586,
+    720575940627844734,
+    720575940628524292,
+    720575940631462200,
+    720575940631930828,
+    720575940632868563,
+    720575940633499548,
+    720575940633804212,
+    720575940637009636,
+    720575940637056887,
+    720575940637231593
+   ],
+   "amplitude_factor": 1.0,
+   "amplitude_mV_per_ms": 40.0,
+   "kc_active": 404,
+   "kc_fraction": 0.078037,
+   "kc_active_sha256": "5a7a4668d1a91a3d0449a91370922fc34442c82cee81fb666c92ed28d3ae7da5",
+   "mbon_active": 80,
+   "apl_active": 2,
+   "safety_status": "completed"
+  },
+  {
+   "odour_id": "odour-23",
+   "rank": 16,
+   "candidate_index": 23,
+   "glomeruli": [
+    "VM5d",
+    "VA4",
+    "DL2d",
+    "VM5v"
+   ],
+   "channel_ids": [
+    "glom-VM5d",
+    "glom-VA4",
+    "glom-DL2d",
+    "glom-VM5v"
+   ],
+   "pn_root_ids": [
+    720575940605421442,
+    720575940606649865,
+    720575940609903077,
+    720575940610505170,
+    720575940611372714,
+    720575940613655483,
+    720575940616020795,
+    720575940617668747,
+    720575940619637780,
+    720575940620103590,
+    720575940620189790,
+    720575940621123113,
+    720575940622287142,
+    720575940624661552,
+    720575940624941244,
+    720575940625431866,
+    720575940627035388,
+    720575940628316047,
+    720575940629279544,
+    720575940630217086,
+    720575940630928715,
+    720575940634325087,
+    720575940635082871,
+    720575940639121571,
+    720575940642046453,
+    720575940642086389,
+    720575940644961588
+   ],
+   "amplitude_factor": 1.0,
+   "amplitude_mV_per_ms": 40.0,
+   "kc_active": 130,
+   "kc_fraction": 0.025111,
+   "kc_active_sha256": "e8f35771678dc31db5836be2db10389270e65a897d8a9de601db0d4770cf11b5",
+   "mbon_active": 62,
+   "apl_active": 2,
+   "safety_status": "completed"
+  }
+ ],
+ "overlap": {
+  "odour_ids": [
+   "odour-01",
+   "odour-03",
+   "odour-04",
+   "odour-07",
+   "odour-08",
+   "odour-09",
+   "odour-11",
+   "odour-13",
+   "odour-14",
+   "odour-15",
+   "odour-16",
+   "odour-17",
+   "odour-18",
+   "odour-19",
+   "odour-22",
+   "odour-23"
+  ],
+  "jaccard": [
+   [
+    1.0,
+    0.059925,
+    0.040698,
+    0.142857,
+    0.036364,
+    0.141667,
+    0.050542,
+    0.064516,
+    0.065574,
+    0.068536,
+    0.052342,
+    0.081315,
+    0.034014,
+    0.059801,
+    0.088015,
+    0.088652
+   ],
+   [
+    0.059925,
+    1.0,
+    0.051282,
+    0.055804,
+    0.033816,
+    0.050661,
+    0.094527,
+    0.041002,
+    0.077703,
+    0.030303,
+    0.061433,
+    0.057252,
+    0.02193,
+    0.050847,
+    0.049383,
+    0.039648
+   ],
+   [
+    0.040698,
+    0.051282,
+    1.0,
+    0.062016,
+    0.043321,
+    0.147609,
+    0.061151,
+    0.141631,
+    0.155425,
+    0.266423,
+    0.14881,
+    0.090121,
+    0.033557,
+    0.035256,
+    0.061706,
+    0.087413
+   ],
+   [
+    0.142857,
+    0.055804,
+    0.062016,
+    1.0,
+    0.055556,
+    0.182692,
+    0.045652,
+    0.116641,
+    0.092279,
+    0.081136,
+    0.1,
+    0.130374,
+    0.083333,
+    0.089936,
+    0.168182,
+    0.099558
+   ],
+   [
+    0.036364,
+    0.033816,
+    0.043321,
+    0.055556,
+    1.0,
+    0.036797,
+    0.009091,
+    0.057604,
+    0.032154,
+    0.037879,
+    0.068259,
+    0.073359,
+    0.124402,
+    0.072961,
+    0.062241,
+    0.025862
+   ],
+   [
+    0.141667,
+    0.050661,
+    0.147609,
+    0.182692,
+    0.036797,
+    1.0,
+    0.087444,
+    0.11938,
+    0.073529,
+    0.18022,
+    0.180328,
+    0.139082,
+    0.0375,
+    0.100858,
+    0.163664,
+    0.133484
+   ],
+   [
+    0.050542,
+    0.094527,
+    0.061151,
+    0.045652,
+    0.009091,
+    0.087444,
+    1.0,
+    0.101896,
+    0.058252,
+    0.060606,
+    0.092466,
+    0.104126,
+    0.025532,
+    0.044898,
+    0.044355,
+    0.033898
+   ],
+   [
+    0.064516,
+    0.041002,
+    0.141631,
+    0.116641,
+    0.057604,
+    0.11938,
+    0.101896,
+    1.0,
+    0.18239,
+    0.116631,
+    0.252252,
+    0.240683,
+    0.027957,
+    0.044492,
+    0.149163,
+    0.043384
+   ],
+   [
+    0.065574,
+    0.077703,
+    0.155425,
+    0.092279,
+    0.032154,
+    0.073529,
+    0.058252,
+    0.18239,
+    1.0,
+    0.058659,
+    0.071795,
+    0.087171,
+    0.055901,
+    0.053412,
+    0.076789,
+    0.045732
+   ],
+   [
+    0.068536,
+    0.030303,
+    0.266423,
+    0.081136,
+    0.037879,
+    0.18022,
+    0.060606,
+    0.116631,
+    0.058659,
+    1.0,
+    0.166667,
+    0.088652,
+    0.020906,
+    0.065744,
+    0.073446,
+    0.121212
+   ],
+   [
+    0.052342,
+    0.061433,
+    0.14881,
+    0.1,
+    0.068259,
+    0.180328,
+    0.092466,
+    0.252252,
+    0.071795,
+    0.166667,
+    1.0,
+    0.125862,
+    0.053968,
+    0.054711,
+    0.113346,
+    0.066879
+   ],
+   [
+    0.081315,
+    0.057252,
+    0.090121,
+    0.130374,
+    0.073359,
+    0.139082,
+    0.104126,
+    0.240683,
+    0.087171,
+    0.088652,
+    0.125862,
+    1.0,
+    0.034173,
+    0.092593,
+    0.292868,
+    0.049002
+   ],
+   [
+    0.034014,
+    0.02193,
+    0.033557,
+    0.083333,
+    0.124402,
+    0.0375,
+    0.025532,
+    0.027957,
+    0.055901,
+    0.020906,
+    0.053968,
+    0.034173,
+    1.0,
+    0.030651,
+    0.081466,
+    0.040486
+   ],
+   [
+    0.059801,
+    0.050847,
+    0.035256,
+    0.089936,
+    0.072961,
+    0.100858,
+    0.044898,
+    0.044492,
+    0.053412,
+    0.065744,
+    0.054711,
+    0.092593,
+    0.030651,
+    1.0,
+    0.114286,
+    0.0625
+   ],
+   [
+    0.088015,
+    0.049383,
+    0.061706,
+    0.168182,
+    0.062241,
+    0.163664,
+    0.044355,
+    0.149163,
+    0.076789,
+    0.073446,
+    0.113346,
+    0.292868,
+    0.081466,
+    0.114286,
+    1.0,
+    0.065868
+   ],
+   [
+    0.088652,
+    0.039648,
+    0.087413,
+    0.099558,
+    0.025862,
+    0.133484,
+    0.033898,
+    0.043384,
+    0.045732,
+    0.121212,
+    0.066879,
+    0.049002,
+    0.040486,
+    0.0625,
+    0.065868,
+    1.0
+   ]
+  ]
+ },
+ "trader_learning_states": {
+  "available": true,
+  "definition": "owner decision 14: one market hour is presented as one calibrated odour; state = (return token, trend token) in the order of Trader.Core.MarketToken, state index = 3 x return index + trend index, odour = rank state index + 1; the volatility token is not used in learning mode",
+  "states": [
+   {
+    "state_index": 0,
+    "return_token": "ReturnStrongDown",
+    "trend_token": "TrendDown",
+    "odour_id": "odour-01",
+    "odour_rank": 1
+   },
+   {
+    "state_index": 1,
+    "return_token": "ReturnStrongDown",
+    "trend_token": "TrendFlat",
+    "odour_id": "odour-03",
+    "odour_rank": 2
+   },
+   {
+    "state_index": 2,
+    "return_token": "ReturnStrongDown",
+    "trend_token": "TrendUp",
+    "odour_id": "odour-04",
+    "odour_rank": 3
+   },
+   {
+    "state_index": 3,
+    "return_token": "ReturnDown",
+    "trend_token": "TrendDown",
+    "odour_id": "odour-07",
+    "odour_rank": 4
+   },
+   {
+    "state_index": 4,
+    "return_token": "ReturnDown",
+    "trend_token": "TrendFlat",
+    "odour_id": "odour-08",
+    "odour_rank": 5
+   },
+   {
+    "state_index": 5,
+    "return_token": "ReturnDown",
+    "trend_token": "TrendUp",
+    "odour_id": "odour-09",
+    "odour_rank": 6
+   },
+   {
+    "state_index": 6,
+    "return_token": "ReturnFlat",
+    "trend_token": "TrendDown",
+    "odour_id": "odour-11",
+    "odour_rank": 7
+   },
+   {
+    "state_index": 7,
+    "return_token": "ReturnFlat",
+    "trend_token": "TrendFlat",
+    "odour_id": "odour-13",
+    "odour_rank": 8
+   },
+   {
+    "state_index": 8,
+    "return_token": "ReturnFlat",
+    "trend_token": "TrendUp",
+    "odour_id": "odour-14",
+    "odour_rank": 9
+   },
+   {
+    "state_index": 9,
+    "return_token": "ReturnUp",
+    "trend_token": "TrendDown",
+    "odour_id": "odour-15",
+    "odour_rank": 10
+   },
+   {
+    "state_index": 10,
+    "return_token": "ReturnUp",
+    "trend_token": "TrendFlat",
+    "odour_id": "odour-16",
+    "odour_rank": 11
+   },
+   {
+    "state_index": 11,
+    "return_token": "ReturnUp",
+    "trend_token": "TrendUp",
+    "odour_id": "odour-17",
+    "odour_rank": 12
+   },
+   {
+    "state_index": 12,
+    "return_token": "ReturnStrongUp",
+    "trend_token": "TrendDown",
+    "odour_id": "odour-18",
+    "odour_rank": 13
+   },
+   {
+    "state_index": 13,
+    "return_token": "ReturnStrongUp",
+    "trend_token": "TrendFlat",
+    "odour_id": "odour-19",
+    "odour_rank": 14
+   },
+   {
+    "state_index": 14,
+    "return_token": "ReturnStrongUp",
+    "trend_token": "TrendUp",
+    "odour_id": "odour-22",
+    "odour_rank": 15
+   }
+  ],
+  "spare_odour_ids": [
+   "odour-23"
+  ]
+ },
+ "part_b_grid": [
+  {
+   "amplitude_mV_per_ms": 2.0,
+   "drive_ms": 20,
+   "in_band": 0,
+   "selected": 0,
+   "unsafe": 0,
+   "median_fraction": 0.0
+  },
+  {
+   "amplitude_mV_per_ms": 2.0,
+   "drive_ms": 30,
+   "in_band": 0,
+   "selected": 0,
+   "unsafe": 0,
+   "median_fraction": 9.7e-05
+  },
+  {
+   "amplitude_mV_per_ms": 2.0,
+   "drive_ms": 40,
+   "in_band": 0,
+   "selected": 0,
+   "unsafe": 0,
+   "median_fraction": 0.000386
+  },
+  {
+   "amplitude_mV_per_ms": 2.0,
+   "drive_ms": 50,
+   "in_band": 0,
+   "selected": 0,
+   "unsafe": 0,
+   "median_fraction": 0.000676
+  },
+  {
+   "amplitude_mV_per_ms": 2.0,
+   "drive_ms": 60,
+   "in_band": 0,
+   "selected": 0,
+   "unsafe": 0,
+   "median_fraction": 0.000869
+  },
+  {
+   "amplitude_mV_per_ms": 2.0,
+   "drive_ms": 80,
+   "in_band": 0,
+   "selected": 0,
+   "unsafe": 0,
+   "median_fraction": 0.001062
+  },
+  {
+   "amplitude_mV_per_ms": 3.0,
+   "drive_ms": 20,
+   "in_band": 0,
+   "selected": 0,
+   "unsafe": 0,
+   "median_fraction": 0.0
+  },
+  {
+   "amplitude_mV_per_ms": 3.0,
+   "drive_ms": 30,
+   "in_band": 0,
+   "selected": 0,
+   "unsafe": 0,
+   "median_fraction": 0.000966
+  },
+  {
+   "amplitude_mV_per_ms": 3.0,
+   "drive_ms": 40,
+   "in_band": 0,
+   "selected": 0,
+   "unsafe": 0,
+   "median_fraction": 0.001738
+  },
+  {
+   "amplitude_mV_per_ms": 3.0,
+   "drive_ms": 50,
+   "in_band": 0,
+   "selected": 0,
+   "unsafe": 0,
+   "median_fraction": 0.002318
+  },
+  {
+   "amplitude_mV_per_ms": 3.0,
+   "drive_ms": 60,
+   "in_band": 0,
+   "selected": 0,
+   "unsafe": 0,
+   "median_fraction": 0.002704
+  },
+  {
+   "amplitude_mV_per_ms": 3.0,
+   "drive_ms": 80,
+   "in_band": 0,
+   "selected": 0,
+   "unsafe": 0,
+   "median_fraction": 0.003284
+  },
+  {
+   "amplitude_mV_per_ms": 5.0,
+   "drive_ms": 20,
+   "in_band": 0,
+   "selected": 0,
+   "unsafe": 0,
+   "median_fraction": 0.001545
+  },
+  {
+   "amplitude_mV_per_ms": 5.0,
+   "drive_ms": 30,
+   "in_band": 0,
+   "selected": 0,
+   "unsafe": 0,
+   "median_fraction": 0.003284
+  },
+  {
+   "amplitude_mV_per_ms": 5.0,
+   "drive_ms": 40,
+   "in_band": 0,
+   "selected": 0,
+   "unsafe": 0,
+   "median_fraction": 0.004732
+  },
+  {
+   "amplitude_mV_per_ms": 5.0,
+   "drive_ms": 50,
+   "in_band": 1,
+   "selected": 1,
+   "unsafe": 0,
+   "median_fraction": 0.005698
+  },
+  {
+   "amplitude_mV_per_ms": 5.0,
+   "drive_ms": 60,
+   "in_band": 2,
+   "selected": 2,
+   "unsafe": 0,
+   "median_fraction": 0.006374
+  },
+  {
+   "amplitude_mV_per_ms": 5.0,
+   "drive_ms": 80,
+   "in_band": 2,
+   "selected": 2,
+   "unsafe": 0,
+   "median_fraction": 0.006857
+  },
+  {
+   "amplitude_mV_per_ms": 10.0,
+   "drive_ms": 20,
+   "in_band": 0,
+   "selected": 0,
+   "unsafe": 0,
+   "median_fraction": 0.003767
+  },
+  {
+   "amplitude_mV_per_ms": 10.0,
+   "drive_ms": 30,
+   "in_band": 2,
+   "selected": 2,
+   "unsafe": 0,
+   "median_fraction": 0.00734
+  },
+  {
+   "amplitude_mV_per_ms": 10.0,
+   "drive_ms": 40,
+   "in_band": 7,
+   "selected": 7,
+   "unsafe": 0,
+   "median_fraction": 0.010624
+  },
+  {
+   "amplitude_mV_per_ms": 10.0,
+   "drive_ms": 50,
+   "in_band": 8,
+   "selected": 8,
+   "unsafe": 0,
+   "median_fraction": 0.012459
+  },
+  {
+   "amplitude_mV_per_ms": 10.0,
+   "drive_ms": 60,
+   "in_band": 8,
+   "selected": 8,
+   "unsafe": 0,
+   "median_fraction": 0.014004
+  },
+  {
+   "amplitude_mV_per_ms": 10.0,
+   "drive_ms": 80,
+   "in_band": 9,
+   "selected": 9,
+   "unsafe": 0,
+   "median_fraction": 0.01526
+  },
+  {
+   "amplitude_mV_per_ms": 20.0,
+   "drive_ms": 20,
+   "in_band": 2,
+   "selected": 2,
+   "unsafe": 0,
+   "median_fraction": 0.005988
+  },
+  {
+   "amplitude_mV_per_ms": 20.0,
+   "drive_ms": 30,
+   "in_band": 8,
+   "selected": 8,
+   "unsafe": 0,
+   "median_fraction": 0.013521
+  },
+  {
+   "amplitude_mV_per_ms": 20.0,
+   "drive_ms": 40,
+   "in_band": 13,
+   "selected": 13,
+   "unsafe": 0,
+   "median_fraction": 0.018447
+  },
+  {
+   "amplitude_mV_per_ms": 20.0,
+   "drive_ms": 50,
+   "in_band": 19,
+   "selected": 16,
+   "unsafe": 0,
+   "median_fraction": 0.021151
+  },
+  {
+   "amplitude_mV_per_ms": 20.0,
+   "drive_ms": 60,
+   "in_band": 19,
+   "selected": 16,
+   "unsafe": 0,
+   "median_fraction": 0.022503
+  },
+  {
+   "amplitude_mV_per_ms": 20.0,
+   "drive_ms": 80,
+   "in_band": 20,
+   "selected": 16,
+   "unsafe": 0,
+   "median_fraction": 0.02598
+  },
+  {
+   "amplitude_mV_per_ms": 40.0,
+   "drive_ms": 20,
+   "in_band": 5,
+   "selected": 5,
+   "unsafe": 0,
+   "median_fraction": 0.009465
+  },
+  {
+   "amplitude_mV_per_ms": 40.0,
+   "drive_ms": 30,
+   "in_band": 14,
+   "selected": 14,
+   "unsafe": 0,
+   "median_fraction": 0.018737
+  },
+  {
+   "amplitude_mV_per_ms": 40.0,
+   "drive_ms": 40,
+   "in_band": 20,
+   "selected": 16,
+   "unsafe": 0,
+   "median_fraction": 0.024145
+  },
+  {
+   "amplitude_mV_per_ms": 40.0,
+   "drive_ms": 50,
+   "in_band": 22,
+   "selected": 16,
+   "unsafe": 0,
+   "median_fraction": 0.028395
+  },
+  {
+   "amplitude_mV_per_ms": 40.0,
+   "drive_ms": 60,
+   "in_band": 22,
+   "selected": 16,
+   "unsafe": 0,
+   "median_fraction": 0.030713
+  },
+  {
+   "amplitude_mV_per_ms": 40.0,
+   "drive_ms": 80,
+   "in_band": 25,
+   "selected": 16,
+   "unsafe": 0,
+   "median_fraction": 0.035155
+  },
+  {
+   "amplitude_mV_per_ms": 100.0,
+   "drive_ms": 20,
+   "in_band": 6,
+   "selected": 6,
+   "unsafe": 0,
+   "median_fraction": 0.010624
+  },
+  {
+   "amplitude_mV_per_ms": 100.0,
+   "drive_ms": 30,
+   "in_band": 19,
+   "selected": 16,
+   "unsafe": 0,
+   "median_fraction": 0.02289
+  },
+  {
+   "amplitude_mV_per_ms": 100.0,
+   "drive_ms": 40,
+   "in_band": 22,
+   "selected": 16,
+   "unsafe": 0,
+   "median_fraction": 0.030037
+  },
+  {
+   "amplitude_mV_per_ms": 100.0,
+   "drive_ms": 50,
+   "in_band": 24,
+   "selected": 16,
+   "unsafe": 0,
+   "median_fraction": 0.033803
+  },
+  {
+   "amplitude_mV_per_ms": 100.0,
+   "drive_ms": 60,
+   "in_band": 24,
+   "selected": 16,
+   "unsafe": 0,
+   "median_fraction": 0.038246
+  },
+  {
+   "amplitude_mV_per_ms": 100.0,
+   "drive_ms": 80,
+   "in_band": 24,
+   "selected": 16,
+   "unsafe": 0,
+   "median_fraction": 0.041144
+  }
+ ],
+ "part_a": {
+  "best_global": {
+   "amplitude_mV_per_ms": 20.0,
+   "drive_ms": 50,
+   "in_band": 6,
+   "of": 54
+  },
+  "in_band_with_per_glomerulus_amplitude": 6,
+  "grid": [
+   {
+    "amplitude_mV_per_ms": 2.0,
+    "drive_ms": 20,
+    "in_band": 0,
+    "silent": 54,
+    "above_band": 0
+   },
+   {
+    "amplitude_mV_per_ms": 2.0,
+    "drive_ms": 30,
+    "in_band": 0,
+    "silent": 54,
+    "above_band": 0
+   },
+   {
+    "amplitude_mV_per_ms": 2.0,
+    "drive_ms": 40,
+    "in_band": 0,
+    "silent": 53,
+    "above_band": 0
+   },
+   {
+    "amplitude_mV_per_ms": 2.0,
+    "drive_ms": 50,
+    "in_band": 0,
+    "silent": 48,
+    "above_band": 0
+   },
+   {
+    "amplitude_mV_per_ms": 2.0,
+    "drive_ms": 60,
+    "in_band": 0,
+    "silent": 48,
+    "above_band": 0
+   },
+   {
+    "amplitude_mV_per_ms": 2.0,
+    "drive_ms": 80,
+    "in_band": 0,
+    "silent": 44,
+    "above_band": 0
+   },
+   {
+    "amplitude_mV_per_ms": 3.0,
+    "drive_ms": 20,
+    "in_band": 0,
+    "silent": 54,
+    "above_band": 0
+   },
+   {
+    "amplitude_mV_per_ms": 3.0,
+    "drive_ms": 30,
+    "in_band": 0,
+    "silent": 48,
+    "above_band": 0
+   },
+   {
+    "amplitude_mV_per_ms": 3.0,
+    "drive_ms": 40,
+    "in_band": 0,
+    "silent": 36,
+    "above_band": 0
+   },
+   {
+    "amplitude_mV_per_ms": 3.0,
+    "drive_ms": 50,
+    "in_band": 0,
+    "silent": 28,
+    "above_band": 0
+   },
+   {
+    "amplitude_mV_per_ms": 3.0,
+    "drive_ms": 60,
+    "in_band": 0,
+    "silent": 24,
+    "above_band": 0
+   },
+   {
+    "amplitude_mV_per_ms": 3.0,
+    "drive_ms": 80,
+    "in_band": 0,
+    "silent": 21,
+    "above_band": 0
+   },
+   {
+    "amplitude_mV_per_ms": 5.0,
+    "drive_ms": 20,
+    "in_band": 0,
+    "silent": 49,
+    "above_band": 0
+   },
+   {
+    "amplitude_mV_per_ms": 5.0,
+    "drive_ms": 30,
+    "in_band": 0,
+    "silent": 29,
+    "above_band": 0
+   },
+   {
+    "amplitude_mV_per_ms": 5.0,
+    "drive_ms": 40,
+    "in_band": 0,
+    "silent": 18,
+    "above_band": 0
+   },
+   {
+    "amplitude_mV_per_ms": 5.0,
+    "drive_ms": 50,
+    "in_band": 0,
+    "silent": 17,
+    "above_band": 0
+   },
+   {
+    "amplitude_mV_per_ms": 5.0,
+    "drive_ms": 60,
+    "in_band": 0,
+    "silent": 17,
+    "above_band": 0
+   },
+   {
+    "amplitude_mV_per_ms": 5.0,
+    "drive_ms": 80,
+    "in_band": 0,
+    "silent": 17,
+    "above_band": 0
+   },
+   {
+    "amplitude_mV_per_ms": 10.0,
+    "drive_ms": 20,
+    "in_band": 0,
+    "silent": 33,
+    "above_band": 0
+   },
+   {
+    "amplitude_mV_per_ms": 10.0,
+    "drive_ms": 30,
+    "in_band": 0,
+    "silent": 17,
+    "above_band": 0
+   },
+   {
+    "amplitude_mV_per_ms": 10.0,
+    "drive_ms": 40,
+    "in_band": 0,
+    "silent": 17,
+    "above_band": 0
+   },
+   {
+    "amplitude_mV_per_ms": 10.0,
+    "drive_ms": 50,
+    "in_band": 0,
+    "silent": 15,
+    "above_band": 0
+   },
+   {
+    "amplitude_mV_per_ms": 10.0,
+    "drive_ms": 60,
+    "in_band": 0,
+    "silent": 14,
+    "above_band": 0
+   },
+   {
+    "amplitude_mV_per_ms": 10.0,
+    "drive_ms": 80,
+    "in_band": 0,
+    "silent": 13,
+    "above_band": 0
+   },
+   {
+    "amplitude_mV_per_ms": 20.0,
+    "drive_ms": 20,
+    "in_band": 0,
+    "silent": 20,
+    "above_band": 0
+   },
+   {
+    "amplitude_mV_per_ms": 20.0,
+    "drive_ms": 30,
+    "in_band": 0,
+    "silent": 16,
+    "above_band": 0
+   },
+   {
+    "amplitude_mV_per_ms": 20.0,
+    "drive_ms": 40,
+    "in_band": 0,
+    "silent": 12,
+    "above_band": 0
+   },
+   {
+    "amplitude_mV_per_ms": 20.0,
+    "drive_ms": 50,
+    "in_band": 6,
+    "silent": 0,
+    "above_band": 0
+   },
+   {
+    "amplitude_mV_per_ms": 20.0,
+    "drive_ms": 60,
+    "in_band": 6,
+    "silent": 0,
+    "above_band": 0
+   },
+   {
+    "amplitude_mV_per_ms": 20.0,
+    "drive_ms": 80,
+    "in_band": 6,
+    "silent": 0,
+    "above_band": 0
+   },
+   {
+    "amplitude_mV_per_ms": 40.0,
+    "drive_ms": 20,
+    "in_band": 0,
+    "silent": 17,
+    "above_band": 0
+   },
+   {
+    "amplitude_mV_per_ms": 40.0,
+    "drive_ms": 30,
+    "in_band": 0,
+    "silent": 14,
+    "above_band": 0
+   },
+   {
+    "amplitude_mV_per_ms": 40.0,
+    "drive_ms": 40,
+    "in_band": 6,
+    "silent": 0,
+    "above_band": 0
+   },
+   {
+    "amplitude_mV_per_ms": 40.0,
+    "drive_ms": 50,
+    "in_band": 6,
+    "silent": 0,
+    "above_band": 0
+   },
+   {
+    "amplitude_mV_per_ms": 40.0,
+    "drive_ms": 60,
+    "in_band": 6,
+    "silent": 0,
+    "above_band": 0
+   },
+   {
+    "amplitude_mV_per_ms": 40.0,
+    "drive_ms": 80,
+    "in_band": 6,
+    "silent": 0,
+    "above_band": 0
+   },
+   {
+    "amplitude_mV_per_ms": 100.0,
+    "drive_ms": 20,
+    "in_band": 0,
+    "silent": 17,
+    "above_band": 0
+   },
+   {
+    "amplitude_mV_per_ms": 100.0,
+    "drive_ms": 30,
+    "in_band": 0,
+    "silent": 13,
+    "above_band": 0
+   },
+   {
+    "amplitude_mV_per_ms": 100.0,
+    "drive_ms": 40,
+    "in_band": 6,
+    "silent": 0,
+    "above_band": 0
+   },
+   {
+    "amplitude_mV_per_ms": 100.0,
+    "drive_ms": 50,
+    "in_band": 6,
+    "silent": 0,
+    "above_band": 0
+   },
+   {
+    "amplitude_mV_per_ms": 100.0,
+    "drive_ms": 60,
+    "in_band": 6,
+    "silent": 0,
+    "above_band": 0
+   },
+   {
+    "amplitude_mV_per_ms": 100.0,
+    "drive_ms": 80,
+    "in_band": 6,
+    "silent": 0,
+    "above_band": 0
+   }
+  ],
+  "glomeruli": [
+   {
+    "glomerulus": "DP1m",
+    "kc_fraction_at_best": 0.001352,
+    "amplitudes_in_band_at_best_duration": [],
+    "fractions_at_best_duration": [
+     0.0,
+     0.0,
+     0.000193,
+     0.000579,
+     0.001352,
+     0.002318,
+     0.004636
+    ]
+   },
+   {
+    "glomerulus": "DM1",
+    "kc_fraction_at_best": 0.006181,
+    "amplitudes_in_band_at_best_duration": [],
+    "fractions_at_best_duration": [
+     0.0,
+     0.000386,
+     0.000966,
+     0.002897,
+     0.006181,
+     0.007147,
+     0.008692
+    ]
+   },
+   {
+    "glomerulus": "DC1",
+    "kc_fraction_at_best": 0.036894,
+    "amplitudes_in_band_at_best_duration": [
+     20.0,
+     40.0,
+     100.0
+    ],
+    "fractions_at_best_duration": [
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.036894,
+     0.041144,
+     0.043075
+    ]
+   },
+   {
+    "glomerulus": "VM5d",
+    "kc_fraction_at_best": 0.005022,
+    "amplitudes_in_band_at_best_duration": [],
+    "fractions_at_best_duration": [
+     0.0,
+     0.000579,
+     0.001545,
+     0.00367,
+     0.005022,
+     0.005602,
+     0.005988
+    ]
+   },
+   {
+    "glomerulus": "DM2",
+    "kc_fraction_at_best": 0.003091,
+    "amplitudes_in_band_at_best_duration": [],
+    "fractions_at_best_duration": [
+     0.0,
+     0.000579,
+     0.001352,
+     0.002318,
+     0.003091,
+     0.00367,
+     0.00425
+    ]
+   },
+   {
+    "glomerulus": "DA1",
+    "kc_fraction_at_best": 0.005022,
+    "amplitudes_in_band_at_best_duration": [],
+    "fractions_at_best_duration": [
+     0.000193,
+     0.000386,
+     0.001738,
+     0.003284,
+     0.005022,
+     0.006568,
+     0.00734
+    ]
+   },
+   {
+    "glomerulus": "DM4",
+    "kc_fraction_at_best": 0.028781,
+    "amplitudes_in_band_at_best_duration": [
+     20.0,
+     40.0,
+     100.0
+    ],
+    "fractions_at_best_duration": [
+     0.0,
+     0.0,
+     0.000579,
+     0.001159,
+     0.028781,
+     0.032065,
+     0.033803
+    ]
+   },
+   {
+    "glomerulus": "DP1l",
+    "kc_fraction_at_best": 0.001159,
+    "amplitudes_in_band_at_best_duration": [],
+    "fractions_at_best_duration": [
+     0.0,
+     0.0,
+     0.0,
+     0.000579,
+     0.001159,
+     0.002704,
+     0.003863
+    ]
+   },
+   {
+    "glomerulus": "DL1",
+    "kc_fraction_at_best": 0.003284,
+    "amplitudes_in_band_at_best_duration": [],
+    "fractions_at_best_duration": [
+     0.0,
+     0.0,
+     0.001159,
+     0.002511,
+     0.003284,
+     0.003863,
+     0.004443
+    ]
+   },
+   {
+    "glomerulus": "VA2",
+    "kc_fraction_at_best": 0.034383,
+    "amplitudes_in_band_at_best_duration": [
+     20.0,
+     40.0,
+     100.0
+    ],
+    "fractions_at_best_duration": [
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.034383,
+     0.038439,
+     0.039598
+    ]
+   },
+   {
+    "glomerulus": "VA3",
+    "kc_fraction_at_best": 0.003477,
+    "amplitudes_in_band_at_best_duration": [],
+    "fractions_at_best_duration": [
+     0.0,
+     0.0,
+     0.001738,
+     0.002704,
+     0.003477,
+     0.00367,
+     0.005215
+    ]
+   },
+   {
+    "glomerulus": "VC3",
+    "kc_fraction_at_best": 0.003477,
+    "amplitudes_in_band_at_best_duration": [],
+    "fractions_at_best_duration": [
+     0.000193,
+     0.000386,
+     0.001352,
+     0.002511,
+     0.003477,
+     0.004056,
+     0.004636
+    ]
+   },
+   {
+    "glomerulus": "DM6",
+    "kc_fraction_at_best": 0.00425,
+    "amplitudes_in_band_at_best_duration": [],
+    "fractions_at_best_duration": [
+     0.0,
+     0.000386,
+     0.001352,
+     0.002704,
+     0.00425,
+     0.004636,
+     0.004636
+    ]
+   },
+   {
+    "glomerulus": "DL2v",
+    "kc_fraction_at_best": 0.003091,
+    "amplitudes_in_band_at_best_duration": [],
+    "fractions_at_best_duration": [
+     0.000193,
+     0.000579,
+     0.001545,
+     0.002511,
+     0.003091,
+     0.003863,
+     0.004636
+    ]
+   },
+   {
+    "glomerulus": "VA6",
+    "kc_fraction_at_best": 0.029361,
+    "amplitudes_in_band_at_best_duration": [
+     20.0,
+     40.0,
+     100.0
+    ],
+    "fractions_at_best_duration": [
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.029361,
+     0.031679,
+     0.032644
+    ]
+   },
+   {
+    "glomerulus": "VA1d",
+    "kc_fraction_at_best": 0.002318,
+    "amplitudes_in_band_at_best_duration": [],
+    "fractions_at_best_duration": [
+     0.0,
+     0.000193,
+     0.001159,
+     0.001738,
+     0.002318,
+     0.003477,
+     0.004056
+    ]
+   },
+   {
+    "glomerulus": "DC3",
+    "kc_fraction_at_best": 0.001932,
+    "amplitudes_in_band_at_best_duration": [],
+    "fractions_at_best_duration": [
+     0.0,
+     0.0,
+     0.001159,
+     0.001932,
+     0.001932,
+     0.002511,
+     0.002704
+    ]
+   },
+   {
+    "glomerulus": "VL2a",
+    "kc_fraction_at_best": 0.023373,
+    "amplitudes_in_band_at_best_duration": [
+     20.0,
+     40.0,
+     100.0
+    ],
+    "fractions_at_best_duration": [
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.023373,
+     0.024532,
+     0.025111
+    ]
+   },
+   {
+    "glomerulus": "VC5",
+    "kc_fraction_at_best": 0.001159,
+    "amplitudes_in_band_at_best_duration": [],
+    "fractions_at_best_duration": [
+     0.0,
+     0.000193,
+     0.000773,
+     0.001159,
+     0.001159,
+     0.001932,
+     0.002318
+    ]
+   },
+   {
+    "glomerulus": "VA4",
+    "kc_fraction_at_best": 0.013135,
+    "amplitudes_in_band_at_best_duration": [],
+    "fractions_at_best_duration": [
+     0.0,
+     0.0,
+     0.000386,
+     0.000773,
+     0.013135,
+     0.014487,
+     0.015646
+    ]
+   },
+   {
+    "glomerulus": "VA7m",
+    "kc_fraction_at_best": 0.001738,
+    "amplitudes_in_band_at_best_duration": [],
+    "fractions_at_best_duration": [
+     0.0,
+     0.000193,
+     0.000773,
+     0.001352,
+     0.001738,
+     0.002897,
+     0.003284
+    ]
+   },
+   {
+    "glomerulus": "DC2",
+    "kc_fraction_at_best": 0.001545,
+    "amplitudes_in_band_at_best_duration": [],
+    "fractions_at_best_duration": [
+     0.0,
+     0.000386,
+     0.000966,
+     0.001159,
+     0.001545,
+     0.002704,
+     0.003091
+    ]
+   },
+   {
+    "glomerulus": "D",
+    "kc_fraction_at_best": 0.003284,
+    "amplitudes_in_band_at_best_duration": [],
+    "fractions_at_best_duration": [
+     0.0,
+     0.000579,
+     0.001352,
+     0.002511,
+     0.003284,
+     0.00367,
+     0.00425
+    ]
+   },
+   {
+    "glomerulus": "DL2d",
+    "kc_fraction_at_best": 0.000966,
+    "amplitudes_in_band_at_best_duration": [],
+    "fractions_at_best_duration": [
+     0.0,
+     0.0,
+     0.000193,
+     0.000579,
+     0.000966,
+     0.001545,
+     0.002125
+    ]
+   },
+   {
+    "glomerulus": "VM6",
+    "kc_fraction_at_best": 0.023179,
+    "amplitudes_in_band_at_best_duration": [
+     20.0,
+     40.0,
+     100.0
+    ],
+    "fractions_at_best_duration": [
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.023179,
+     0.024532,
+     0.025691
+    ]
+   },
+   {
+    "glomerulus": "VM7d",
+    "kc_fraction_at_best": 0.002511,
+    "amplitudes_in_band_at_best_duration": [],
+    "fractions_at_best_duration": [
+     0.0,
+     0.000579,
+     0.001545,
+     0.001932,
+     0.002511,
+     0.003091,
+     0.004056
+    ]
+   },
+   {
+    "glomerulus": "VM3",
+    "kc_fraction_at_best": 0.002125,
+    "amplitudes_in_band_at_best_duration": [],
+    "fractions_at_best_duration": [
+     0.0,
+     0.000193,
+     0.000773,
+     0.001352,
+     0.002125,
+     0.002704,
+     0.003284
+    ]
+   },
+   {
+    "glomerulus": "VC4",
+    "kc_fraction_at_best": 0.001545,
+    "amplitudes_in_band_at_best_duration": [],
+    "fractions_at_best_duration": [
+     0.0,
+     0.000193,
+     0.001159,
+     0.001159,
+     0.001545,
+     0.001545,
+     0.001738
+    ]
+   },
+   {
+    "glomerulus": "VM2",
+    "kc_fraction_at_best": 0.001932,
+    "amplitudes_in_band_at_best_duration": [],
+    "fractions_at_best_duration": [
+     0.0,
+     0.000193,
+     0.001159,
+     0.001352,
+     0.001932,
+     0.002318,
+     0.003284
+    ]
+   },
+   {
+    "glomerulus": "VC2",
+    "kc_fraction_at_best": 0.009465,
+    "amplitudes_in_band_at_best_duration": [],
+    "fractions_at_best_duration": [
+     0.000193,
+     0.000773,
+     0.000966,
+     0.001159,
+     0.009465,
+     0.009658,
+     0.010431
+    ]
+   },
+   {
+    "glomerulus": "VL2p",
+    "kc_fraction_at_best": 0.010044,
+    "amplitudes_in_band_at_best_duration": [],
+    "fractions_at_best_duration": [
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.010044,
+     0.010624,
+     0.01101
+    ]
+   },
+   {
+    "glomerulus": "DM5",
+    "kc_fraction_at_best": 0.001545,
+    "amplitudes_in_band_at_best_duration": [],
+    "fractions_at_best_duration": [
+     0.0,
+     0.0,
+     0.000386,
+     0.001352,
+     0.001545,
+     0.001545,
+     0.001932
+    ]
+   },
+   {
+    "glomerulus": "VM5v",
+    "kc_fraction_at_best": 0.003284,
+    "amplitudes_in_band_at_best_duration": [],
+    "fractions_at_best_duration": [
+     0.0,
+     0.000386,
+     0.001932,
+     0.002897,
+     0.003284,
+     0.003284,
+     0.004056
+    ]
+   },
+   {
+    "glomerulus": "VA5",
+    "kc_fraction_at_best": 0.002318,
+    "amplitudes_in_band_at_best_duration": [],
+    "fractions_at_best_duration": [
+     0.0,
+     0.0,
+     0.000966,
+     0.001352,
+     0.002318,
+     0.002897,
+     0.003091
+    ]
+   },
+   {
+    "glomerulus": "DL5",
+    "kc_fraction_at_best": 0.015839,
+    "amplitudes_in_band_at_best_duration": [],
+    "fractions_at_best_duration": [
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.015839,
+     0.016226,
+     0.017385
+    ]
+   },
+   {
+    "glomerulus": "V",
+    "kc_fraction_at_best": 0.002704,
+    "amplitudes_in_band_at_best_duration": [],
+    "fractions_at_best_duration": [
+     0.0,
+     0.000386,
+     0.000966,
+     0.001738,
+     0.002704,
+     0.002897,
+     0.003477
+    ]
+   },
+   {
+    "glomerulus": "VA1v",
+    "kc_fraction_at_best": 0.002704,
+    "amplitudes_in_band_at_best_duration": [],
+    "fractions_at_best_duration": [
+     0.000193,
+     0.000773,
+     0.001932,
+     0.002318,
+     0.002704,
+     0.002704,
+     0.003091
+    ]
+   },
+   {
+    "glomerulus": "VM1",
+    "kc_fraction_at_best": 0.001738,
+    "amplitudes_in_band_at_best_duration": [],
+    "fractions_at_best_duration": [
+     0.0,
+     0.000193,
+     0.000773,
+     0.001545,
+     0.001738,
+     0.002125,
+     0.002511
+    ]
+   },
+   {
+    "glomerulus": "VM7v",
+    "kc_fraction_at_best": 0.001738,
+    "amplitudes_in_band_at_best_duration": [],
+    "fractions_at_best_duration": [
+     0.0,
+     0.000193,
+     0.000386,
+     0.000579,
+     0.001738,
+     0.002318,
+     0.002704
+    ]
+   },
+   {
+    "glomerulus": "DM3",
+    "kc_fraction_at_best": 0.000773,
+    "amplitudes_in_band_at_best_duration": [],
+    "fractions_at_best_duration": [
+     0.0,
+     0.0,
+     0.000193,
+     0.000579,
+     0.000773,
+     0.001545,
+     0.001932
+    ]
+   },
+   {
+    "glomerulus": "VC1",
+    "kc_fraction_at_best": 0.015646,
+    "amplitudes_in_band_at_best_duration": [],
+    "fractions_at_best_duration": [
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.015646,
+     0.016998,
+     0.017385
+    ]
+   },
+   {
+    "glomerulus": "VA7l",
+    "kc_fraction_at_best": 0.013135,
+    "amplitudes_in_band_at_best_duration": [],
+    "fractions_at_best_duration": [
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.013135,
+     0.013328,
+     0.013328
+    ]
+   },
+   {
+    "glomerulus": "VP1m",
+    "kc_fraction_at_best": 0.005409,
+    "amplitudes_in_band_at_best_duration": [],
+    "fractions_at_best_duration": [
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.005409,
+     0.005602,
+     0.005795
+    ]
+   },
+   {
+    "glomerulus": "DA4l",
+    "kc_fraction_at_best": 0.004636,
+    "amplitudes_in_band_at_best_duration": [],
+    "fractions_at_best_duration": [
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.004636,
+     0.004636,
+     0.005215
+    ]
+   },
+   {
+    "glomerulus": "VM4",
+    "kc_fraction_at_best": 0.000579,
+    "amplitudes_in_band_at_best_duration": [],
+    "fractions_at_best_duration": [
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.000579,
+     0.000579,
+     0.000579
+    ]
+   },
+   {
+    "glomerulus": "DC4",
+    "kc_fraction_at_best": 0.00425,
+    "amplitudes_in_band_at_best_duration": [],
+    "fractions_at_best_duration": [
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.00425,
+     0.004636,
+     0.005988
+    ]
+   },
+   {
+    "glomerulus": "DA2",
+    "kc_fraction_at_best": 0.001932,
+    "amplitudes_in_band_at_best_duration": [],
+    "fractions_at_best_duration": [
+     0.0,
+     0.000193,
+     0.000579,
+     0.000966,
+     0.001932,
+     0.002125,
+     0.002125
+    ]
+   },
+   {
+    "glomerulus": "VP2",
+    "kc_fraction_at_best": 0.002704,
+    "amplitudes_in_band_at_best_duration": [],
+    "fractions_at_best_duration": [
+     0.0,
+     0.0,
+     0.0,
+     0.000386,
+     0.002704,
+     0.003284,
+     0.00367
+    ]
+   },
+   {
+    "glomerulus": "DL3",
+    "kc_fraction_at_best": 0.000579,
+    "amplitudes_in_band_at_best_duration": [],
+    "fractions_at_best_duration": [
+     0.0,
+     0.000193,
+     0.000386,
+     0.000579,
+     0.000579,
+     0.000579,
+     0.000966
+    ]
+   },
+   {
+    "glomerulus": "VP1d",
+    "kc_fraction_at_best": 0.003284,
+    "amplitudes_in_band_at_best_duration": [],
+    "fractions_at_best_duration": [
+     0.000193,
+     0.000193,
+     0.001545,
+     0.002704,
+     0.003284,
+     0.003284,
+     0.004056
+    ]
+   },
+   {
+    "glomerulus": "DA4m",
+    "kc_fraction_at_best": 0.004636,
+    "amplitudes_in_band_at_best_duration": [],
+    "fractions_at_best_duration": [
+     0.0,
+     0.000193,
+     0.000386,
+     0.000386,
+     0.004636,
+     0.004636,
+     0.005022
+    ]
+   },
+   {
+    "glomerulus": "VL1",
+    "kc_fraction_at_best": 0.001738,
+    "amplitudes_in_band_at_best_duration": [],
+    "fractions_at_best_duration": [
+     0.0,
+     0.0,
+     0.000579,
+     0.001545,
+     0.001738,
+     0.001932,
+     0.002125
+    ]
+   },
+   {
+    "glomerulus": "DA3",
+    "kc_fraction_at_best": 0.000386,
+    "amplitudes_in_band_at_best_duration": [],
+    "fractions_at_best_duration": [
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.000386,
+     0.000579,
+     0.001159
+    ]
+   },
+   {
+    "glomerulus": "DL4",
+    "kc_fraction_at_best": 0.001545,
+    "amplitudes_in_band_at_best_duration": [],
+    "fractions_at_best_duration": [
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.001545,
+     0.001545,
+     0.001545
+    ]
+   }
+  ]
+ }
+}

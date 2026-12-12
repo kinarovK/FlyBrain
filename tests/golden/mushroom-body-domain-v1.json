@@ -1,0 +1,1692 @@
+{
+ "format": "flybrain-mushroom-body-golden",
+ "version": 1,
+ "summary": {
+  "domain": "mushroom_body",
+  "rule_version": "mushroom-body-domain-v1",
+  "neurons": 5837,
+  "neurons_by_group": {
+   "PN": 229,
+   "KCg": 2489,
+   "KCab": 1771,
+   "KCapbp": 917,
+   "MBON": 96,
+   "PAM": 307,
+   "PPL1": 16,
+   "PPL2": 8,
+   "APL": 2,
+   "DPM": 2
+  },
+  "kenyon_cells": 5177,
+  "dans": 331,
+  "uniglomerular_cholinergic_pns_without_kc_output": 17,
+  "induced_rows": 685884,
+  "induced_synapses": 1545788,
+  "induced_pairs": 554489,
+  "propagated_rows": 615476,
+  "propagated_synapses": 1417850,
+  "propagated_pairs": 497641,
+  "excluded_modulatory_rows": 63071,
+  "excluded_modulatory_synapses": 98606,
+  "excluded_apl_unconfident_rows": 7337,
+  "excluded_apl_unconfident_synapses": 29332,
+  "excluded_apl_unconfident_rows_by_post_group": {
+   "PN": 56,
+   "KCg": 3725,
+   "KCab": 2132,
+   "KCapbp": 845,
+   "MBON": 179,
+   "PAM": 333,
+   "PPL1": 47,
+   "PPL2": 3,
+   "DPM": 17
+  },
+  "excluded_apl_unconfident_reason": "Owner decision 13: APL output rows without a confident transmitter prediction are excluded instead of getting the excitatory fallback sign (calibration/domain-construction choice, not a biological claim). Confident GABA/ACh APL rows keep the existing policy.",
+  "p99_syn_count": 19.0,
+  "sign_counts_induced_rows": {
+   "unsigned": 0,
+   "gaba_negative": 20155,
+   "ach_positive": 580567,
+   "fallback": 85162
+  },
+  "kc_mbon_rows": 89315,
+  "kc_mbon_pairs": 62261,
+  "kc_mbon_synapses": 256719,
+  "channels": 54,
+  "compartments": 35,
+  "compartments_by_label": {
+   "PAM": 14,
+   "PPL1": 19,
+   "mixed": 2
+  },
+  "root_ids_sha256": "a8639911ba9629d5a2bf744c1b98d7174a3c934853eb31ede75d51fb3c75359e",
+  "kc_mbon_pairs_sha256": "a096892c94fb8984980cc09ebbaff88d0ed88883f647274f0f91fcf796d40976",
+  "matrix_note": "DAN (PAM, PPL1, PPL2) and DPM output rows are excluded from fast propagation in this domain (spec decision 1), and so are APL output rows without a confident transmitter prediction (owner decision 13)."
+ },
+ "channels": [
+  {
+   "channel_id": "glom-DP1m",
+   "rank": 1,
+   "glomerulus": "DP1m",
+   "pn_cell_types": [
+    "DP1m_adPN"
+   ],
+   "pn_kc_synapses": 16636,
+   "kcs_contacted": 1154,
+   "pn_count": 2
+  },
+  {
+   "channel_id": "glom-DM1",
+   "rank": 2,
+   "glomerulus": "DM1",
+   "pn_cell_types": [
+    "DM1_lPN"
+   ],
+   "pn_kc_synapses": 13518,
+   "kcs_contacted": 897,
+   "pn_count": 2
+  },
+  {
+   "channel_id": "glom-DC1",
+   "rank": 3,
+   "glomerulus": "DC1",
+   "pn_cell_types": [
+    "DC1_adPN"
+   ],
+   "pn_kc_synapses": 11162,
+   "kcs_contacted": 942,
+   "pn_count": 2
+  },
+  {
+   "channel_id": "glom-VM5d",
+   "rank": 4,
+   "glomerulus": "VM5d",
+   "pn_cell_types": [
+    "VM5d_adPN"
+   ],
+   "pn_kc_synapses": 9599,
+   "kcs_contacted": 743,
+   "pn_count": 9
+  },
+  {
+   "channel_id": "glom-DM2",
+   "rank": 5,
+   "glomerulus": "DM2",
+   "pn_cell_types": [
+    "DM2_lPN"
+   ],
+   "pn_kc_synapses": 9571,
+   "kcs_contacted": 823,
+   "pn_count": 4
+  },
+  {
+   "channel_id": "glom-DA1",
+   "rank": 6,
+   "glomerulus": "DA1",
+   "pn_cell_types": [
+    "DA1_lPN"
+   ],
+   "pn_kc_synapses": 9415,
+   "kcs_contacted": 692,
+   "pn_count": 15
+  },
+  {
+   "channel_id": "glom-DM4",
+   "rank": 7,
+   "glomerulus": "DM4",
+   "pn_cell_types": [
+    "DM4_adPN"
+   ],
+   "pn_kc_synapses": 9368,
+   "kcs_contacted": 744,
+   "pn_count": 2
+  },
+  {
+   "channel_id": "glom-DP1l",
+   "rank": 8,
+   "glomerulus": "DP1l",
+   "pn_cell_types": [
+    "DP1l_adPN"
+   ],
+   "pn_kc_synapses": 9220,
+   "kcs_contacted": 640,
+   "pn_count": 2
+  },
+  {
+   "channel_id": "glom-DL1",
+   "rank": 9,
+   "glomerulus": "DL1",
+   "pn_cell_types": [
+    "DL1_adPN"
+   ],
+   "pn_kc_synapses": 9076,
+   "kcs_contacted": 665,
+   "pn_count": 4
+  },
+  {
+   "channel_id": "glom-VA2",
+   "rank": 10,
+   "glomerulus": "VA2",
+   "pn_cell_types": [
+    "VA2_adPN"
+   ],
+   "pn_kc_synapses": 9068,
+   "kcs_contacted": 721,
+   "pn_count": 2
+  },
+  {
+   "channel_id": "glom-VA3",
+   "rank": 11,
+   "glomerulus": "VA3",
+   "pn_cell_types": [
+    "VA3_adPN"
+   ],
+   "pn_kc_synapses": 9001,
+   "kcs_contacted": 591,
+   "pn_count": 4
+  },
+  {
+   "channel_id": "glom-VC3",
+   "rank": 12,
+   "glomerulus": "VC3",
+   "pn_cell_types": [
+    "VC3_adPN"
+   ],
+   "pn_kc_synapses": 8981,
+   "kcs_contacted": 786,
+   "pn_count": 8
+  },
+  {
+   "channel_id": "glom-DM6",
+   "rank": 13,
+   "glomerulus": "DM6",
+   "pn_cell_types": [
+    "DM6_adPN"
+   ],
+   "pn_kc_synapses": 8376,
+   "kcs_contacted": 586,
+   "pn_count": 6
+  },
+  {
+   "channel_id": "glom-DL2v",
+   "rank": 14,
+   "glomerulus": "DL2v",
+   "pn_cell_types": [
+    "DL2v_adPN"
+   ],
+   "pn_kc_synapses": 8001,
+   "kcs_contacted": 516,
+   "pn_count": 8
+  },
+  {
+   "channel_id": "glom-VA6",
+   "rank": 15,
+   "glomerulus": "VA6",
+   "pn_cell_types": [
+    "VA6_adPN"
+   ],
+   "pn_kc_synapses": 7690,
+   "kcs_contacted": 579,
+   "pn_count": 2
+  },
+  {
+   "channel_id": "glom-VA1d",
+   "rank": 16,
+   "glomerulus": "VA1d",
+   "pn_cell_types": [
+    "VA1d_adPN"
+   ],
+   "pn_kc_synapses": 7087,
+   "kcs_contacted": 417,
+   "pn_count": 6
+  },
+  {
+   "channel_id": "glom-DC3",
+   "rank": 17,
+   "glomerulus": "DC3",
+   "pn_cell_types": [
+    "DC3_adPN"
+   ],
+   "pn_kc_synapses": 6779,
+   "kcs_contacted": 505,
+   "pn_count": 5
+  },
+  {
+   "channel_id": "glom-VL2a",
+   "rank": 18,
+   "glomerulus": "VL2a",
+   "pn_cell_types": [
+    "VL2a_adPN"
+   ],
+   "pn_kc_synapses": 6398,
+   "kcs_contacted": 492,
+   "pn_count": 2
+  },
+  {
+   "channel_id": "glom-VC5",
+   "rank": 19,
+   "glomerulus": "VC5",
+   "pn_cell_types": [
+    "VC5_lvPN"
+   ],
+   "pn_kc_synapses": 6390,
+   "kcs_contacted": 533,
+   "pn_count": 5
+  },
+  {
+   "channel_id": "glom-VA4",
+   "rank": 20,
+   "glomerulus": "VA4",
+   "pn_cell_types": [
+    "VA4_lPN"
+   ],
+   "pn_kc_synapses": 6384,
+   "kcs_contacted": 592,
+   "pn_count": 2
+  },
+  {
+   "channel_id": "glom-VA7m",
+   "rank": 21,
+   "glomerulus": "VA7m",
+   "pn_cell_types": [
+    "VA7m_lPN"
+   ],
+   "pn_kc_synapses": 6380,
+   "kcs_contacted": 530,
+   "pn_count": 6
+  },
+  {
+   "channel_id": "glom-DC2",
+   "rank": 22,
+   "glomerulus": "DC2",
+   "pn_cell_types": [
+    "DC2_adPN"
+   ],
+   "pn_kc_synapses": 6003,
+   "kcs_contacted": 433,
+   "pn_count": 4
+  },
+  {
+   "channel_id": "glom-D",
+   "rank": 23,
+   "glomerulus": "D",
+   "pn_cell_types": [
+    "D_adPN"
+   ],
+   "pn_kc_synapses": 5784,
+   "kcs_contacted": 380,
+   "pn_count": 6
+  },
+  {
+   "channel_id": "glom-DL2d",
+   "rank": 24,
+   "glomerulus": "DL2d",
+   "pn_cell_types": [
+    "DL2d_adPN"
+   ],
+   "pn_kc_synapses": 5646,
+   "kcs_contacted": 371,
+   "pn_count": 10
+  },
+  {
+   "channel_id": "glom-VM6",
+   "rank": 25,
+   "glomerulus": "VM6",
+   "pn_cell_types": [
+    "VM6_adPN"
+   ],
+   "pn_kc_synapses": 5617,
+   "kcs_contacted": 380,
+   "pn_count": 2
+  },
+  {
+   "channel_id": "glom-VM7d",
+   "rank": 26,
+   "glomerulus": "VM7d",
+   "pn_cell_types": [
+    "VM7d_adPN"
+   ],
+   "pn_kc_synapses": 5480,
+   "kcs_contacted": 360,
+   "pn_count": 5
+  },
+  {
+   "channel_id": "glom-VM3",
+   "rank": 27,
+   "glomerulus": "VM3",
+   "pn_cell_types": [
+    "VM3_adPN"
+   ],
+   "pn_kc_synapses": 5415,
+   "kcs_contacted": 504,
+   "pn_count": 4
+  },
+  {
+   "channel_id": "glom-VC4",
+   "rank": 28,
+   "glomerulus": "VC4",
+   "pn_cell_types": [
+    "VC4_adPN"
+   ],
+   "pn_kc_synapses": 5405,
+   "kcs_contacted": 422,
+   "pn_count": 5
+  },
+  {
+   "channel_id": "glom-VM2",
+   "rank": 29,
+   "glomerulus": "VM2",
+   "pn_cell_types": [
+    "VM2_adPN"
+   ],
+   "pn_kc_synapses": 5331,
+   "kcs_contacted": 378,
+   "pn_count": 4
+  },
+  {
+   "channel_id": "glom-VC2",
+   "rank": 30,
+   "glomerulus": "VC2",
+   "pn_cell_types": [
+    "VC2_lPN"
+   ],
+   "pn_kc_synapses": 5127,
+   "kcs_contacted": 415,
+   "pn_count": 2
+  },
+  {
+   "channel_id": "glom-VL2p",
+   "rank": 31,
+   "glomerulus": "VL2p",
+   "pn_cell_types": [
+    "VL2p_adPN"
+   ],
+   "pn_kc_synapses": 5096,
+   "kcs_contacted": 586,
+   "pn_count": 2
+  },
+  {
+   "channel_id": "glom-DM5",
+   "rank": 32,
+   "glomerulus": "DM5",
+   "pn_cell_types": [
+    "DM5_lPN"
+   ],
+   "pn_kc_synapses": 5084,
+   "kcs_contacted": 507,
+   "pn_count": 5
+  },
+  {
+   "channel_id": "glom-VM5v",
+   "rank": 33,
+   "glomerulus": "VM5v",
+   "pn_cell_types": [
+    "VM5v_adPN"
+   ],
+   "pn_kc_synapses": 5077,
+   "kcs_contacted": 413,
+   "pn_count": 6
+  },
+  {
+   "channel_id": "glom-VA5",
+   "rank": 34,
+   "glomerulus": "VA5",
+   "pn_cell_types": [
+    "VA5_lPN"
+   ],
+   "pn_kc_synapses": 5027,
+   "kcs_contacted": 390,
+   "pn_count": 6
+  },
+  {
+   "channel_id": "glom-DL5",
+   "rank": 35,
+   "glomerulus": "DL5",
+   "pn_cell_types": [
+    "DL5_adPN"
+   ],
+   "pn_kc_synapses": 4681,
+   "kcs_contacted": 363,
+   "pn_count": 2
+  },
+  {
+   "channel_id": "glom-V",
+   "rank": 36,
+   "glomerulus": "V",
+   "pn_cell_types": [
+    "V_ilPN"
+   ],
+   "pn_kc_synapses": 4642,
+   "kcs_contacted": 444,
+   "pn_count": 2
+  },
+  {
+   "channel_id": "glom-VA1v",
+   "rank": 37,
+   "glomerulus": "VA1v",
+   "pn_cell_types": [
+    "VA1v_adPN"
+   ],
+   "pn_kc_synapses": 4506,
+   "kcs_contacted": 344,
+   "pn_count": 9
+  },
+  {
+   "channel_id": "glom-VM1",
+   "rank": 38,
+   "glomerulus": "VM1",
+   "pn_cell_types": [
+    "VM1_lPN"
+   ],
+   "pn_kc_synapses": 4458,
+   "kcs_contacted": 288,
+   "pn_count": 4
+  },
+  {
+   "channel_id": "glom-VM7v",
+   "rank": 39,
+   "glomerulus": "VM7v",
+   "pn_cell_types": [
+    "VM7v_adPN"
+   ],
+   "pn_kc_synapses": 4023,
+   "kcs_contacted": 302,
+   "pn_count": 4
+  },
+  {
+   "channel_id": "glom-DM3",
+   "rank": 40,
+   "glomerulus": "DM3",
+   "pn_cell_types": [
+    "DM3_adPN"
+   ],
+   "pn_kc_synapses": 4003,
+   "kcs_contacted": 535,
+   "pn_count": 2
+  },
+  {
+   "channel_id": "glom-VC1",
+   "rank": 41,
+   "glomerulus": "VC1",
+   "pn_cell_types": [
+    "VC1_lPN"
+   ],
+   "pn_kc_synapses": 3946,
+   "kcs_contacted": 296,
+   "pn_count": 2
+  },
+  {
+   "channel_id": "glom-VA7l",
+   "rank": 42,
+   "glomerulus": "VA7l",
+   "pn_cell_types": [
+    "VA7l_adPN"
+   ],
+   "pn_kc_synapses": 3785,
+   "kcs_contacted": 324,
+   "pn_count": 2
+  },
+  {
+   "channel_id": "glom-VP1m",
+   "rank": 43,
+   "glomerulus": "VP1m",
+   "pn_cell_types": [
+    "VP1m_l2PN"
+   ],
+   "pn_kc_synapses": 3150,
+   "kcs_contacted": 341,
+   "pn_count": 2
+  },
+  {
+   "channel_id": "glom-DA4l",
+   "rank": 44,
+   "glomerulus": "DA4l",
+   "pn_cell_types": [
+    "DA4l_adPN"
+   ],
+   "pn_kc_synapses": 3059,
+   "kcs_contacted": 348,
+   "pn_count": 2
+  },
+  {
+   "channel_id": "glom-VM4",
+   "rank": 45,
+   "glomerulus": "VM4",
+   "pn_cell_types": [
+    "VM4_adPN",
+    "VM4_lvPN"
+   ],
+   "pn_kc_synapses": 2827,
+   "kcs_contacted": 262,
+   "pn_count": 5
+  },
+  {
+   "channel_id": "glom-DC4",
+   "rank": 46,
+   "glomerulus": "DC4",
+   "pn_cell_types": [
+    "DC4_adPN"
+   ],
+   "pn_kc_synapses": 2702,
+   "kcs_contacted": 168,
+   "pn_count": 2
+  },
+  {
+   "channel_id": "glom-DA2",
+   "rank": 47,
+   "glomerulus": "DA2",
+   "pn_cell_types": [
+    "DA2_lPN"
+   ],
+   "pn_kc_synapses": 2218,
+   "kcs_contacted": 314,
+   "pn_count": 11
+  },
+  {
+   "channel_id": "glom-VP2",
+   "rank": 48,
+   "glomerulus": "VP2",
+   "pn_cell_types": [
+    "VP2_adPN"
+   ],
+   "pn_kc_synapses": 1651,
+   "kcs_contacted": 197,
+   "pn_count": 2
+  },
+  {
+   "channel_id": "glom-DL3",
+   "rank": 49,
+   "glomerulus": "DL3",
+   "pn_cell_types": [
+    "DL3_lPN"
+   ],
+   "pn_kc_synapses": 1430,
+   "kcs_contacted": 185,
+   "pn_count": 7
+  },
+  {
+   "channel_id": "glom-VP1d",
+   "rank": 50,
+   "glomerulus": "VP1d",
+   "pn_cell_types": [
+    "VP1d_il2PN"
+   ],
+   "pn_kc_synapses": 1207,
+   "kcs_contacted": 124,
+   "pn_count": 2
+  },
+  {
+   "channel_id": "glom-DA4m",
+   "rank": 51,
+   "glomerulus": "DA4m",
+   "pn_cell_types": [
+    "DA4m_adPN"
+   ],
+   "pn_kc_synapses": 1166,
+   "kcs_contacted": 108,
+   "pn_count": 2
+  },
+  {
+   "channel_id": "glom-VL1",
+   "rank": 52,
+   "glomerulus": "VL1",
+   "pn_cell_types": [
+    "VL1_ilPN"
+   ],
+   "pn_kc_synapses": 996,
+   "kcs_contacted": 119,
+   "pn_count": 2
+  },
+  {
+   "channel_id": "glom-DA3",
+   "rank": 53,
+   "glomerulus": "DA3",
+   "pn_cell_types": [
+    "DA3_adPN"
+   ],
+   "pn_kc_synapses": 896,
+   "kcs_contacted": 110,
+   "pn_count": 4
+  },
+  {
+   "channel_id": "glom-DL4",
+   "rank": 54,
+   "glomerulus": "DL4",
+   "pn_cell_types": [
+    "DL4_adPN"
+   ],
+   "pn_kc_synapses": 747,
+   "kcs_contacted": 111,
+   "pn_count": 2
+  }
+ ],
+ "compartments": [
+  {
+   "compartment": "MBON01",
+   "mbon_count": 2,
+   "kc_mbon_synapses": 9022,
+   "kc_input_synapses": {
+    "KCg": 7654,
+    "KCab": 9,
+    "KCapbp": 1359
+   },
+   "kc_input_neuropils": {
+    "MB_ML": 7160,
+    "CRE": 1589,
+    "SMP": 273
+   },
+   "dan_mbon_synapses": 397,
+   "dan_synapses": {
+    "PAM": 397,
+    "PPL1": 0,
+    "PPL2": 0
+   },
+   "share_pam": 1.0,
+   "share_ppl1": 0.0,
+   "share_ppl2": 0.0,
+   "label": "PAM",
+   "main_dan_types": [
+    "PAM01",
+    "PAM02"
+   ]
+  },
+  {
+   "compartment": "MBON02",
+   "mbon_count": 2,
+   "kc_mbon_synapses": 9931,
+   "kc_input_synapses": {
+    "KCab": 9250,
+    "KCapbp": 681
+   },
+   "kc_input_neuropils": {
+    "MB_ML": 8454,
+    "CRE": 1142,
+    "EB": 147,
+    "LAL": 107,
+    "SIP": 39,
+    "SMP": 34,
+    "MB_VL": 8
+   },
+   "dan_mbon_synapses": 432,
+   "dan_synapses": {
+    "PAM": 431,
+    "PPL1": 0,
+    "PPL2": 1
+   },
+   "share_pam": 0.997685,
+   "share_ppl1": 0.0,
+   "share_ppl2": 0.002315,
+   "label": "PAM",
+   "main_dan_types": [
+    "PAM04"
+   ]
+  },
+  {
+   "compartment": "MBON03",
+   "mbon_count": 2,
+   "kc_mbon_synapses": 15507,
+   "kc_input_synapses": {
+    "KCg": 7,
+    "KCab": 4,
+    "KCapbp": 15496
+   },
+   "kc_input_neuropils": {
+    "MB_ML": 13570,
+    "CRE": 1776,
+    "EB": 161
+   },
+   "dan_mbon_synapses": 1820,
+   "dan_synapses": {
+    "PAM": 1818,
+    "PPL1": 2,
+    "PPL2": 0
+   },
+   "share_pam": 0.998901,
+   "share_ppl1": 0.001099,
+   "share_ppl2": 0.0,
+   "label": "PAM",
+   "main_dan_types": [
+    "PAM06",
+    "PAM05"
+   ]
+  },
+  {
+   "compartment": "MBON04",
+   "mbon_count": 2,
+   "kc_mbon_synapses": 6232,
+   "kc_input_synapses": {
+    "KCg": 1740,
+    "KCab": 2,
+    "KCapbp": 4490
+   },
+   "kc_input_neuropils": {
+    "MB_ML": 3441,
+    "CRE": 2668,
+    "SMP": 93,
+    "EB": 30
+   },
+   "dan_mbon_synapses": 1118,
+   "dan_synapses": {
+    "PAM": 989,
+    "PPL1": 126,
+    "PPL2": 3
+   },
+   "share_pam": 0.884615,
+   "share_ppl1": 0.112701,
+   "share_ppl2": 0.002683,
+   "label": "PAM",
+   "main_dan_types": [
+    "PAM05",
+    "PAM06",
+    "PAM08",
+    "PPL107"
+   ]
+  },
+  {
+   "compartment": "MBON05",
+   "mbon_count": 2,
+   "kc_mbon_synapses": 20400,
+   "kc_input_synapses": {
+    "KCg": 20149,
+    "KCapbp": 251
+   },
+   "kc_input_neuropils": {
+    "MB_ML": 11525,
+    "CRE": 8089,
+    "SMP": 540,
+    "MB_PED": 221,
+    "MB_VL": 25
+   },
+   "dan_mbon_synapses": 1485,
+   "dan_synapses": {
+    "PAM": 1470,
+    "PPL1": 15,
+    "PPL2": 0
+   },
+   "share_pam": 0.989899,
+   "share_ppl1": 0.010101,
+   "share_ppl2": 0.0,
+   "label": "PAM",
+   "main_dan_types": [
+    "PAM08",
+    "PAM07"
+   ]
+  },
+  {
+   "compartment": "MBON06",
+   "mbon_count": 2,
+   "kc_mbon_synapses": 12216,
+   "kc_input_synapses": {
+    "KCg": 9,
+    "KCab": 12144,
+    "KCapbp": 63
+   },
+   "kc_input_neuropils": {
+    "MB_ML": 11576,
+    "CRE": 288,
+    "MB_VL": 247,
+    "SMP": 48,
+    "SIP": 40,
+    "MB_PED": 17
+   },
+   "dan_mbon_synapses": 1348,
+   "dan_synapses": {
+    "PAM": 1329,
+    "PPL1": 19,
+    "PPL2": 0
+   },
+   "share_pam": 0.985905,
+   "share_ppl1": 0.014095,
+   "share_ppl2": 0.0,
+   "label": "PAM",
+   "main_dan_types": [
+    "PAM10"
+   ]
+  },
+  {
+   "compartment": "MBON07",
+   "mbon_count": 4,
+   "kc_mbon_synapses": 22762,
+   "kc_input_synapses": {
+    "KCg": 139,
+    "KCab": 22486,
+    "KCapbp": 137
+   },
+   "kc_input_neuropils": {
+    "MB_ML": 9011,
+    "MB_VL": 6500,
+    "MB_PED": 4698,
+    "CRE": 2522,
+    "SIP": 31
+   },
+   "dan_mbon_synapses": 1564,
+   "dan_synapses": {
+    "PAM": 1556,
+    "PPL1": 5,
+    "PPL2": 3
+   },
+   "share_pam": 0.994885,
+   "share_ppl1": 0.003197,
+   "share_ppl2": 0.001918,
+   "label": "PAM",
+   "main_dan_types": [
+    "PAM11"
+   ]
+  },
+  {
+   "compartment": "MBON09",
+   "mbon_count": 4,
+   "kc_mbon_synapses": 32119,
+   "kc_input_synapses": {
+    "KCg": 21854,
+    "KCab": 3,
+    "KCapbp": 10262
+   },
+   "kc_input_neuropils": {
+    "MB_ML": 26016,
+    "CRE": 5891,
+    "SMP": 133,
+    "MB_VL": 79
+   },
+   "dan_mbon_synapses": 893,
+   "dan_synapses": {
+    "PAM": 889,
+    "PPL1": 4,
+    "PPL2": 0
+   },
+   "share_pam": 0.995521,
+   "share_ppl1": 0.004479,
+   "share_ppl2": 0.0,
+   "label": "PAM",
+   "main_dan_types": [
+    "PAM12",
+    "PAM14",
+    "PAM13"
+   ]
+  },
+  {
+   "compartment": "MBON10",
+   "mbon_count": 9,
+   "kc_mbon_synapses": 1480,
+   "kc_input_synapses": {
+    "KCg": 60,
+    "KCapbp": 1420
+   },
+   "kc_input_neuropils": {
+    "MB_ML": 1009,
+    "CRE": 463,
+    "MB_VL": 8
+   },
+   "dan_mbon_synapses": 137,
+   "dan_synapses": {
+    "PAM": 116,
+    "PPL1": 20,
+    "PPL2": 1
+   },
+   "share_pam": 0.846715,
+   "share_ppl1": 0.145985,
+   "share_ppl2": 0.007299,
+   "label": "PAM",
+   "main_dan_types": [
+    "PAM13",
+    "PAM05",
+    "PAM14",
+    "PPL107"
+   ]
+  },
+  {
+   "compartment": "MBON11",
+   "mbon_count": 2,
+   "kc_mbon_synapses": 18360,
+   "kc_input_synapses": {
+    "KCg": 12330,
+    "KCab": 5938,
+    "KCapbp": 92
+   },
+   "kc_input_neuropils": {
+    "MB_PED": 16579,
+    "MB_ML": 1336,
+    "SCL": 188,
+    "MB_VL": 146,
+    "CRE": 78,
+    "SIP": 20,
+    "SMP": 10,
+    "ICL": 2,
+    "EB": 1
+   },
+   "dan_mbon_synapses": 1015,
+   "dan_synapses": {
+    "PAM": 61,
+    "PPL1": 954,
+    "PPL2": 0
+   },
+   "share_pam": 0.060099,
+   "share_ppl1": 0.939901,
+   "share_ppl2": 0.0,
+   "label": "PPL1",
+   "main_dan_types": [
+    "PPL101"
+   ]
+  },
+  {
+   "compartment": "MBON12",
+   "mbon_count": 4,
+   "kc_mbon_synapses": 12436,
+   "kc_input_synapses": {
+    "KCg": 5196,
+    "KCapbp": 7240
+   },
+   "kc_input_neuropils": {
+    "MB_VL": 6495,
+    "MB_ML": 4972,
+    "CRE": 912,
+    "SMP": 57
+   },
+   "dan_mbon_synapses": 482,
+   "dan_synapses": {
+    "PAM": 11,
+    "PPL1": 471,
+    "PPL2": 0
+   },
+   "share_pam": 0.022822,
+   "share_ppl1": 0.977178,
+   "share_ppl2": 0.0,
+   "label": "PPL1",
+   "main_dan_types": [
+    "PPL103"
+   ]
+  },
+  {
+   "compartment": "MBON13",
+   "mbon_count": 2,
+   "kc_mbon_synapses": 6236,
+   "kc_input_synapses": {
+    "KCg": 2,
+    "KCapbp": 6234
+   },
+   "kc_input_neuropils": {
+    "MB_VL": 4463,
+    "CRE": 891,
+    "SMP": 882
+   },
+   "dan_mbon_synapses": 294,
+   "dan_synapses": {
+    "PAM": 0,
+    "PPL1": 294,
+    "PPL2": 0
+   },
+   "share_pam": 0.0,
+   "share_ppl1": 1.0,
+   "share_ppl2": 0.0,
+   "label": "PPL1",
+   "main_dan_types": [
+    "PPL105"
+   ]
+  },
+  {
+   "compartment": "MBON14",
+   "mbon_count": 4,
+   "kc_mbon_synapses": 20412,
+   "kc_input_synapses": {
+    "KCab": 20374,
+    "KCapbp": 38
+   },
+   "kc_input_neuropils": {
+    "MB_VL": 15073,
+    "SIP": 3366,
+    "SMP": 1973
+   },
+   "dan_mbon_synapses": 472,
+   "dan_synapses": {
+    "PAM": 1,
+    "PPL1": 471,
+    "PPL2": 0
+   },
+   "share_pam": 0.002119,
+   "share_ppl1": 0.997881,
+   "share_ppl2": 0.0,
+   "label": "PPL1",
+   "main_dan_types": [
+    "PPL106"
+   ]
+  },
+  {
+   "compartment": "MBON15",
+   "mbon_count": 4,
+   "kc_mbon_synapses": 425,
+   "kc_input_synapses": {
+    "KCab": 1,
+    "KCapbp": 424
+   },
+   "kc_input_neuropils": {
+    "MB_VL": 335,
+    "CRE": 39,
+    "MB_ML": 35,
+    "SMP": 9,
+    "SIP": 7
+   },
+   "dan_mbon_synapses": 45,
+   "dan_synapses": {
+    "PAM": 6,
+    "PPL1": 39,
+    "PPL2": 0
+   },
+   "share_pam": 0.133333,
+   "share_ppl1": 0.866667,
+   "share_ppl2": 0.0,
+   "label": "PPL1",
+   "main_dan_types": [
+    "PPL103"
+   ]
+  },
+  {
+   "compartment": "MBON15-like",
+   "mbon_count": 5,
+   "kc_mbon_synapses": 1221,
+   "kc_input_synapses": {
+    "KCg": 2,
+    "KCab": 1,
+    "KCapbp": 1218
+   },
+   "kc_input_neuropils": {
+    "MB_VL": 940,
+    "CRE": 137,
+    "SMP": 56,
+    "SIP": 40,
+    "MB_ML": 26,
+    "MB_PED": 22
+   },
+   "dan_mbon_synapses": 98,
+   "dan_synapses": {
+    "PAM": 1,
+    "PPL1": 96,
+    "PPL2": 1
+   },
+   "share_pam": 0.010204,
+   "share_ppl1": 0.979592,
+   "share_ppl2": 0.010204,
+   "label": "PPL1",
+   "main_dan_types": [
+    "PPL103",
+    "PPL105"
+   ]
+  },
+  {
+   "compartment": "MBON16",
+   "mbon_count": 2,
+   "kc_mbon_synapses": 2692,
+   "kc_input_synapses": {
+    "KCapbp": 2692
+   },
+   "kc_input_neuropils": {
+    "MB_VL": 1584,
+    "SIP": 1103,
+    "SLP": 5
+   },
+   "dan_mbon_synapses": 142,
+   "dan_synapses": {
+    "PAM": 0,
+    "PPL1": 141,
+    "PPL2": 1
+   },
+   "share_pam": 0.0,
+   "share_ppl1": 0.992958,
+   "share_ppl2": 0.007042,
+   "label": "PPL1",
+   "main_dan_types": [
+    "PPL104"
+   ]
+  },
+  {
+   "compartment": "MBON17",
+   "mbon_count": 2,
+   "kc_mbon_synapses": 2018,
+   "kc_input_synapses": {
+    "KCg": 1,
+    "KCapbp": 2017
+   },
+   "kc_input_neuropils": {
+    "SIP": 1032,
+    "MB_VL": 585,
+    "SMP": 401
+   },
+   "dan_mbon_synapses": 52,
+   "dan_synapses": {
+    "PAM": 0,
+    "PPL1": 49,
+    "PPL2": 3
+   },
+   "share_pam": 0.0,
+   "share_ppl1": 0.942308,
+   "share_ppl2": 0.057692,
+   "label": "PPL1",
+   "main_dan_types": [
+    "PPL104"
+   ]
+  },
+  {
+   "compartment": "MBON17-like",
+   "mbon_count": 2,
+   "kc_mbon_synapses": 1278,
+   "kc_input_synapses": {
+    "KCapbp": 1278
+   },
+   "kc_input_neuropils": {
+    "SIP": 597,
+    "MB_VL": 378,
+    "SMP": 302,
+    "SLP": 1
+   },
+   "dan_mbon_synapses": 21,
+   "dan_synapses": {
+    "PAM": 1,
+    "PPL1": 16,
+    "PPL2": 4
+   },
+   "share_pam": 0.047619,
+   "share_ppl1": 0.761905,
+   "share_ppl2": 0.190476,
+   "label": "PPL1",
+   "main_dan_types": [
+    "PPL104",
+    "PPL105",
+    "PPL202"
+   ]
+  },
+  {
+   "compartment": "MBON18",
+   "mbon_count": 2,
+   "kc_mbon_synapses": 9904,
+   "kc_input_synapses": {
+    "KCab": 9814,
+    "KCapbp": 90
+   },
+   "kc_input_neuropils": {
+    "MB_VL": 6835,
+    "SIP": 1807,
+    "CRE": 769,
+    "SMP": 493
+   },
+   "dan_mbon_synapses": 145,
+   "dan_synapses": {
+    "PAM": 0,
+    "PPL1": 137,
+    "PPL2": 8
+   },
+   "share_pam": 0.0,
+   "share_ppl1": 0.944828,
+   "share_ppl2": 0.055172,
+   "label": "PPL1",
+   "main_dan_types": [
+    "PPL105"
+   ]
+  },
+  {
+   "compartment": "MBON19",
+   "mbon_count": 4,
+   "kc_mbon_synapses": 859,
+   "kc_input_synapses": {
+    "KCab": 606,
+    "KCapbp": 253
+   },
+   "kc_input_neuropils": {
+    "MB_VL": 533,
+    "SMP": 159,
+    "CRE": 113,
+    "SIP": 54
+   },
+   "dan_mbon_synapses": 27,
+   "dan_synapses": {
+    "PAM": 0,
+    "PPL1": 27,
+    "PPL2": 0
+   },
+   "share_pam": 0.0,
+   "share_ppl1": 1.0,
+   "share_ppl2": 0.0,
+   "label": "PPL1",
+   "main_dan_types": [
+    "PPL105"
+   ]
+  },
+  {
+   "compartment": "MBON20",
+   "mbon_count": 2,
+   "kc_mbon_synapses": 1869,
+   "kc_input_synapses": {
+    "KCg": 1868,
+    "KCapbp": 1
+   },
+   "kc_input_neuropils": {
+    "MB_PED": 990,
+    "MB_ML": 784,
+    "MB_VL": 42,
+    "CRE": 38,
+    "SIP": 7,
+    "PLP": 4,
+    "SMP": 4
+   },
+   "dan_mbon_synapses": 32,
+   "dan_synapses": {
+    "PAM": 6,
+    "PPL1": 25,
+    "PPL2": 1
+   },
+   "share_pam": 0.1875,
+   "share_ppl1": 0.78125,
+   "share_ppl2": 0.03125,
+   "label": "PPL1",
+   "main_dan_types": [
+    "PPL101",
+    "PPL102",
+    "PPL103"
+   ]
+  },
+  {
+   "compartment": "MBON21",
+   "mbon_count": 2,
+   "kc_mbon_synapses": 3143,
+   "kc_input_synapses": {
+    "KCg": 3142,
+    "KCapbp": 1
+   },
+   "kc_input_neuropils": {
+    "MB_ML": 2085,
+    "CRE": 1008,
+    "SMP": 49,
+    "MB_PED": 1
+   },
+   "dan_mbon_synapses": 353,
+   "dan_synapses": {
+    "PAM": 350,
+    "PPL1": 3,
+    "PPL2": 0
+   },
+   "share_pam": 0.991501,
+   "share_ppl1": 0.008499,
+   "share_ppl2": 0.0,
+   "label": "PAM",
+   "main_dan_types": [
+    "PAM08",
+    "PAM07"
+   ]
+  },
+  {
+   "compartment": "MBON22",
+   "mbon_count": 2,
+   "kc_mbon_synapses": 12938,
+   "kc_input_synapses": {
+    "KCg": 6105,
+    "KCab": 6817,
+    "KCapbp": 16
+   },
+   "kc_input_neuropils": {
+    "MB_CA": 6907,
+    "MB_PED": 3352,
+    "PLP": 1574,
+    "SCL": 644,
+    "ICL": 422,
+    "PB": 15,
+    "CRE": 12,
+    "MB_ML": 12
+   },
+   "dan_mbon_synapses": 55,
+   "dan_synapses": {
+    "PAM": 21,
+    "PPL1": 0,
+    "PPL2": 34
+   },
+   "share_pam": 0.381818,
+   "share_ppl1": 0.0,
+   "share_ppl2": 0.618182,
+   "label": "mixed",
+   "main_dan_types": [
+    "PPL202",
+    "PAM08",
+    "PPL201",
+    "PAM05"
+   ]
+  },
+  {
+   "compartment": "MBON23",
+   "mbon_count": 2,
+   "kc_mbon_synapses": 3113,
+   "kc_input_synapses": {
+    "KCg": 1,
+    "KCab": 3094,
+    "KCapbp": 18
+   },
+   "kc_input_neuropils": {
+    "MB_VL": 2250,
+    "SIP": 411,
+    "CRE": 312,
+    "SMP": 140
+   },
+   "dan_mbon_synapses": 57,
+   "dan_synapses": {
+    "PAM": 1,
+    "PPL1": 55,
+    "PPL2": 1
+   },
+   "share_pam": 0.017544,
+   "share_ppl1": 0.964912,
+   "share_ppl2": 0.017544,
+   "label": "PPL1",
+   "main_dan_types": [
+    "PPL105"
+   ]
+  },
+  {
+   "compartment": "MBON24",
+   "mbon_count": 2,
+   "kc_mbon_synapses": 3524,
+   "kc_input_synapses": {
+    "KCg": 111,
+    "KCab": 3410,
+    "KCapbp": 3
+   },
+   "kc_input_neuropils": {
+    "MB_ML": 2919,
+    "CRE": 509,
+    "EB": 70,
+    "LAL": 26
+   },
+   "dan_mbon_synapses": 289,
+   "dan_synapses": {
+    "PAM": 288,
+    "PPL1": 1,
+    "PPL2": 0
+   },
+   "share_pam": 0.99654,
+   "share_ppl1": 0.00346,
+   "share_ppl2": 0.0,
+   "label": "PAM",
+   "main_dan_types": [
+    "PAM04"
+   ]
+  },
+  {
+   "compartment": "MBON25,MBON34",
+   "mbon_count": 6,
+   "kc_mbon_synapses": 714,
+   "kc_input_synapses": {
+    "KCg": 709,
+    "KCapbp": 5
+   },
+   "kc_input_neuropils": {
+    "MB_ML": 340,
+    "MB_PED": 326,
+    "MB_VL": 29,
+    "CRE": 14,
+    "SMP": 5
+   },
+   "dan_mbon_synapses": 55,
+   "dan_synapses": {
+    "PAM": 4,
+    "PPL1": 51,
+    "PPL2": 0
+   },
+   "share_pam": 0.072727,
+   "share_ppl1": 0.927273,
+   "share_ppl2": 0.0,
+   "label": "PPL1",
+   "main_dan_types": [
+    "PPL101",
+    "PPL103",
+    "PPL102"
+   ]
+  },
+  {
+   "compartment": "MBON26",
+   "mbon_count": 2,
+   "kc_mbon_synapses": 3276,
+   "kc_input_synapses": {
+    "KCg": 188,
+    "KCapbp": 3088
+   },
+   "kc_input_neuropils": {
+    "MB_ML": 1636,
+    "CRE": 1601,
+    "MB_VL": 34,
+    "SMP": 5
+   },
+   "dan_mbon_synapses": 762,
+   "dan_synapses": {
+    "PAM": 735,
+    "PPL1": 27,
+    "PPL2": 0
+   },
+   "share_pam": 0.964567,
+   "share_ppl1": 0.035433,
+   "share_ppl2": 0.0,
+   "label": "PAM",
+   "main_dan_types": [
+    "PAM05",
+    "PAM08"
+   ]
+  },
+  {
+   "compartment": "MBON27",
+   "mbon_count": 2,
+   "kc_mbon_synapses": 2633,
+   "kc_input_synapses": {
+    "KCg": 2536,
+    "KCapbp": 97
+   },
+   "kc_input_neuropils": {
+    "CRE": 1495,
+    "MB_ML": 643,
+    "SMP": 495
+   },
+   "dan_mbon_synapses": 234,
+   "dan_synapses": {
+    "PAM": 231,
+    "PPL1": 3,
+    "PPL2": 0
+   },
+   "share_pam": 0.987179,
+   "share_ppl1": 0.012821,
+   "share_ppl2": 0.0,
+   "label": "PAM",
+   "main_dan_types": [
+    "PAM01",
+    "PAM08"
+   ]
+  },
+  {
+   "compartment": "MBON28",
+   "mbon_count": 2,
+   "kc_mbon_synapses": 2025,
+   "kc_input_synapses": {
+    "KCapbp": 2025
+   },
+   "kc_input_neuropils": {
+    "MB_VL": 1492,
+    "SIP": 533
+   },
+   "dan_mbon_synapses": 84,
+   "dan_synapses": {
+    "PAM": 0,
+    "PPL1": 80,
+    "PPL2": 4
+   },
+   "share_pam": 0.0,
+   "share_ppl1": 0.952381,
+   "share_ppl2": 0.047619,
+   "label": "PPL1",
+   "main_dan_types": [
+    "PPL104"
+   ]
+  },
+  {
+   "compartment": "MBON29",
+   "mbon_count": 2,
+   "kc_mbon_synapses": 1839,
+   "kc_input_synapses": {
+    "KCg": 1839
+   },
+   "kc_input_neuropils": {
+    "MB_ML": 1176,
+    "CRE": 597,
+    "SMP": 56,
+    "MB_VL": 10
+   },
+   "dan_mbon_synapses": 254,
+   "dan_synapses": {
+    "PAM": 251,
+    "PPL1": 3,
+    "PPL2": 0
+   },
+   "share_pam": 0.988189,
+   "share_ppl1": 0.011811,
+   "share_ppl2": 0.0,
+   "label": "PAM",
+   "main_dan_types": [
+    "PAM08",
+    "PAM01"
+   ]
+  },
+  {
+   "compartment": "MBON30",
+   "mbon_count": 2,
+   "kc_mbon_synapses": 5664,
+   "kc_input_synapses": {
+    "KCg": 5657,
+    "KCapbp": 7
+   },
+   "kc_input_neuropils": {
+    "MB_ML": 3536,
+    "MB_PED": 1512,
+    "CRE": 307,
+    "MB_VL": 301,
+    "SMP": 8
+   },
+   "dan_mbon_synapses": 118,
+   "dan_synapses": {
+    "PAM": 27,
+    "PPL1": 91,
+    "PPL2": 0
+   },
+   "share_pam": 0.228814,
+   "share_ppl1": 0.771186,
+   "share_ppl2": 0.0,
+   "label": "PPL1",
+   "main_dan_types": [
+    "PPL103",
+    "PPL101"
+   ]
+  },
+  {
+   "compartment": "MBON31",
+   "mbon_count": 2,
+   "kc_mbon_synapses": 3270,
+   "kc_input_synapses": {
+    "KCg": 8,
+    "KCapbp": 3262
+   },
+   "kc_input_neuropils": {
+    "MB_VL": 2731,
+    "MB_ML": 341,
+    "CRE": 159,
+    "SMP": 39
+   },
+   "dan_mbon_synapses": 231,
+   "dan_synapses": {
+    "PAM": 4,
+    "PPL1": 227,
+    "PPL2": 0
+   },
+   "share_pam": 0.017316,
+   "share_ppl1": 0.982684,
+   "share_ppl2": 0.0,
+   "label": "PPL1",
+   "main_dan_types": [
+    "PPL103"
+   ]
+  },
+  {
+   "compartment": "MBON32",
+   "mbon_count": 2,
+   "kc_mbon_synapses": 4738,
+   "kc_input_synapses": {
+    "KCg": 4187,
+    "KCapbp": 551
+   },
+   "kc_input_neuropils": {
+    "MB_ML": 3801,
+    "MB_VL": 867,
+    "CRE": 70
+   },
+   "dan_mbon_synapses": 290,
+   "dan_synapses": {
+    "PAM": 10,
+    "PPL1": 280,
+    "PPL2": 0
+   },
+   "share_pam": 0.034483,
+   "share_ppl1": 0.965517,
+   "share_ppl2": 0.0,
+   "label": "PPL1",
+   "main_dan_types": [
+    "PPL103"
+   ]
+  },
+  {
+   "compartment": "MBON33",
+   "mbon_count": 2,
+   "kc_mbon_synapses": 588,
+   "kc_input_synapses": {
+    "KCg": 588
+   },
+   "kc_input_neuropils": {
+    "MB_ML": 391,
+    "CRE": 154,
+    "MB_VL": 22,
+    "SMP": 20,
+    "SIP": 1
+   },
+   "dan_mbon_synapses": 176,
+   "dan_synapses": {
+    "PAM": 75,
+    "PPL1": 101,
+    "PPL2": 0
+   },
+   "share_pam": 0.426136,
+   "share_ppl1": 0.573864,
+   "share_ppl2": 0.0,
+   "label": "mixed",
+   "main_dan_types": [
+    "PPL103",
+    "PAM12",
+    "PAM08"
+   ]
+  },
+  {
+   "compartment": "MBON35",
+   "mbon_count": 2,
+   "kc_mbon_synapses": 1875,
+   "kc_input_synapses": {
+    "KCg": 1875
+   },
+   "kc_input_neuropils": {
+    "MB_ML": 1536,
+    "MB_VL": 251,
+    "CRE": 73,
+    "SMP": 15
+   },
+   "dan_mbon_synapses": 307,
+   "dan_synapses": {
+    "PAM": 13,
+    "PPL1": 294,
+    "PPL2": 0
+   },
+   "share_pam": 0.042345,
+   "share_ppl1": 0.957655,
+   "share_ppl2": 0.0,
+   "label": "PPL1",
+   "main_dan_types": [
+    "PPL103"
+   ]
+  }
+ ]
+}

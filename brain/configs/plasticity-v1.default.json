@@ -1,0 +1,41 @@
+{
+  "format": "flybrain-plasticity",
+  "version": 1,
+  "rule": "kc-mbon-three-factor-v1",
+  "spec": "docs/project/tasks/0011_VIEWER-AND-LEARNING/learning-spec.md section 6 (approved defaults, owner decision 10)",
+  "plastic_set": {
+    "value": "all KC->MBON pairs of the mushroom_body domain (62,261)",
+    "source": "literature + data",
+    "justification": "KC->MBON synapses are the site of dopamine-induced plasticity (Hige et al. 2015); the pair list comes from the domain."
+  },
+  "tau_e_ms": {
+    "value": 50.0,
+    "source": "modelling assumption",
+    "justification": "Must cover one trial (drive + settle) up to the reward call; biological pairing windows are seconds long, the simulation compresses time."
+  },
+  "e_max": {
+    "value": 5.0,
+    "source": "modelling assumption",
+    "justification": "Stops a few bursting KCs from dominating an update."
+  },
+  "eta": {
+    "value": 0.05,
+    "source": "modelling assumption",
+    "justification": "Relative rate per spike-equivalent: with one reward and e of about 1-3 a pair loses 5-15 % of w0. Strong depression after pairing is reported (Hige et al. 2015) but not converted into this unit."
+  },
+  "reward_range": {
+    "value": [-1.0, 1.0],
+    "source": "modelling assumption",
+    "justification": "Normalised reward; positive = reward (PAM), negative = punishment (PPL1). Modules scale their own signals into it."
+  },
+  "weight_bounds": {
+    "value": "[0, w0]",
+    "source": "modelling assumption",
+    "justification": "Depression only in v1 (spec 6.4, decision 4): no pair rises above its structural weight or changes sign."
+  },
+  "dopamine": {
+    "value": "D_c = a_PAM(c) * max(r, 0) + a_PPL1(c) * max(-r, 0); labelled compartments use share 1/0, mixed ones their measured shares, PPL2 contributes nothing",
+    "source": "literature + modelling assumption",
+    "justification": "PAM signals reward (Liu et al. 2012), PPL1 punishment (Claridge-Chang et al. 2009); treating all PAM/PPL1 types alike is a simplification. Cluster label threshold 0.75 (spec 5)."
+  }
+}

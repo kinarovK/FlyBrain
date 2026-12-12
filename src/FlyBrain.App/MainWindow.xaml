@@ -1,0 +1,236 @@
+<Window x:Class="FlyBrain.App.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:FlyBrain.App"
+        xmlns:ex="clr-namespace:FlyBrain.Exploration;assembly=FlyBrain.Exploration"
+        Title="FlyBrain" Width="1560" Height="960" MinWidth="1180" MinHeight="720"
+        WindowStartupLocation="CenterScreen" Background="#0B1016" Foreground="#E7EDF5">
+  <Window.Resources>
+    <BooleanToVisibilityConverter x:Key="BoolToVisibility"/>
+    <local:EnumTextConverter x:Key="EnumText"/>
+    <DataTemplate x:Key="EnumItem">
+      <TextBlock Text="{Binding Converter={StaticResource EnumText}}"/>
+    </DataTemplate>
+    <Style x:Key="BrainButton" TargetType="Button">
+      <Setter Property="Padding" Value="18,8"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="Foreground" Value="White"/>
+      <Setter Property="Background" Value="#2B9CCB"/>
+      <Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="Margin" Value="12,0,0,0"/>
+    </Style>
+  </Window.Resources>
+  <DockPanel>
+    <Border DockPanel.Dock="Top" Background="#121A23" Padding="16,10">
+      <DockPanel>
+        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+          <TextBlock Text="FlyBrain" FontSize="22" FontWeight="SemiBold"/>
+          <TextBlock Margin="14,6,0,0" Foreground="#8EA1B6" Text="{Binding ActiveModuleTitle}"/>
+        </StackPanel>
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+          <CheckBox Margin="0,0,12,0" VerticalAlignment="Center" Foreground="#AAB7C5"
+                    IsChecked="{Binding EagerWholeDomain}" IsEnabled="{Binding CanChangeBrainSettings}"
+                    Content="Whole brain (139k neurons, slower start)"/>
+          <Border Background="#1A2530" CornerRadius="8" Padding="12,6">
+            <StackPanel Orientation="Horizontal">
+              <Ellipse Width="11" Height="11" Margin="0,3,8,0" Fill="{Binding BrainIndicatorColor}"/>
+              <TextBlock FontWeight="SemiBold" Text="{Binding BrainStateText}"/>
+              <TextBlock Margin="10,0,0,0" Foreground="#AAB7C5" MaxWidth="520" TextTrimming="CharacterEllipsis"
+                         Text="{Binding BrainMessage}" ToolTip="{Binding BrainMessage}"/>
+            </StackPanel>
+          </Border>
+          <Button Style="{StaticResource BrainButton}" Background="{Binding BrainButtonColor}"
+                  Command="{Binding ToggleBrainCommand}" Content="{Binding BrainButtonText}"/>
+          <ToggleButton x:Name="BrainViewToggle" Margin="8,0,0,0" Padding="10,8" IsChecked="{Binding BrainView.IsOpen}" Content="BRAIN VIEW"
+                        ToolTip="3D view of the active module's brain session; records evaluations while open"/>
+          <ToggleButton Margin="8,0,0,0" Padding="10,8" IsChecked="{Binding IsLogVisible}" Content="LOG"/>
+        </StackPanel>
+      </DockPanel>
+    </Border>
+
+    <Border DockPanel.Dock="Top" Background="#2A2412" Padding="16,8"
+            Visibility="{Binding IsSetupNeeded, Converter={StaticResource BoolToVisibility}}">
+      <DockPanel>
+        <ToggleButton DockPanel.Dock="Right" Padding="12,6" IsChecked="{Binding IsSetupPanelVisible}" Content="SETUP..."/>
+        <TextBlock VerticalAlignment="Center" Foreground="#F2C14E" Text="{Binding SetupSummary}"/>
+      </DockPanel>
+    </Border>
+
+    <Border DockPanel.Dock="Top" Background="#151E28" Padding="16,10"
+            Visibility="{Binding IsSetupPanelVisible, Converter={StaticResource BoolToVisibility}}">
+      <StackPanel>
+        <TextBlock FontWeight="SemiBold" Text="FIRST-RUN SETUP"/>
+        <ItemsControl Margin="0,6,0,6" ItemsSource="{Binding SetupChecks}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate>
+              <StackPanel Orientation="Horizontal" Margin="0,2">
+                <TextBlock Width="22" FontWeight="Bold" Foreground="#5CDB95" Text="OK">
+                  <TextBlock.Style>
+                    <Style TargetType="TextBlock">
+                      <Style.Triggers>
+                        <DataTrigger Binding="{Binding IsOk}" Value="False">
+                          <Setter Property="Text" Value="!"/>
+                          <Setter Property="Foreground" Value="#FF8E8E"/>
+                        </DataTrigger>
+                      </Style.Triggers>
+                    </Style>
+                  </TextBlock.Style>
+                </TextBlock>
+                <TextBlock Width="190" Text="{Binding Name}"/>
+                <TextBlock Foreground="#AAB7C5" Text="{Binding Detail}"/>
+              </StackPanel>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <StackPanel Orientation="Horizontal">
+          <Button Style="{StaticResource BrainButton}" Margin="0" Command="{Binding CreatePythonCommand}" Content="1. CREATE PYTHON ENVIRONMENT"/>
+          <Button Style="{StaticResource BrainButton}" Command="{Binding PrepareDataCommand}" Content="2. DOWNLOAD BRAIN DATA"/>
+          <Button Style="{StaticResource BrainButton}" Background="#3A4A5C" Command="{Binding RecheckCommand}" Content="RE-CHECK"/>
+          <Button Style="{StaticResource BrainButton}" Background="#B5523B" Command="{Binding CancelSetupCommand}" Content="CANCEL"/>
+        </StackPanel>
+      </StackPanel>
+    </Border>
+
+    <Border DockPanel.Dock="Bottom" Background="#0F151C" Height="170"
+            Visibility="{Binding IsLogVisible, Converter={StaticResource BoolToVisibility}}">
+      <ListBox ItemsSource="{Binding LogLines}" Background="Transparent" BorderThickness="0" Foreground="#AAB7C5"
+               FontFamily="Consolas" FontSize="11"/>
+    </Border>
+
+    <Border DockPanel.Dock="Left" Width="210" Background="#121A23" Padding="10">
+      <StackPanel>
+        <TextBlock Margin="6,4,0,8" Foreground="#8EA1B6" Text="MODULES"/>
+        <ListBox ItemsSource="{Binding Modules}" SelectedItem="{Binding SelectedModule}"
+                 IsEnabled="{Binding CanSwitchModules}" Background="Transparent" BorderThickness="0">
+          <ListBox.ItemTemplate>
+            <DataTemplate>
+              <StackPanel Margin="4,6">
+                <TextBlock FontSize="16" FontWeight="SemiBold" Foreground="#E7EDF5" Text="{Binding DisplayName}"/>
+                <TextBlock FontSize="11" Foreground="#8EA1B6" TextWrapping="Wrap" Text="{Binding Description}"/>
+              </StackPanel>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+      </StackPanel>
+    </Border>
+
+    <Grid>
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="*" MinWidth="480"/>
+        <ColumnDefinition x:Name="SplitterColumn" Width="0"/>
+        <ColumnDefinition x:Name="BrainViewColumn" Width="0"/>
+      </Grid.ColumnDefinitions>
+      <ContentControl Content="{Binding CurrentView}"/>
+      <GridSplitter x:Name="BrainViewSplitter" Grid.Column="1" Width="5" HorizontalAlignment="Stretch" Background="#1F2B38"
+                    ResizeBehavior="PreviousAndNext" Visibility="Collapsed" ToolTip="Drag to resize the brain view"/>
+      <DockPanel x:Name="BrainViewDock" Grid.Column="2" Visibility="Collapsed" DataContext="{Binding BrainView}" Background="#121A23">
+        <Border DockPanel.Dock="Top" Background="#151E28" Padding="10,8">
+          <!-- Capped so the 3D view keeps most of the panel height; the controls scroll when they do not fit. -->
+          <ScrollViewer MaxHeight="330" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+          <StackPanel>
+            <DockPanel>
+              <TextBlock Text="BRAIN VIEW" FontWeight="SemiBold" Foreground="#E7EDF5"/>
+              <TextBlock x:Name="BrainViewStatus" Margin="10,0,0,0" Foreground="#AAB7C5" TextTrimming="CharacterEllipsis"
+                         Text="{Binding Status}" ToolTip="{Binding Status}"/>
+            </DockPanel>
+            <TextBlock x:Name="BrainViewRun" Margin="0,4,0,0" Foreground="#8EA1B6" FontSize="11" TextWrapping="Wrap"
+                       Text="{Binding RunDescription, TargetNullValue='Recording is on while this panel is open (it slows evaluations).'}"/>
+            <TabControl x:Name="BrainViewTabs" Margin="0,6,0,0" Background="#151E28" BorderThickness="0" SelectionChanged="OnBrainViewTabChanged">
+              <TabItem Header="MODULE">
+                <WrapPanel Margin="0,6,0,0">
+                  <TextBlock Text="New runs" Foreground="#AAB7C5" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                  <ComboBox x:Name="PresentationModeBox" Width="120" ItemsSource="{Binding PresentationModes}" SelectedItem="{Binding PresentationMode}"
+                            ItemTemplate="{StaticResource EnumItem}"
+                            ToolTip="Follow latest: show the newest run and drop intermediate ones. Hold: finish playing the current run first."/>
+                  <TextBlock Text="Search" Foreground="#AAB7C5" VerticalAlignment="Center" Margin="14,0,6,0"
+                             Visibility="{Binding SupportsSearchRecording, Converter={StaticResource BoolToVisibility}}"/>
+                  <ComboBox x:Name="SearchRecordingBox" Width="140" ItemsSource="{Binding SearchRecordingModes}" SelectedItem="{Binding SearchRecording}"
+                            ItemTemplate="{StaticResource EnumItem}" ToolTip="Which search evaluations are recorded"
+                            Visibility="{Binding SupportsSearchRecording, Converter={StaticResource BoolToVisibility}}"/>
+                </WrapPanel>
+              </TabItem>
+              <TabItem x:Name="ExploreTab" Header="EXPLORE">
+                <StackPanel x:Name="ExplorePanel" DataContext="{Binding Explore}" Margin="0,6,0,0">
+                  <WrapPanel>
+                    <TextBlock Text="Preset" Foreground="#AAB7C5" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                    <ComboBox x:Name="ExplorePresetBox" Width="170" ItemsSource="{Binding Presets}" SelectedItem="{Binding SelectedPreset}" DisplayMemberPath="Name"/>
+                    <TextBlock Text="Domain" Foreground="#AAB7C5" VerticalAlignment="Center" Margin="12,0,6,0"/>
+                    <ComboBox x:Name="ExploreDomainBox" Width="120" ItemsSource="{Binding Domains}" SelectedItem="{Binding Domain}"/>
+                    <Button x:Name="ExploreRunButton" Margin="10,0,0,0" Padding="14,3" Content="RUN" FontWeight="SemiBold" Command="{Binding RunCommand}"/>
+                    <Button Margin="6,0,0,0" Padding="10,3" Content="CANCEL" Command="{Binding CancelCommand}"/>
+                  </WrapPanel>
+                  <TextBlock Margin="0,4,0,0" Foreground="#8EA1B6" FontSize="11" TextWrapping="Wrap" Text="{Binding PresetDescription}"/>
+                  <WrapPanel Margin="0,4,0,0" Visibility="{Binding IsSingleRoot, Converter={StaticResource BoolToVisibility}}">
+                    <TextBlock Text="Root id" Foreground="#AAB7C5" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                    <TextBox x:Name="ExploreRootBox" Width="160" Text="{Binding RootIdText, UpdateSourceTrigger=PropertyChanged}"/>
+                    <Button Margin="6,0,0,0" Padding="8,2" Content="Use clicked neuron" Command="{Binding UseClickedRootCommand}"/>
+                  </WrapPanel>
+                  <WrapPanel Margin="0,4,0,0" Visibility="{Binding IsTopoToken, Converter={StaticResource BoolToVisibility}}">
+                    <TextBlock Text="Topo token" Foreground="#AAB7C5" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                    <ComboBox Width="110" ItemsSource="{Binding Tokens}" SelectedItem="{Binding Token}"/>
+                  </WrapPanel>
+                  <WrapPanel Margin="0,4,0,0" Visibility="{Binding IsCellType, Converter={StaticResource BoolToVisibility}}">
+                    <TextBlock Text="Cell type" Foreground="#AAB7C5" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                    <TextBox Width="140" Text="{Binding CellType, UpdateSourceTrigger=PropertyChanged}"/>
+                  </WrapPanel>
+                  <WrapPanel Margin="0,4,0,0" Visibility="{Binding IsGlomerulusChannel, Converter={StaticResource BoolToVisibility}}">
+                    <TextBlock Text="Glomerulus" Foreground="#AAB7C5" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                    <TextBox x:Name="ExploreGlomerulusBox" Width="80" Text="{Binding Glomerulus, UpdateSourceTrigger=PropertyChanged}"/>
+                    <TextBlock Text="(54 channels: DP1m, DM1, DC1, VM5d, DM2, DA1, ...)" Foreground="#8EA1B6" FontSize="11" VerticalAlignment="Center" Margin="6,0,0,0"/>
+                  </WrapPanel>
+                  <WrapPanel Margin="0,4,0,0" Visibility="{Binding IsCalibratedOdour, Converter={StaticResource BoolToVisibility}}">
+                    <TextBlock Text="Odour" Foreground="#AAB7C5" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                    <TextBox x:Name="ExploreOdourBox" Width="80" Text="{Binding Odour, UpdateSourceTrigger=PropertyChanged}"/>
+                    <TextBlock Text="(rank 1-N or id, e.g. odour-07; runs with the calibrated amplitude and steps)" Foreground="#8EA1B6" FontSize="11" VerticalAlignment="Center" Margin="6,0,0,0"/>
+                  </WrapPanel>
+                  <WrapPanel Margin="0,4,0,0">
+                    <TextBlock Text="mV/ms" Foreground="#AAB7C5" VerticalAlignment="Center" Margin="0,0,4,0"/>
+                    <TextBox Width="48" Text="{Binding Amplitude, UpdateSourceTrigger=PropertyChanged}"/>
+                    <TextBlock Text="pulse" Foreground="#AAB7C5" VerticalAlignment="Center" Margin="8,0,4,0"/>
+                    <TextBox Width="40" Text="{Binding PulseSteps, UpdateSourceTrigger=PropertyChanged}"/>
+                    <TextBlock Text="× reps" Foreground="#AAB7C5" VerticalAlignment="Center" Margin="8,0,4,0"/>
+                    <TextBox Width="32" Text="{Binding Repetitions, UpdateSourceTrigger=PropertyChanged}"/>
+                    <TextBlock Text="gap" Foreground="#AAB7C5" VerticalAlignment="Center" Margin="8,0,4,0"/>
+                    <TextBox Width="40" Text="{Binding GapSteps, UpdateSourceTrigger=PropertyChanged}"/>
+                    <TextBlock Text="settle" Foreground="#AAB7C5" VerticalAlignment="Center" Margin="8,0,4,0"/>
+                    <TextBox Width="40" Text="{Binding SettleSteps, UpdateSourceTrigger=PropertyChanged}"/>
+                    <TextBlock Text="steps" Foreground="#AAB7C5" VerticalAlignment="Center" Margin="4,0,0,0"/>
+                  </WrapPanel>
+                  <TextBlock Margin="0,4,0,0" Foreground="#F2C14E" FontSize="11" TextWrapping="Wrap"
+                             Visibility="{Binding IsWholeDomain, Converter={StaticResource BoolToVisibility}}"
+                             Text="{x:Static ex:ExploreViewModel.WholeDomainWarning}"/>
+                  <TextBlock Margin="0,4,0,0" Foreground="#9FD8A6" FontSize="11" TextWrapping="Wrap"
+                             Visibility="{Binding IsMushroomBodyDomain, Converter={StaticResource BoolToVisibility}}"
+                             Text="{x:Static ex:ExploreViewModel.MushroomBodyNote}"/>
+                  <TextBlock x:Name="ExploreValidation" Margin="0,4,0,0" Foreground="#FF8E8E" FontSize="11" TextWrapping="Wrap" Text="{Binding Validation}"/>
+                  <TextBlock x:Name="ExploreStatus" Margin="0,4,0,0" Foreground="#E7EDF5" FontSize="11" TextWrapping="Wrap" Text="{Binding Status}"/>
+                  <ListView x:Name="HopTable" Margin="0,4,0,0" MaxHeight="120" ItemsSource="{Binding HopTable}" Background="#121A23" Foreground="#E7EDF5" BorderThickness="0" FontSize="11">
+                    <ListView.View>
+                      <GridView>
+                        <GridViewColumn Header="hop" Width="38" DisplayMemberBinding="{Binding Hop}"/>
+                        <GridViewColumn Header="domain" Width="58" DisplayMemberBinding="{Binding DomainRoots}"/>
+                        <GridViewColumn Header="recorded" Width="62" DisplayMemberBinding="{Binding RecordedRoots}"/>
+                        <GridViewColumn Header="spiking" Width="56" DisplayMemberBinding="{Binding SpikingRoots}"/>
+                        <GridViewColumn Header="spikes" Width="52" DisplayMemberBinding="{Binding Spikes}"/>
+                        <GridViewColumn Header="first spike" Width="70" DisplayMemberBinding="{Binding FirstSpikeStep}"/>
+                        <GridViewColumn Header="max |Δ| mV" Width="76" DisplayMemberBinding="{Binding MaxAbsDeltaMillivolts, StringFormat={}{0:0.000}}"/>
+                      </GridView>
+                    </ListView.View>
+                  </ListView>
+                </StackPanel>
+              </TabItem>
+            </TabControl>
+            <WrapPanel Margin="0,6,0,0">
+              <Button x:Name="SnapshotButton" Padding="10,3" Content="PNG SNAPSHOT" Click="OnSnapshot" ToolTip="Save the 3D view as PNG in the export folder"/>
+              <Button x:Name="ExportJsonButton" Margin="6,0,0,0" Padding="10,3" Content="EXPORT RUN (JSON)" Click="OnExportJson" ToolTip="Save the shown run (frames, labels, roles, provenance) as JSON"/>
+              <Button Margin="6,0,0,0" Padding="10,3" Content="FOLDER..." Click="OnChooseExportFolder" ToolTip="{Binding ExportFolder}"/>
+              <TextBlock x:Name="ExportStatusText" Margin="8,0,0,0" Foreground="#8EA1B6" FontSize="11" VerticalAlignment="Center" Text="{Binding ExportStatus}"/>
+            </WrapPanel>
+          </StackPanel>
+          </ScrollViewer>
+        </Border>
+        <ContentControl x:Name="BrainViewHost"/>
+      </DockPanel>
+    </Grid>
+  </DockPanel>
+</Window>

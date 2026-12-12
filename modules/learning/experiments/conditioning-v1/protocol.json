@@ -1,0 +1,421 @@
+{
+  "format": "flybrain-conditioning-protocol",
+  "version": 1,
+  "id": "conditioning-v1",
+  "status": "pre-registered before the first real run; protocol, metric and pass criteria must not change afterwards",
+  "spec": "docs/project/tasks/0011_VIEWER-AND-LEARNING/learning-spec.md section 9.2; owner decisions 6, 9, 10, 14, 15",
+  "generator": "scripts/conditioning_protocol.py",
+  "inputs": {
+    "calibration": {
+      "path": "modules/learning/config/mb-calibration-v1.json",
+      "sha256": "72864f63a6c0effd44a73d7cd7aae9aa08256378818c1c2f95b4dd108b62201f",
+      "domain_fingerprint": "81cf403271ce843ce7aed3a2d52e0578843ca3f901fe921e171677e5c4c1a234"
+    },
+    "readout_config": {
+      "path": "modules/learning/config/learning-client-v1.json",
+      "sha256": "0d12c7d7fbac39377e3dca31c6a79cf9aef122e1f66c26cc1f815359f9067c58"
+    },
+    "plasticity_config": {
+      "path": "brain/configs/plasticity-v1.default.json",
+      "sha256": "06414c414151344cf00fa4804443a3665eb0e68b8bd804646686724be56b9004",
+      "rule": "kc-mbon-three-factor-v1"
+    }
+  },
+  "readout": {
+    "mixed_compartments": "unused",
+    "spike_weight_mV": 1.0,
+    "groups": "avoid = MBONs of PAM-labelled compartments, approach = MBONs of PPL1-labelled compartments, mixed unused (decisions 6 and 15)",
+    "valence": "V = score(approach) - score(avoid); MBON response = membrane change since the trial start + spike_weight x spikes; group score = mean over the group"
+  },
+  "trial": {
+    "steps": [
+      "reset (weights kept; membrane, current, refractory and eligibility cleared)",
+      "drive every PN root of the odour at its calibrated amplitude for drive_steps",
+      "settle without input for settle_steps",
+      "one readout of all 96 MBONs; V over the trial (drive + settle)",
+      "reward call if the condition gives one"
+    ],
+    "drive_steps": 800,
+    "settle_steps": 500,
+    "amplitude_mV_per_ms": 40.0
+  },
+  "phases": {
+    "pre_test": [
+      "A",
+      "B"
+    ],
+    "training": {
+      "trials": 20,
+      "a_trials": 10,
+      "b_trials": 10,
+      "order": "seeded, per seed below"
+    },
+    "post_test": [
+      "A",
+      "B"
+    ],
+    "test_rewards": "none (no reward call in pre-test and post-test)"
+  },
+  "selection_rule": {
+    "rng": "numpy.random.default_rng(seed), calls in this order: choice(16, size=2, replace=False) -> (A, B); permutation of 10 'A' + 10 'B' -> training order; sort(choice(20, size=10, replace=False)) -> shuffled-reward trials; integers(1, 2**31 - 1) -> perturbation seed",
+    "odours": "the 16 calibrated odours of the calibration file in rank order (all 16, including the Trader's spare; decision 14)",
+    "low_overlap": "every pair of the 16 calibrated odours meets the calibration overlap limits (KC Jaccard max 0.40, mean <= 0.20; spec 9.1), so the spec draws A and B without a further filter; the pair's KC Jaccard is recorded per seed"
+  },
+  "conditions": [
+    {
+      "id": "learning",
+      "session": "plastic",
+      "training_rewards": "r = +1 after every A trial, r = 0 after every B trial"
+    },
+    {
+      "id": "shuffled_reward",
+      "session": "plastic",
+      "training_rewards": "r = +1 after the 10 training trials listed in shuffled_rewarded_trials (A or B), r = 0 after the others"
+    },
+    {
+      "id": "zero_reward",
+      "session": "plastic",
+      "training_rewards": "r = 0 after every training trial"
+    },
+    {
+      "id": "plasticity_off",
+      "session": "frozen (plasticity off)",
+      "training_rewards": "none (a frozen session has no reward call)"
+    },
+    {
+      "id": "random_perturbation",
+      "session": "plastic",
+      "training_rewards": "no training trials",
+      "perturbation": "after the pre-test, import weights in which random KC->MBON pairs are depressed until sum(w0 - w) equals the learning run's sum(w0 - w) for the same seed, then the post-test. Generator: SplitMix64(perturbation_seed). Pairs: every pair with w0 > 0 in a Fisher-Yates order. Fractions: the learning run's per-pair depressions 1 - w/w0 (pairs with w < w0), in a Fisher-Yates order from the same generator. Walk the pairs in order; pair k is depressed by fraction[k mod n] x w0 until the running sum reaches the target; the last pair takes the remainder. Weights stay within [0, w0] (float32)."
+    }
+  ],
+  "metric": {
+    "name": "discrimination index",
+    "formula": "DI = [V_post(A) - V_pre(A)] - [V_post(B) - V_pre(B)]",
+    "units": "score units (mV-equivalent)",
+    "normalised": "DI / (|V_pre(A)| + |V_pre(B)| + 1e-9), reported only",
+    "also_reported": "post - pre changes of score(approach) and score(avoid) for A and B per condition (decision 15: reported, not corrected)"
+  },
+  "statistics": {
+    "test": "scipy.stats.wilcoxon(DI_learning - DI_control, alternative='greater', method='exact', zero_method='wilcox'), paired by seed, one test per control",
+    "controls": [
+      "shuffled_reward",
+      "zero_reward",
+      "plasticity_off",
+      "random_perturbation"
+    ],
+    "correction": "Holm over the 4 controls",
+    "alpha": 0.01
+  },
+  "pass_criteria": [
+    {
+      "id": "holm",
+      "rule": "Holm-adjusted p < 0.01 for all four controls"
+    },
+    {
+      "id": "median",
+      "rule": "median DI_learning > 0"
+    },
+    {
+      "id": "seeds_positive",
+      "rule": "at least 10 of 12 seeds have DI_learning > 0"
+    },
+    {
+      "id": "sanity",
+      "rule": "zero_reward and plasticity_off leave the weights bit-identical and their DI is exactly 0 (spec 9.2 criterion 3)"
+    }
+  ],
+  "result_rule": "all criteria met = PASS; anything else = FAIL, reported as a negative result (spec 9.2, section 10)",
+  "execution": {
+    "runner": "dotnet run --project src/Learning.Experiments -- conditioning --protocol modules/learning/experiments/conditioning-v1/protocol.json",
+    "sessions": "one brain session at a time, a new session per seed and condition; max_plastic_sessions unchanged (decision 15)",
+    "raw_runs": "data/learning/conditioning/<id>-s<seed, 2 digits>-<condition>/ (metadata.json, weights.json, trials.jsonl, conditioning.json; git-ignored)",
+    "analysis": "python scripts/analyze_conditioning.py -> summary.json and results.md next to this file",
+    "runs_once": "the full protocol runs once; a failure is reported, not rerun with changed parameters"
+  },
+  "condition_order": [
+    "learning",
+    "shuffled_reward",
+    "zero_reward",
+    "plasticity_off",
+    "random_perturbation"
+  ],
+  "seeds": [
+    {
+      "seed": 1,
+      "odour_a": "odour-13",
+      "odour_b": "odour-14",
+      "kc_jaccard": 0.18239,
+      "training_order": "ABABABBBBABAAAAAABBB",
+      "shuffled_rewarded_trials": [
+        1,
+        2,
+        3,
+        6,
+        7,
+        8,
+        13,
+        15,
+        17,
+        18
+      ],
+      "perturbation_seed": 251122471
+    },
+    {
+      "seed": 2,
+      "odour_a": "odour-08",
+      "odour_b": "odour-18",
+      "kc_jaccard": 0.124402,
+      "training_order": "ABBBBAAABBABBBABAAAA",
+      "shuffled_rewarded_trials": [
+        0,
+        2,
+        3,
+        6,
+        7,
+        10,
+        12,
+        13,
+        14,
+        17
+      ],
+      "perturbation_seed": 683214622
+    },
+    {
+      "seed": 3,
+      "odour_a": "odour-03",
+      "odour_b": "odour-18",
+      "kc_jaccard": 0.02193,
+      "training_order": "BAABABBBBAABABBABAAA",
+      "shuffled_rewarded_trials": [
+        2,
+        4,
+        5,
+        6,
+        7,
+        11,
+        12,
+        14,
+        15,
+        16
+      ],
+      "perturbation_seed": 2026975029
+    },
+    {
+      "seed": 4,
+      "odour_a": "odour-16",
+      "odour_b": "odour-23",
+      "kc_jaccard": 0.066879,
+      "training_order": "ABABAABABABABABBBAAB",
+      "shuffled_rewarded_trials": [
+        5,
+        8,
+        10,
+        11,
+        12,
+        13,
+        15,
+        16,
+        17,
+        19
+      ],
+      "perturbation_seed": 193779912
+    },
+    {
+      "seed": 5,
+      "odour_a": "odour-18",
+      "odour_b": "odour-16",
+      "kc_jaccard": 0.053968,
+      "training_order": "BABAAAAABBBBAABBBBAA",
+      "shuffled_rewarded_trials": [
+        1,
+        5,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        15,
+        17
+      ],
+      "perturbation_seed": 802958358
+    },
+    {
+      "seed": 6,
+      "odour_a": "odour-11",
+      "odour_b": "odour-14",
+      "kc_jaccard": 0.058252,
+      "training_order": "ABBAABBAABBABABAABBA",
+      "shuffled_rewarded_trials": [
+        0,
+        2,
+        3,
+        4,
+        7,
+        10,
+        11,
+        12,
+        13,
+        19
+      ],
+      "perturbation_seed": 1234398096
+    },
+    {
+      "seed": 7,
+      "odour_a": "odour-22",
+      "odour_b": "odour-16",
+      "kc_jaccard": 0.113346,
+      "training_order": "ABBABBBBBABAAAAAABBA",
+      "shuffled_rewarded_trials": [
+        5,
+        6,
+        7,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18
+      ],
+      "perturbation_seed": 94364744
+    },
+    {
+      "seed": 8,
+      "odour_a": "odour-09",
+      "odour_b": "odour-16",
+      "kc_jaccard": 0.180328,
+      "training_order": "ABBBBBABBAAAAABBBAAA",
+      "shuffled_rewarded_trials": [
+        0,
+        2,
+        4,
+        6,
+        8,
+        11,
+        12,
+        13,
+        17,
+        19
+      ],
+      "perturbation_seed": 797547785
+    },
+    {
+      "seed": 9,
+      "odour_a": "odour-11",
+      "odour_b": "odour-19",
+      "kc_jaccard": 0.044898,
+      "training_order": "ABABBAABBBABAABBAABA",
+      "shuffled_rewarded_trials": [
+        3,
+        4,
+        5,
+        9,
+        11,
+        12,
+        14,
+        16,
+        18,
+        19
+      ],
+      "perturbation_seed": 1895932925
+    },
+    {
+      "seed": 10,
+      "odour_a": "odour-23",
+      "odour_b": "odour-17",
+      "kc_jaccard": 0.049002,
+      "training_order": "AABABBBAAABBBBAAABBA",
+      "shuffled_rewarded_trials": [
+        1,
+        2,
+        5,
+        7,
+        9,
+        11,
+        12,
+        15,
+        16,
+        18
+      ],
+      "perturbation_seed": 503226517
+    },
+    {
+      "seed": 11,
+      "odour_a": "odour-04",
+      "odour_b": "odour-23",
+      "kc_jaccard": 0.087413,
+      "training_order": "BBAAABBAAAABAABABBBB",
+      "shuffled_rewarded_trials": [
+        2,
+        3,
+        5,
+        6,
+        9,
+        12,
+        13,
+        15,
+        17,
+        19
+      ],
+      "perturbation_seed": 1862584618
+    },
+    {
+      "seed": 12,
+      "odour_a": "odour-15",
+      "odour_b": "odour-08",
+      "kc_jaccard": 0.037879,
+      "training_order": "ABAABBABAAABAABBBBAB",
+      "shuffled_rewarded_trials": [
+        3,
+        4,
+        5,
+        6,
+        7,
+        12,
+        14,
+        16,
+        17,
+        19
+      ],
+      "perturbation_seed": 1890322479
+    }
+  ],
+  "smoke_test": {
+    "note": "Gate smoke test of the runner on pilot seeds (spec 9.2: pilot runs use seeds 1001+); not the official result",
+    "conditions": [
+      "learning",
+      "zero_reward"
+    ],
+    "training_trials": 6,
+    "seeds": [
+      {
+        "seed": 1001,
+        "odour_a": "odour-19",
+        "odour_b": "odour-15",
+        "kc_jaccard": 0.065744,
+        "training_order": "ABBAAB",
+        "shuffled_rewarded_trials": [
+          0,
+          2,
+          4
+        ],
+        "perturbation_seed": 1353131592
+      },
+      {
+        "seed": 1002,
+        "odour_a": "odour-15",
+        "odour_b": "odour-11",
+        "kc_jaccard": 0.060606,
+        "training_order": "AAABBB",
+        "shuffled_rewarded_trials": [
+          0,
+          1,
+          3
+        ],
+        "perturbation_seed": 402048456
+      }
+    ]
+  }
+}

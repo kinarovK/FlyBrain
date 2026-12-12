@@ -126,7 +126,16 @@ public sealed record WeightPerturbation(float[] Weights, double TargetSumAbsDw, 
             var delta = Math.Min(order[k % order.Length] * w0[j], target - sum);
             weights[j] = Math.Max(0f, (float)(w0[j] - delta));
             sum += (double)w0[j] - weights[j];
-            depressed++;
+        }
+
+        // Count the pairs that actually changed. Near the end the remainder can round to no change in float32 and
+        // the walk continues without changing anything (L5 official run, seeds 6 and 10); the weights are unaffected.
+        for (var i = 0; i < w0.Length; i++)
+        {
+            if (weights[i] < w0[i])
+            {
+                depressed++;
+            }
         }
 
         var realized = 0.0;

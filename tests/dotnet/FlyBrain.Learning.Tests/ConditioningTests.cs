@@ -143,6 +143,7 @@ public sealed class ConditioningTests : IDisposable
         Assert.True(perturbation.TargetSumAbsDw > 10);
         Assert.Equal(perturbation.TargetSumAbsDw, perturbation.RealizedSumAbsDw, perturbation.TargetSumAbsDw * 1e-5);
         Assert.InRange(perturbation.PairsDepressed, 200, 400); // same fraction distribution, random pairs
+        Assert.Equal(Enumerable.Range(0, w0.Length).Count(i => perturbation.Weights[i] < w0[i]), perturbation.PairsDepressed); // changed pairs, not walk steps
         Assert.All(Enumerable.Range(0, w0.Length), i => Assert.InRange(perturbation.Weights[i], 0f, w0[i]));
         var changed = Enumerable.Range(0, w0.Length).Where(i => perturbation.Weights[i] < w0[i]).ToArray();
         Assert.True(changed.Count(i => i % 7 == 0 && i < 2100) < changed.Length / 2); // not the learned pairs

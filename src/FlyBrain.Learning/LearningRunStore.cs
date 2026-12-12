@@ -65,6 +65,28 @@ public sealed record LearningTrialRecord
     /// <summary>Weights checksum after this trial's reward call (null without one).</summary>
     [JsonPropertyName("weights_sha256")] public string? WeightsSha256 { get; init; }
     [JsonPropertyName("utc")] public required DateTimeOffset Utc { get; init; }
+
+    /// <summary>The record of <paramref name="trial"/> and the reward applied after it (if any).</summary>
+    public static LearningTrialRecord Create(int index, LearningTrialResult trial, string? phase = null, BrainRewardResult? reward = null)
+    {
+        ArgumentNullException.ThrowIfNull(trial);
+        return new LearningTrialRecord
+        {
+            TrialIndex = index,
+            OdourId = trial.OdourId,
+            Phase = phase,
+            Approach = trial.Response.Approach,
+            Avoid = trial.Response.Avoid,
+            Valence = trial.Response.Valence,
+            ApproachSpikes = trial.Response.ApproachSpikes,
+            AvoidSpikes = trial.Response.AvoidSpikes,
+            Compartments = new SortedDictionary<string, double>(trial.Response.Compartments.ToDictionary(c => c.Compartment, c => c.Score), StringComparer.Ordinal),
+            Reward = reward?.Value,
+            PairsChanged = reward?.PairsChanged,
+            WeightsSha256 = reward?.WeightsSha256,
+            Utc = DateTimeOffset.UtcNow,
+        };
+    }
 }
 
 /// <summary>
@@ -171,16 +193,24 @@ public sealed class LearningRunStore
         if (metadata.MixedCompartments != MixedName(session.Readout.Options.MixedCompartments)) fields.Add("mixed_compartments");
         if (protocol is not null && metadata.Protocol != protocol) fields.Add("protocol");
         if (seed is not null && metadata.Seed != seed) fields.Add("seed");
-        var weights = JsonSerializer.Deserialize<PlasticWeights>(await File.ReadAllBytesAsync(Path.Combine(directory, WeightsFile), cancellationToken))
-            ?? throw new InvalidDataException("Empty weights.json.");
-        if (!weights.ChecksumMatches() || weights.WeightsSha256 != metadata.WeightsSha256) fields.Add("weights_sha256");
-        fields.AddRange(LearningIdentity.From(weights).Differences(metadata.Identity).Select(field => "weights." + field));
+        PlasticWeights? weights = null;
+        if (session.IsPlastic && !metadata.Identity.IsFrozen)
+        {
+            weights = JsonSerializer.Deserialize<PlasticWeights>(await File.ReadAllBytesAsync(Path.Combine(directory, WeightsFile), cancellationToken))
+                ?? throw new InvalidDataException("Empty weights.json.");
+            if (!weights.ChecksumMatches() || weights.WeightsSha256 != metadata.WeightsSha256) fields.Add("weights_sha256");
+            fields.AddRange(LearningIdentity.From(weights).Differences(metadata.Identity).Select(field => "weights." + field));
+        }
+
         if (fields.Count > 0)
         {
             throw new LearningFingerprintMismatchException($"Learning run {module}/{runId} cannot be resumed here: {string.Join(", ", fields.Distinct())} differ.", fields.Distinct().ToArray());
         }
 
-        await session.RestoreAsync(weights, cancellationToken);
+        if (weights is not null)
+        {
+            await session.RestoreAsync(weights, cancellationToken);
+        }
         var trials = ReadTrials(Path.Combine(directory, TrialsFile));
         if (trials.Count > metadata.TrialCount)
         {
@@ -194,6 +224,29 @@ public sealed class LearningRunStore
         }
 
         return new LearningRun(directory, metadata, trials);
+    }
+
+    /// <summary>Reads a run without a session: its metadata and the trials up to the last checkpoint.</summary>
+    public async Task<(LearningRunMetadata Metadata, IReadOnlyList<LearningTrialRecord> Trials)> ReadAsync(string module, string runId, CancellationToken cancellationToken = default)
+    {
+        var directory = RunDirectory(module, runId);
+        var metadata = JsonSerializer.Deserialize<LearningRunMetadata>(await File.ReadAllBytesAsync(Path.Combine(directory, MetadataFile), cancellationToken), Json)
+            ?? throw new InvalidDataException("Empty metadata.json.");
+        return (metadata, ReadTrials(Path.Combine(directory, TrialsFile)).Take(metadata.TrialCount).ToArray());
+    }
+
+    /// <summary>The checkpointed weights of a run (checksum and metadata checked).</summary>
+    public async Task<PlasticWeights> ReadWeightsAsync(string module, string runId, CancellationToken cancellationToken = default)
+    {
+        var (metadata, _) = await ReadAsync(module, runId, cancellationToken);
+        var weights = JsonSerializer.Deserialize<PlasticWeights>(await File.ReadAllBytesAsync(Path.Combine(RunDirectory(module, runId), WeightsFile), cancellationToken))
+            ?? throw new InvalidDataException("Empty weights.json.");
+        if (!weights.ChecksumMatches() || weights.WeightsSha256 != metadata.WeightsSha256)
+        {
+            throw new InvalidDataException($"weights.json of {module}/{runId} does not match its checksum or metadata.json.");
+        }
+
+        return weights;
     }
 
     internal static List<LearningTrialRecord> ReadTrials(string path) =>
@@ -235,22 +288,7 @@ public sealed class LearningRun
     public async Task<LearningTrialRecord> RecordTrialAsync(LearningTrialResult trial, string? phase = null, BrainRewardResult? reward = null, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(trial);
-        var record = new LearningTrialRecord
-        {
-            TrialIndex = _trials.Count,
-            OdourId = trial.OdourId,
-            Phase = phase,
-            Approach = trial.Response.Approach,
-            Avoid = trial.Response.Avoid,
-            Valence = trial.Response.Valence,
-            ApproachSpikes = trial.Response.ApproachSpikes,
-            AvoidSpikes = trial.Response.AvoidSpikes,
-            Compartments = new SortedDictionary<string, double>(trial.Response.Compartments.ToDictionary(c => c.Compartment, c => c.Score), StringComparer.Ordinal),
-            Reward = reward?.Value,
-            PairsChanged = reward?.PairsChanged,
-            WeightsSha256 = reward?.WeightsSha256,
-            Utc = DateTimeOffset.UtcNow,
-        };
+        var record = LearningTrialRecord.Create(_trials.Count, trial, phase, reward);
         await File.AppendAllTextAsync(Path.Combine(Directory, LearningRunStore.TrialsFile), JsonSerializer.Serialize(record, LearningRunStore.JsonLine) + "\n", new UTF8Encoding(false), cancellationToken);
         _trials.Add(record);
         return record;
@@ -266,16 +304,25 @@ public sealed class LearningRun
             throw new LearningFingerprintMismatchException($"The session does not belong to this run ({string.Join(", ", differences)}).", differences);
         }
 
-        var weights = await session.SnapshotAsync(cancellationToken);
-        await WriteAtomicAsync(Path.Combine(Directory, LearningRunStore.WeightsFile), JsonSerializer.SerializeToUtf8Bytes(weights, LearningRunStore.Json), cancellationToken);
-        Metadata = Metadata with
+        if (session.IsPlastic)
         {
-            TrialCount = _trials.Count,
-            RewardCount = weights.RewardCount,
-            ServiceTrialCount = weights.TrialCount,
-            WeightsSha256 = weights.WeightsSha256,
-            UpdatedUtc = DateTimeOffset.UtcNow,
-        };
+            var weights = await session.SnapshotAsync(cancellationToken);
+            await WriteAtomicAsync(Path.Combine(Directory, LearningRunStore.WeightsFile), JsonSerializer.SerializeToUtf8Bytes(weights, LearningRunStore.Json), cancellationToken);
+            Metadata = Metadata with
+            {
+                TrialCount = _trials.Count,
+                RewardCount = weights.RewardCount,
+                ServiceTrialCount = weights.TrialCount,
+                WeightsSha256 = weights.WeightsSha256,
+                UpdatedUtc = DateTimeOffset.UtcNow,
+            };
+        }
+        else
+        {
+            // A frozen session has no plastic weights: no weights.json, an empty checksum.
+            Metadata = Metadata with { TrialCount = _trials.Count, RewardCount = 0, ServiceTrialCount = session.ServiceTrialCount, WeightsSha256 = string.Empty, UpdatedUtc = DateTimeOffset.UtcNow };
+        }
+
         await WriteAtomicAsync(Path.Combine(Directory, LearningRunStore.MetadataFile), JsonSerializer.SerializeToUtf8Bytes(Metadata, LearningRunStore.Json), cancellationToken);
         return Metadata;
     }

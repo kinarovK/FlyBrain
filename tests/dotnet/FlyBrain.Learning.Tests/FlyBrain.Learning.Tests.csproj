@@ -17,6 +17,8 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\..\src\FlyBrain.Learning\FlyBrain.Learning.csproj" />
+    <ProjectReference Include="..\..\..\src\Learning.Experiments\Learning.Experiments.csproj" />
     <ProjectReference Include="..\FlyBrain.TestSupport\FlyBrain.TestSupport.csproj" />
+    <Using Include="FlyBrain.TestSupport" />
   </ItemGroup>
 </Project>

@@ -536,21 +536,19 @@ This is the same definition as the Trader pool score (`PoolOverlay`, V4), with
 | `approach` | MBONs of the PPL1-labelled compartments (53) |
 | unused | Mixed compartments (4 MBONs) |
 
-**L4 implementation (2026-12-11):**
-- The owner's L4 instruction reads: "mixed compartments per their measured
-  shares as documented in the spec".
-- The .NET client therefore uses measured shares by default
+**Client setting (decision 15, 2026-12-11):**
+- The default is the table above: mixed compartments are unused
   (`modules/learning/config/learning-client-v1.json`,
-  `mixed_compartments: measured_shares`):
+  `mixed_compartments: unused`). L5 and later use this default.
+- L4 had used measured shares by default, following an L4 instruction that
+  decision 15 calls a mistake. The L4 numbers in section 9.6 were measured
+  that way.
+- `measured_shares` stays as a documented, non-default option:
   - a mixed compartment's MBONs count towards `avoid` with weight `share_pam`
     and towards `approach` with weight `share_ppl1`;
   - MBON22 counts 0.38 avoid and 0 approach; MBON33 counts 0.43 avoid and
     0.57 approach;
   - a group score is then the weighted mean.
-- The table above (mixed unused) remains available as
-  `mixed_compartments: unused`.
-- Which variant L5 uses must be fixed before L5 runs. This is an open point
-  for the owner (section 9.6).
 
 **Approach value:** `V = score(approach) − score(avoid)`.
 
@@ -727,6 +725,85 @@ is also reported.
 3. Zero-reward and plasticity-off runs leave the weights bit-identical (sanity check; their DI must then be exactly 0).
 
 Anything else is a **fail**, reported as a negative result.
+
+**Pre-registration (2026-12-12).**
+- File: `modules/learning/experiments/conditioning-v1/protocol.json`,
+  written by `scripts/conditioning_protocol.py`.
+- Committed in `d5d8774e60eece83012cc64ce3a7773af9a17cd9`, before any real L5 run.
+- SHA-256 of the file: `65d748d9cd96b3bbd7b4e50fac8232a538df2600d83b4d393ac4d6375fd0dfd4`.
+- From this commit on, the protocol, the metric and the pass criteria do not
+  change. Every run stores the SHA-256, and the analysis refuses runs made
+  with another protocol.
+
+The file makes these points of this section concrete:
+- **Seeded draws.** Each seed's draws are written into the file: the pair
+  (A, B), the training order, the 10 shuffled-reward trials and the
+  perturbation seed. They come from one `numpy.random.default_rng(seed)`, in a
+  fixed call order. The .NET runner reads them from the file, and a test
+  regenerates them.
+- **Odour pairs.** There is no overlap filter beyond the calibration: every
+  pair of the 16 odours already meets max Jaccard ≤ 0.40. Each seed's Jaccard
+  is recorded (0.022–0.182).
+- **Learning condition.** After each B trial there is a reward call with
+  r = 0. L3 proves this is the same as no call: weights, traces and state stay
+  bit-identical.
+- **Plasticity off.** A frozen session (plasticity not enabled), so no reward
+  call is possible.
+- **Random perturbation.**
+  - Generator: SplitMix64(perturbation seed), with a Fisher–Yates order over
+    all pairs with w0 > 0, and another over the learning run's per-pair
+    depression fractions.
+  - Pairs are depressed in that order until Σ(w0 − w) equals the learning
+    run's total.
+  - It is applied by weight import after the pre-test. This condition has no
+    training trials.
+- **Readout.** Mixed compartments are unused (decision 15).
+- **Smoke test.** The gate smoke test uses pilot seeds 1001–1002 with 6
+  training trials, learning and zero reward only. It is not part of the
+  result.
+
+**Outcome (official run, 2026-12-12): PASS.**
+
+The full pre-registered protocol ran once:
+- 12 seeds × 5 conditions, 60 runs, one session at a time;
+- 66.6 min of run steps, about 3.3 s per trial.
+- This machine was about 3× slower than in L4, so the run took longer than
+  the 30–40 min estimate.
+
+The files are `modules/learning/experiments/conditioning-v1/summary.json`
+and `results.md`. Raw runs stay local in `data/learning/conditioning/`.
+
+| Criterion | Value | Met |
+|---|---|---|
+| Holm-adjusted p < 0.01 for all four controls | 0.000977 for each control (raw exact p 1/4096: all 12 paired differences positive) | yes |
+| Median DI_learning > 0 | +1.642 | yes |
+| ≥ 10 of 12 seeds with DI_learning > 0 | 12 of 12 (range +0.678 to +2.385) | yes |
+| Zero reward and plasticity off: weights bit-identical, DI exactly 0 | all 12 seeds | yes |
+
+**Other conditions (median DI):**
+- shuffled reward −0.022 (6 of 12 seeds > 0);
+- random perturbation +0.039 (6 of 12 seeds > 0);
+- zero reward and plasticity off 0.
+
+**Approach and avoid group changes** (median post − pre, learning
+condition). Decision 15: these are reported, not corrected.
+- A: avoid −3.463, approach −1.605. The approach group falls as well,
+  through the network, because PPL1 weights do not change. V(A) rises
+  because the avoid group falls about twice as much.
+- B: approach −0.175, avoid −0.328.
+- Shuffled reward lowers both groups for both odours, because rewards fall on
+  A and B trials alike.
+
+**Reporting note.** For seeds 6 and 10, `pairs_depressed` in the
+perturbation records reads 62,261, a counting bug since fixed. The true
+counts are 789 and 890 changed pairs. Σ|Δw| matches the learning run on every
+seed, and the weights and DI are unaffected (`results.md`).
+
+**What this means.** In this simplified model, the three-factor rule with the
+pre-registered readout passes the pre-registered criteria for this paired
+reward-learning task. It is not a claim about the behaviour of real flies.
+The calibrated odours are glomerulus combinations, and the approach/avoid
+mapping is an application choice (decision 6).
 
 ### 9.3 L6 Trader walk-forward
 
@@ -1225,6 +1302,8 @@ because it acts on pairs rather than on the transmitter evidence of rows.
 - The store round trip (checkpoint → new session → resume) gave the identical
   trial result.
 - About 1.3 s per trial, including the reward and the readout.
+- These numbers use the L4 default, measured shares for mixed compartments.
+  Decision 15 makes `unused` the default from L5 on.
 
 **Note for L5.**
 - A's approach score fell too (2.09 → 0.73). PPL1 weights do not change, so
@@ -1371,6 +1450,23 @@ Consequences:
 - L3 proves the zero-reward condition (section 9.5). It is tested on the
   fixture and through the API: weights, traces and the dynamic state are
   bit-identical after a reward of 0. Only `reward_count` advances.
+
+### Owner decision 15, 2026-12-11
+
+Recorded verbatim:
+
+- Mixed compartments follow the approved decision 6 / spec section 7: they are NOT used in the valence readout.
+  Make "unused" the default in modules/learning/config/learning-client-v1.json (keep "measured shares" only as a documented
+  non-default option). The L4 prompt asked for measured shares by mistake.
+- The finding that the approach group also decreases after reward (network effect) is reported as part of L5, not corrected.
+- L5 runs sequentially; no service limit is raised.
+
+Consequences:
+- Section 7: `unused` is the client default; `measured_shares` is a
+  documented, non-default option.
+- Section 9.2: the L5 protocol uses the default readout. It reports the
+  approach and avoid group changes as they are, without correcting them.
+- L5 runs one session at a time; `max_plastic_sessions` stays 2.
 
 ## 12. Sources (checked 2026-12-08)
 

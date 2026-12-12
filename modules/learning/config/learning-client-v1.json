@@ -9,9 +9,9 @@
       "justification": "Same weight as the frozen Trader pool score (modules/trader/config/brain-trader.json), so an MBON response is the Trader score definition: membrane change since the trial start plus spike_weight x spikes."
     },
     "mixed_compartments": {
-      "value": "measured_shares",
-      "source": "application choice (owner instruction for L4)",
-      "justification": "PAM-labelled compartments count fully as avoid and PPL1-labelled ones fully as approach (decision 6). A mixed compartment (MBON22, MBON33) counts towards avoid with its measured PAM share and towards approach with its measured PPL1 share (learning spec section 5); its PPL2 share counts nowhere. 'unused' gives the spec section 7 variant in which mixed compartments are left out."
+      "value": "unused",
+      "source": "owner decisions 6 and 15 (learning spec section 7)",
+      "justification": "PAM-labelled compartments form the avoid group and PPL1-labelled ones the approach group; mixed compartments (MBON22, MBON33) are not used (decision 6, confirmed by decision 15 on 2026-12-11). Non-default option 'measured_shares' (documented, not used by L5): a mixed compartment counts towards avoid with its measured PAM share and towards approach with its measured PPL1 share (spec section 5); its PPL2 share counts nowhere."
     }
   },
   "recording": {

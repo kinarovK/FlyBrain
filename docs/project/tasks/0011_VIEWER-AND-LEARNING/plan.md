@@ -1,6 +1,6 @@
 # 0011 — 3D brain viewer and mushroom-body learning: implementation plan
 
-Status: **L4 done (2026-12-11); L5 next.** .NET learning client (FlyBrain.Learning: LearningSession, run store, learning curve) and the BRAIN VIEW LEARNING overlay (learning-spec.md 9.6). L3 done 2026-12-11 (plastic KC→MBON weights and eligibility traces in the shared engine; 9.5). L2 done 2026-12-11 (16 calibrated odours; owner decisions 13 and 14). L1 done 2026-12-08. (L0 spec approved by the owner 2026-12-08.) Spec: [learning-spec.md](learning-spec.md), [ADR 0003](../../adr/0003-plasticity-mode.md). (V4 done 2026-12-07, Track V complete.) (G0 done 2026-11-25, V0 done 2026-11-26, V1 done 2026-12-03, V2 done 2026-12-05, V3 done 2026-12-06.)
+Status: **L5 done (2026-12-12): PASS - L6 next.** Conditioning module and pre-registered conditioning-v1 experiment (learning-spec.md 9.2). L4 done 2026-12-11. .NET learning client (FlyBrain.Learning: LearningSession, run store, learning curve) and the BRAIN VIEW LEARNING overlay (learning-spec.md 9.6). L3 done 2026-12-11 (plastic KC→MBON weights and eligibility traces in the shared engine; 9.5). L2 done 2026-12-11 (16 calibrated odours; owner decisions 13 and 14). L1 done 2026-12-08. (L0 spec approved by the owner 2026-12-08.) Spec: [learning-spec.md](learning-spec.md), [ADR 0003](../../adr/0003-plasticity-mode.md). (V4 done 2026-12-07, Track V complete.) (G0 done 2026-11-25, V0 done 2026-11-26, V1 done 2026-12-03, V2 done 2026-12-05, V3 done 2026-12-06.)
 
 Two tracks, done in this order:
 

@@ -316,9 +316,15 @@ public sealed class TraderLearningTests : IDisposable
         }
 
         protocol.CheckMarketData(market);
-        var candles = new BinanceKlineLoader().LoadDirectory(market).Candles;
-        var schedule = TraderLearningSchedule.Build(candles, new MarketFeatureExtractor().Extract(candles), protocol.Split);
+        var data = new BinanceKlineLoader().LoadDirectory(market);
+        var extractor = new MarketFeatureExtractor();
+        var snapshots = extractor.Extract(data.Candles);
+        var schedule = TraderLearningSchedule.Build(data.Candles, snapshots, protocol.Split);
         protocol.CheckSchedule(schedule);
+
+        // The generator reproduces the committed bytes from the repository inputs.
+        var (json, _) = TraderProgram.BuildProtocol(root, calibration, LearningOptions.Load(LearningOptions.DefaultPath(root)), market, data, extractor, snapshots);
+        Assert.Equal(File.ReadAllBytes(path), Encoding.UTF8.GetBytes(json));
     }
 
     // ---- multi-instance experiment and resume ---------------------------------------------------------------------

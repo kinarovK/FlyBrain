@@ -475,7 +475,7 @@ public static class TraderLearningProtocolWriter
                 ["train_trials"] = SmokeTrainTrials,
             },
         };
-        return root.ToJsonString(new JsonSerializerOptions { WriteIndented = true, Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping }) + "\n";
+        return root.ToJsonString(new JsonSerializerOptions { WriteIndented = true, NewLine = "\n", Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping }) + "\n";
     }
 
     private static JsonNode Criterion(string id, string rule) => new JsonObject { ["id"] = id, ["rule"] = rule };

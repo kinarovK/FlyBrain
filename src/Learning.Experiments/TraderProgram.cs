@@ -106,17 +106,7 @@ internal static class TraderProgram
                 return 1;
             }
 
-            string Relative(string path) => Path.GetRelativePath(root, path).Replace('\\', '/');
-            string Sha(string path) => Convert.ToHexStringLower(SHA256.HashData(File.ReadAllBytes(path)));
-            var plasticity = Path.Combine(root, "brain", "configs", "plasticity-v1.default.json");
-            var frozen = TraderBrainConfiguration.DefaultPath(root);
-            var readout = LearningOptions.DefaultPath(root);
-            var files = Directory.EnumerateFiles(marketDirectory, $"{market.Symbol}-{market.Interval}-*.zip").Order(StringComparer.Ordinal)
-                .Select(path => (Path.GetFileName(path), Sha(path))).ToArray();
-            var schedule = TraderLearningSchedule.Build(market.Candles, snapshots, TraderLearningProtocolWriter.OfficialSplit);
-            var json = TraderLearningProtocolWriter.Build("trader-v1", new TraderProtocolInputs(
-                Relative(calibration.Path), calibration, Relative(readout), Sha(readout), Relative(plasticity), Sha(plasticity), Relative(frozen), Sha(frozen),
-                Relative(marketDirectory), market.Symbol, market.Interval, files, extractor.Settings, schedule, options));
+            var (json, schedule) = BuildProtocol(root, calibration, options, marketDirectory, market, extractor, snapshots);
             Directory.CreateDirectory(Path.GetDirectoryName(protocolPath)!);
             await File.WriteAllTextAsync(protocolPath, json);
             Console.WriteLine($"Wrote {protocolPath}: {schedule.TrainTrials.Count} train trials ({schedule.RewardedTrials} rewarded), {schedule.TestSnapshots.Count} test hours.");
@@ -170,6 +160,24 @@ internal static class TraderProgram
             Console.Error.WriteLine($"Experiment stopped: {exception.Message}");
             return 1;
         }
+    }
+
+    /// <summary>The trader-v1 protocol.json bytes from the repository inputs and the market data (deterministic).</summary>
+    internal static (string Json, TraderLearningSchedule Schedule) BuildProtocol(string root, LearningCalibration calibration, LearningOptions options, string marketDirectory,
+        MarketDataSet market, MarketFeatureExtractor extractor, IReadOnlyList<MarketSnapshot> snapshots)
+    {
+        string Relative(string path) => Path.GetRelativePath(root, path).Replace('\\', '/');
+        string Sha(string path) => Convert.ToHexStringLower(SHA256.HashData(File.ReadAllBytes(path)));
+        var plasticity = Path.Combine(root, "brain", "configs", "plasticity-v1.default.json");
+        var frozen = TraderBrainConfiguration.DefaultPath(root);
+        var readout = LearningOptions.DefaultPath(root);
+        var files = Directory.EnumerateFiles(marketDirectory, $"{market.Symbol}-{market.Interval}-*.zip").Order(StringComparer.Ordinal)
+            .Select(path => (Path.GetFileName(path), Sha(path))).ToArray();
+        var schedule = TraderLearningSchedule.Build(market.Candles, snapshots, TraderLearningProtocolWriter.OfficialSplit);
+        var json = TraderLearningProtocolWriter.Build("trader-v1", new TraderProtocolInputs(
+            Relative(calibration.Path), calibration, Relative(readout), Sha(readout), Relative(plasticity), Sha(plasticity), Relative(frozen), Sha(frozen),
+            Relative(marketDirectory), market.Symbol, market.Interval, files, extractor.Settings, schedule, options));
+        return (json, schedule);
     }
 
     /// <summary>Starts the brain instances (or attaches), runs <paramref name="body"/>, and stops every instance it started.</summary>

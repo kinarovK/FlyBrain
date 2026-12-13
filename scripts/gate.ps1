@@ -29,6 +29,7 @@ $Root = Split-Path -Parent $PSScriptRoot
 $Python = Join-Path $Root ".venv\Scripts\python.exe"
 $GraphMetadata = Join-Path $Root "data\flywire\derived\flytrader-sparse-v1\metadata.json"
 $ReportDir = Join-Path $Root "docs\project\tasks\$Task\gates"
+$ExtraBrainPorts = @(8766, 8767, 8768)  # decision 16: L6 experiment instances
 $BaseUrl = "http://127.0.0.1:$Port"
 $RealAvailable = (Test-Path $GraphMetadata) -and (Test-Path $Python)
 $RunReal = -not $NoReal -and $RealAvailable
@@ -44,7 +45,7 @@ $Steps = @(
     [pscustomobject]@{ Name = "js-test";      Command = "node --test tests/js/**/*.test.mjs (optional: skipped when Node is not on PATH)" },
     [pscustomobject]@{ Name = "brain-start";  Command = "python -m brain_service.server (port $Port), wait for /health/ready" },
     [pscustomobject]@{ Name = "real-tests";   Command = "dotnet test FlyBrain.sln --no-build -m:1 (sequential) with FLYBRAIN_REAL=1 (+ FLYBRAIN_UI=1 in an interactive session)" },
-    [pscustomobject]@{ Name = "brain-stop";   Command = "stop the service, assert no brain_service process and port $Port free" }
+    [pscustomobject]@{ Name = "brain-stop";   Command = "stop the service, assert no brain_service process and ports $Port, $($ExtraBrainPorts -join '/') free" }
 )
 
 if ($DryRun) {
@@ -202,9 +203,11 @@ try {
             }
             Start-Sleep -Milliseconds 500
             $leftovers = @(Get-BrainProcesses)
-            $portBusy = Test-PortListening $Port
+            # Decision 16 (task 0011 L6): the extra experiment instances use ports 8766-8768; none may be left either.
+            $busyPorts = @(@($Port) + $ExtraBrainPorts | Where-Object { Test-PortListening $_ })
+            $portBusy = $busyPorts.Count -gt 0
             $stopOk = ($leftovers.Count -eq 0) -and -not $portBusy
-            Add-Result "brain-stop" $stopOk $stopWatch.Elapsed.TotalSeconds ($(if ($stopOk) { "no brain_service process, port $Port free" } else { "leftover processes: $($leftovers.Count), port busy: $portBusy" }))
+            Add-Result "brain-stop" $stopOk $stopWatch.Elapsed.TotalSeconds ($(if ($stopOk) { "no brain_service process, ports $Port and $($ExtraBrainPorts -join '/') free" } else { "leftover processes: $($leftovers.Count), busy ports: $($busyPorts -join ', ')" }))
             $allOk = $stopOk -and $allOk
         }
     } elseif (-not $RunReal) {

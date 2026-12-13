@@ -924,6 +924,51 @@ but not required.
   window (section 10). It needs a re-measurement of the 16 odours, because
   the active-KC window would change.
 
+**Pre-registration (2026-12-13).**
+- File: `modules/learning/experiments/trader-v1/protocol.json`, written by
+  `Learning.Experiments trader-protocol` (`Trader.Learning.TraderLearningProtocolWriter`).
+- Committed in `955f2993d2ac2b0881cf123569575878d01412d2`, before any real L6 run.
+- SHA-256 of the file: `98bd4b6adec41afb4a57f341f8e57da79af750f16c61091298f3f3b4001ccf79`.
+- From this commit on, the protocol, the metrics and the pass criteria do not
+  change. Every run stores the SHA-256. The runner refuses other market files,
+  another calibration or readout, another frozen-Trader config, or a schedule
+  whose hash differs. A test regenerates the file byte for byte.
+
+The file makes these points of this section concrete:
+- **Train half.** The data start on 2024-01-01 and the tokens need 745 hours
+  of warm-up. The first train hour is therefore 2024-02-01 01:00 UTC, the
+  last is 2024-06-30 23:00. That gives 3,623 train trials, not the 4,368
+  hours of the compute estimate. The test half has 4,416 hours.
+- **Reward.** `R_{t+1} = ln(close/open)` of hour t+1. `σ24_t` is the frozen
+  Trader's 24 h volatility at the close of t; `r = 0` if `σ24_t ≤ 0`.
+- **Last train hour.** Its hour t+1 closes in the test half, so it gets no
+  reward call: no test-half price enters training. That leaves 3,622
+  rewarded trials.
+- **Train decisions.** A plastic fly's decision for hour t comes from trial
+  t's V, read before reward r_t.
+- **Frozen test half.** After the train half the weights are checkpointed.
+  They stay in the same session, which gets no further reward call. Weights
+  change only on a reward call (L3), and the run checks that the final
+  weights checksum equals the trained one.
+- **Shuffled reward.** The learning rewards are permuted across the 3,622
+  rewarded hours with SplitMix64(seed) and Fisher–Yates, as in L5. Seeds 1–5;
+  the hash of each permutation is in the file.
+- **Frozen fly.** The existing frozen Trader strategy, as this section says.
+  A mushroom-body fly with plasticity off keeps w0, so it equals the
+  zero-reward fly.
+- **Momentum.** BUY if the 24 h log return is > 0, SELL if it is < 0. The
+  module's trend-token momentum is reported only.
+- **Random.** `Trader.Core.RandomStrategy(seed, 0.1)`, seeds 1–20, median of
+  the test returns.
+- **Hourly Sharpe.** Mean / population std of the hourly equity returns, not
+  annualised.
+- **Train trials per state.** Fixed by the data. The smallest count is 29
+  (state R++ T−), so no state has fewer than 20 train trials.
+- **Execution.** Decision 16: 3 instances on ports 8766–8768, one job per
+  instance at a time, a checkpoint every 100 train trials.
+- **Smoke test.** The gate runs the first 24 train hours of the learning fly
+  and the 15 test states on one instance. It is not part of the result.
+
 ### 9.4 Calibration results (final, 2026-12-11): targets met
 
 **Status: L2 passed.** The section 9.1 targets (after decision 14) are met on

@@ -1,8 +1,10 @@
 using System.IO;
 using FlyBrain.BrainClient;
+using FlyBrain.Learning;
 using FlyBrain.Modules;
 using FlyBrain.Visualization.Recording;
 using Trader.Brain;
+using Trader.Learning;
 using Trader.Market;
 using Trader.Module.ViewModels;
 
@@ -40,7 +42,7 @@ public sealed class TraderModule : IBrainModule, IBrainActivitySource
             ? BinanceKlineLoader.DefaultDirectory(repositoryRoot)
             : Path.Combine(AppContext.BaseDirectory, "data", "market", "binance");
         _brain = new TraderBrainSession(client, configuration);
-        _viewModel = new TraderViewModel(_brain, () => new BinanceKlineLoader().LoadDirectory(dataDirectory), dataDirectory);
+        _viewModel = new TraderViewModel(_brain, () => new BinanceKlineLoader().LoadDirectory(dataDirectory), dataDirectory, learning: CreateLearningContext(client, repositoryRoot));
         _viewModel.RecordedRunAvailable += (_, run) => RecordedRunAvailable?.Invoke(this, run);
     }
 
@@ -56,11 +58,12 @@ public sealed class TraderModule : IBrainModule, IBrainActivitySource
 
     public TraderViewModel ViewModel => _viewModel;
 
-    public string? SessionId => _brain.SessionId;
+    // While the "Learning fly" demo trains, BRAIN VIEW follows its plastic mushroom_body session (LEARNING overlay).
+    public string? SessionId => _viewModel.LearningSession?.SessionId ?? _brain.SessionId;
 
-    public string? Domain => _brain.IsConnected ? _brain.Configuration.ExecutionMode : null;
+    public string? Domain => _viewModel.LearningSession is not null ? LearningSession.DomainName : _brain.IsConnected ? _brain.Configuration.ExecutionMode : null;
 
-    public BrainRoleSets Roles => _brain.Roles;
+    public BrainRoleSets Roles => _viewModel.LearningSession?.Roles ?? _brain.Roles;
 
     public bool IsRecordingEnabled
     {
@@ -102,6 +105,36 @@ public sealed class TraderModule : IBrainModule, IBrainActivitySource
 
         await _viewModel.ReleaseBrainAsync("Brain is off.");
         _viewModel.ClearRecordings();
+    }
+
+    /// <summary>The learning fly's inputs (task 0011 L6); null when the calibration or readout config is missing.</summary>
+    private static TraderLearningContext? CreateLearningContext(IBrainServiceClient client, string? repositoryRoot)
+    {
+        if (repositoryRoot is null)
+        {
+            return null;
+        }
+
+        try
+        {
+            var calibration = LearningCalibration.Load(LearningCalibration.DefaultPath(repositoryRoot));
+            var options = LearningOptions.Load(LearningOptions.DefaultPath(repositoryRoot));
+            IReadOnlyList<int>? counts = null;
+            var protocolPath = TraderLearningProtocol.DefaultPath(repositoryRoot);
+            var split = TraderLearningProtocolWriter.OfficialSplit;
+            if (File.Exists(protocolPath))
+            {
+                var protocol = TraderLearningProtocol.Load(protocolPath);
+                counts = protocol.TrainStateCounts;
+                split = protocol.Split;
+            }
+
+            return new TraderLearningContext(client, calibration, options, LearningFlyProvider.ForRepository(repositoryRoot), split, TrainStateCounts: counts);
+        }
+        catch (Exception exception) when (exception is IOException or LearningCalibrationException or FormatException or System.Text.Json.JsonException or InvalidOperationException)
+        {
+            return null;
+        }
     }
 
     public async ValueTask DisposeAsync()

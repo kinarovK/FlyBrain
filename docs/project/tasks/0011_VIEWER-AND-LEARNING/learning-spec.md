@@ -1260,6 +1260,9 @@ because it acts on pairs rather than on the transmitter evidence of rows.
 
 ### 9.6 L4 learning client check (2026-12-11)
 
+*All L4 numbers in this section were measured with measured_shares (before decision 15)*
+*(owner note 2026-12-13). L5 and later use `unused`.*
+
 **Client.**
 - `FlyBrain.BrainClient` covers all plasticity calls and maps every stable
   error code to a typed exception.
@@ -1287,7 +1290,7 @@ because it acts on pairs rather than on the transmitter evidence of rows.
 - A resume restores the checkpoint, drops trial lines written after it, and is
   refused on any fingerprint, readout-setting, protocol or seed mismatch.
 
-**Real-brain smoke run (gate, 20 trials).**
+**Real-brain smoke run (gate, 20 trials). Measured with measured_shares (before decision 15).**
 - Setup: A = odour-08, B = odour-11; 10 × (A, r = +1) interleaved with
   10 × (B, r = 0); then one test trial each of A and B.
 - Weights changed after every A reward (686–716 pairs per reward). B trials
@@ -1467,6 +1470,21 @@ Consequences:
 - Section 9.2: the L5 protocol uses the default readout. It reports the
   approach and avoid group changes as they are, without correcting them.
 - L5 runs one session at a time; `max_plastic_sessions` stays 2.
+
+### Owner notes and decision 16, 2026-12-13
+
+Recorded verbatim:
+
+- L5 is accepted as PASS. The summary.json pair-count bug (seeds 6 and 10) stays documented by the existing note in results.md;
+  no rerun. Mark the L4 numbers in spec section 9.6 as "measured with measured_shares (before decision 15)".
+- Decision 16: L6 may run in parallel by starting several independent brain-service instances on different localhost ports
+  (default 3 instances, ports 8766-8768, each with the unchanged default limits). No service limit is raised.
+
+Consequences:
+- Section 9.6: the L4 numbers are marked as measured with `measured_shares`.
+- Section 9.3: the official L6 run uses 3 service instances on ports
+  8766–8768, one learning run per instance at a time. Each instance keeps
+  the default limits (4 sessions, `max_plastic_sessions` 2).
 
 ## 12. Sources (checked 2026-12-08)
 

@@ -415,7 +415,7 @@ public static class TraderLearningProtocolWriter
                 ["delta"] = "dead_zone_fraction x (|score(approach)| + |score(avoid)|)",
                 ["dead_zone_fraction"] = TraderValenceRule.DefaultDeadZoneFraction,
                 ["train_half"] = "plastic flies: the online V of trial t (before reward r_t) gives decision t; the zero-reward fly uses its state table",
-                ["test_half"] = "weights frozen after the train half (no reward call); each of the 15 states is evaluated once (reset before the trial) and its action cached",
+                ["test_half"] = "weights frozen after the train half: they are checkpointed (weights.json) and stay in the same session, which gets no further reward call; weights change only on a reward call (L3), and the final weights checksum must equal the trained one. Each of the 15 states is evaluated once (reset before the trial) and its action cached",
             },
             ["trading"] = new JsonObject
             {
@@ -436,7 +436,7 @@ public static class TraderLearningProtocolWriter
                     }).ToArray()),
                 },
                 ["zero_reward"] = "the 15 state trials on a fresh plastic session (w0); reward 0 leaves weights bit-identical (L3), so these 15 cached trials stand for a zero-reward fly in both halves (owner note 2026-12-11)",
-                ["frozen_fly"] = "the existing frozen Trader strategy (Trader.Brain.BrainTradingStrategy on the reference domain, modules/trader/config/brain-trader.json), unchanged",
+                ["frozen_fly"] = "the existing frozen Trader strategy (spec 9.3: Trader.Brain.BrainTradingStrategy on the reference domain, modules/trader/config/brain-trader.json, 30 token states), unchanged; each distinct token sequence is evaluated once and replayed. A mushroom-body fly with plasticity off keeps w0, so it equals the zero-reward fly",
                 ["random"] = new JsonObject
                 {
                     ["rule"] = "Trader.Core.RandomStrategy(seed, trade_probability); the median of the test returns over the seeds",

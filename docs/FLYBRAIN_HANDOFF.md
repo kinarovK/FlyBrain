@@ -71,6 +71,15 @@ FlyBrain.App (WPF shell)
 
 ## Learning Trader (task 0011 L6)
 
+**Task 0011 is closed (2026-12-14, owner decision 17).**
+- L5 PASS; L6 NEGATIVE. In L6 the depression-only rule v1 saturates both
+  valence groups, and every state ends at BUY.
+- The diagnosis script is `scripts/diagnose_trader_learning.py`
+  (read-only).
+- L7 is skipped. A rule v2 is a separate task with fresh data; see
+  [closeout](project/tasks/0011_VIEWER-AND-LEARNING/closeout.md).
+
+
 - **Code.** `src/Trader.Learning` (net9.0, no WPF), built on `FlyBrain.Learning`
   and `Trader.Core`.
   - The 15-state schedule: return × trend tokens, one calibrated odour per

@@ -1,5 +1,8 @@
 # Project status
 
-Current workflow task: `0011_VIEWER-AND-LEARNING` (G0 and Track V (V0-V4) done; L0 approved and L1 mushroom-body domain done 2026-12-08; L2 blocked 2026-12-08: calibration targets not met, owner decision needed).
+Current workflow task: none. Task `0011_VIEWER-AND-LEARNING` closed 2026-12-14 (owner decision 17): Track V (3D brain viewer, V0-V4) done;
+Track L: L5 Conditioning PASS, L6 learning Trader NEGATIVE (pre-registered; post-hoc diagnosis: depression-only weight saturation), L7 skipped.
+See `docs/project/tasks/0011_VIEWER-AND-LEARNING/closeout.md`.
 
-Completed: FlyTrader phases 1-6 (brain foundation), Topo phases 1-9 (map sandbox), task 0010 (FlyBrain monorepo merge, verified on Windows).
+Completed: FlyTrader phases 1-6 (brain foundation), Topo phases 1-9 (map sandbox), task 0010 (FlyBrain monorepo merge, verified on Windows),
+task 0011 (viewer and mushroom-body learning). PR #1 (staging -> main) carries tasks 0010-0011.

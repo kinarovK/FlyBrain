@@ -1414,10 +1414,47 @@ because it acts on pairs rather than on the transmitter evidence of rows.
 | **L2 calibration (go/no-go 1)** | Fewer than 15 odour channels meet the band and overlap limits (10 before decision 14). **Passed 2026-12-10: 16 odours** (section 9.4). | Stop and report with the measured fractions; the fallbacks below are **not approved** (decision 12). Options to put to the owner (each a new modelling assumption needing a spec amendment): (a) remove KC→KC and MBON→KC rows (the pilot gives 0.15–7.7 %); (b) an APL→KC gain factor; (c) raise the confidence policy for APL rows only; (d) accept fewer channels and drop L6. Never adjust silently. |
 | L3 engine | Plasticity-off or zero-reward state not bit-identical; replay not deterministic | Stop; fix before L4. |
 | **L5 learning (go/no-go 2)** | Pass criteria in 9.2 not met | Report the negative result in the module and the status file. L6/L7 do not start. At most one amendment round: new τe/η chosen **only** on pilot seeds 1001+, written into this spec, then a fresh evaluation on seeds 1–12. A second failure ends Track L with a written negative result. |
-| L6 | Negative result | Reported as such; no parameter search on the test half. |
+| L6 | Negative result | Reported as such; no parameter search on the test half. **Happened 2026-12-14** (9.3); post-hoc diagnosis in 10.1; Track L ends with L6 (decision 17). |
 | Performance | Trials slower than ≈ 3 s | Shorter settle window; L6 test half cached by state (weights frozen; 15 trials per run). L6 budget and the gate/overnight split: section 9.3, "Compute estimate". |
 | L6 state coverage | Some of the 15 states are rare in the train half (for example strong moves against the trend), so their odours get few rewards | Report trials per state for the train half; a state with fewer than 20 train trials is listed in the L6 result. No re-binning on test data. |
 | Triple encoding (history) | Three odours together activate 33–86 % of KCs (section 9.4) | Not used: one odour per hour (decision 14). Re-opening it needs a new owner decision. |
+
+
+### 10.1 L6 diagnosis (post hoc, 2026-12-14; not part of the pre-registered result)
+
+Decision 17: this is a read-only analysis of the local raw runs, by
+`scripts/diagnose_trader_learning.py`. The full tables are in
+`modules/learning/experiments/trader-v1/results.md`.
+
+- **Weights.** For the learning fly and shuffled fly s1, about 70 % of the
+  KC→MBON pairs are unchanged; their KCs fire for none of the 15 state
+  odours. The changed pairs are driven to the floor in **both** groups:
+
+  | Run | Group | Pairs changed | Median w/w0 | Share below 0.01 |
+  |---|---|---|---|---|
+  | Learning fly | PAM (avoid) | 9,251 | 0 | 61 % |
+  | Learning fly | PPL1 (approach) | 7,748 | 0 | 60 % |
+
+  - Share of all pairs below 0.1·w0: 19.1 % (PAM) and 17.8 % (PPL1).
+  - Shuffled fly s1 gives the same picture: 18.9 % and 17.0 %.
+- **Group responses.** Per state they fall from +2…+14 at w0 to
+  −0.03…−0.58. V goes from −1.7…−4.9 to +0.10…+0.37 in every state.
+- **Cause.** The v1 rule only depresses, so it saturates both groups:
+  - a positive reward depresses the PAM (avoid) pairs of the active KCs;
+  - a negative reward depresses the PPL1 (approach) pairs of the same KCs;
+  - the train half has both signs in almost equal measure (1,856 positive
+    rewards summing to 668, 1,765 negative summing to 621).
+
+  Once both groups lose their KC drive, V is a small residual that is
+  positive in every state. That gives all-BUY whatever the reward order,
+  hence the shuffled flies match. States with a negative mean reward
+  (R++ T+, −0.167) end at BUY as well.
+- **Why L5 passed.** L5 used one sign (r = +1 on one odour, 20 trials) and
+  did not reach this regime.
+- **Risk for any rule v2.** A depression-only rule with bounds [0, w0], no
+  recovery and no prediction error cannot hold a signed per-state value
+  under long two-sign reward streams. See [closeout.md](closeout.md); a
+  rule v2 is a separate task with fresh out-of-sample data (decision 17).
 
 ## 11. Decisions needed from the owner
 
@@ -1577,6 +1614,20 @@ Consequences:
 - Section 9.3: the official L6 run uses 3 service instances on ports
   8766–8768, one learning run per instance at a time. Each instance keeps
   the default limits (4 sessions, `max_plastic_sessions` 2).
+
+### Owner decision 17, 2026-12-14
+
+Recorded verbatim:
+
+- The L6 result stays NEGATIVE as pre-registered; no rerun, no parameter change.
+- L7 (Topo with learning) is skipped. Track L ends with L6.
+- Task 0011 is closed after the diagnosis below; a possible rule v2 is a separate future task with fresh out-of-sample data.
+
+Consequences:
+- The diagnosis is in section 10 and in
+  `modules/learning/experiments/trader-v1/results.md`. It is post hoc and
+  read-only, and it is not part of the pre-registered result.
+- The closeout is in [closeout.md](closeout.md).
 
 ## 12. Sources (checked 2026-12-08)
 

@@ -63,3 +63,84 @@ States with fewer than 20 train trials: none. Train rewards: 3622 (1856 positive
 Runtime: 15.6 h of run steps over 3 instance(s) (2026-12-13T23:02:41 to 2026-12-14T04:15:56 UTC).
 
 This is one rule on one graph in one half-year of one asset. Whatever the verdict, it is not evidence of market skill.
+
+## Diagnosis (post hoc, not part of the pre-registered result)
+
+Owner decision 17 (2026-12-14). This is a read-only analysis of the local raw runs in `data/learning/trader/`: no new brain run, and no change to the protocol or the result above.
+- **Script.** `scripts/diagnose_trader_learning.py`.
+- **Weights.** w0 is the stored weights of the never-rewarded zero-reward fly. The pair-to-compartment map comes from the mushroom_body domain (spec section 5).
+- **Group responses.** The responses at w0 are the zero-reward fly's test trials; the learned responses are the frozen test trials of each run.
+- **CSV.** `diagnosis-valence-train.csv` gives V, approach and avoid at every training trial of 3 representative states for both runs:
+  - R-- T0: highest mean train reward, +0.112;
+  - R- T0: most train trials, 440;
+  - R++ T+: lowest mean train reward, −0.167.
+
+### Final w/w0 per compartment (pairs with w0 > 0)
+
+| Run | Compartment | Pairs | Mean | Median | Share < 0.1 | Share unchanged | Changed pairs: share < 0.01 |
+|---|---|---|---|---|---|---|---|
+| Learning fly | PAM (avoid group) | 30543 | 0.774 | 1.000 | 19.1 % | 69.7 % | 60.9 % of 9251 |
+| Learning fly | PPL1 (approach group) | 27678 | 0.792 | 1.000 | 17.8 % | 72.0 % | 60.0 % of 7748 |
+| Shuffled-reward fly, seed 1 | PAM (avoid group) | 30543 | 0.776 | 1.000 | 18.9 % | 69.7 % | 60.3 % of 9269 |
+| Shuffled-reward fly, seed 1 | PPL1 (approach group) | 27678 | 0.796 | 1.000 | 17.0 % | 72.2 % | 58.9 % of 7689 |
+
+- About 70 % of the pairs in each compartment were never changed. Their KCs fire for none of the 15 state odours (eligibility stays 0).
+- Of the pairs that were changed, the median is w/w0 = 0.000 in both compartments, and about 60 % are below 0.01.
+- The 2 mixed compartments (4,040 pairs, not read out) look the same: 14.7 % of their pairs are below 0.1.
+
+### Approach and avoid group responses per state (score units)
+
+| State | Approach w0 | Avoid w0 | V w0 | Approach learned | Avoid learned | V learned | V learned, shuffled s1 |
+|---|---|---|---|---|---|---|---|
+| R-- T- | +5.55 | +8.64 | -3.08 | -0.151 | -0.450 | +0.299 | +0.242 |
+| R-- T0 | +3.15 | +5.29 | -2.14 | -0.069 | -0.302 | +0.234 | +0.159 |
+| R-- T+ | +5.16 | +8.59 | -3.44 | -0.107 | -0.317 | +0.209 | +0.195 |
+| R- T- | +8.80 | +13.16 | -4.35 | -0.201 | -0.571 | +0.369 | +0.357 |
+| R- T0 | +2.13 | +3.87 | -1.74 | -0.155 | -0.418 | +0.263 | +0.262 |
+| R- T+ | +7.97 | +12.32 | -4.35 | -0.200 | -0.545 | +0.345 | +0.343 |
+| R0 T- | +4.12 | +6.88 | -2.76 | -0.130 | -0.345 | +0.215 | +0.237 |
+| R0 T0 | +7.82 | +12.14 | -4.32 | -0.202 | -0.554 | +0.352 | +0.350 |
+| R0 T+ | +6.41 | +10.08 | -3.67 | -0.154 | -0.432 | +0.278 | +0.285 |
+| R+ T- | +4.53 | +7.40 | -2.87 | -0.155 | -0.437 | +0.282 | +0.279 |
+| R+ T0 | +6.11 | +9.97 | -3.85 | -0.171 | -0.461 | +0.291 | +0.292 |
+| R+ T+ | +9.02 | +13.96 | -4.94 | -0.215 | -0.583 | +0.369 | +0.370 |
+| R++ T- | +3.04 | +5.24 | -2.19 | -0.034 | -0.137 | +0.103 | +0.125 |
+| R++ T0 | +4.05 | +6.90 | -2.85 | -0.102 | -0.334 | +0.232 | +0.185 |
+| R++ T+ | +8.98 | +13.85 | -4.87 | -0.180 | -0.347 | +0.167 | +0.358 |
+
+### V over training (3 representative states)
+
+| State | Run | First train trial with V > 0 | V at the first / last occurrence |
+|---|---|---|---|
+| R-- T0 | learning | 600 | −1.84 / +0.23 |
+| R-- T0 | shuffled s1 | 757 | −1.54 / +0.16 |
+| R- T0 | learning | 524 | −1.73 / +0.26 |
+| R- T0 | shuffled s1 | 601 | −1.75 / +0.26 |
+| R++ T+ | learning | 2,220 | −4.76 / +0.17 |
+| R++ T+ | shuffled s1 | 1,237 | −4.44 / +0.33 |
+
+After train trial 2,286 (learning fly; 2,177 for shuffled s1) of 3,623, no state has V ≤ 0 again.
+
+### Reading
+
+**What the data support.** Saturation of the depression-only weights explains the identical BUY tables, but the saturation hits **both** compartments, not only the reward side:
+- In v1 every reward call depresses and nothing potentiates (spec 6.4):
+  - positive rewards depress the PAM (avoid) pairs of the active KCs;
+  - negative rewards depress the PPL1 (approach) pairs of the same KCs.
+- The train half had both signs in almost equal measure: 1,856 positive rewards summing to 668, and 1,765 negative rewards summing to 621 in absolute value.
+- So the pairs of every KC that a state odour activates were driven to the floor in both groups. The median changed pair ends at 0.
+- With the KC→MBON drive gone, both group responses fall:
+  - at w0 they were +2 to +14;
+  - after training they are −0.03 to −0.58, consistent with what is left of the MBON response once the KC drive is gone;
+  - the residual is more negative in the avoid group, which leaves a small positive V of +0.10 to +0.37 in every state.
+- BUY is therefore the readout of two emptied groups, not a learned value.
+
+**Why the shuffled flies match.** A permutation keeps the same rewards, and therefore the same totals per sign, so it saturates the same pairs. The order only changes when each state crosses V = 0.
+
+**What does not explain it.**
+- **The slightly positive mean reward (+0.013).** It does not decide the endpoint: the states with negative mean rewards (R++ T+, R++ T−, R+ T+) end positive as well.
+- **The state coverage.** No state has fewer than 29 train trials.
+
+**The contrast with L5.** L5 rewarded one odour with r = +1 only (20 trials), so only the avoid group of the rewarded odour was depressed. That is why the same rule passed L5 and fails in this two-sign, 3,622-reward setting.
+
+This analysis is post hoc. It changes neither the protocol nor the result (decision 17).

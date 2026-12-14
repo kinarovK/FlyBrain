@@ -1,6 +1,6 @@
 # 0011 — 3D brain viewer and mushroom-body learning: implementation plan
 
-Status: **L6 done (2026-12-14): NEGATIVE - L7 optional.** Learning Trader and pre-registered trader-v1 walk-forward (learning-spec.md 9.3): training moves all 15 states from SELL to BUY, and the 5 shuffled-reward flies end identical, so the learning fly ties them as buy & hold. L5 done (2026-12-12): PASS. Conditioning module and pre-registered conditioning-v1 experiment (learning-spec.md 9.2). L4 done 2026-12-11. .NET learning client (FlyBrain.Learning: LearningSession, run store, learning curve) and the BRAIN VIEW LEARNING overlay (learning-spec.md 9.6). L3 done 2026-12-11 (plastic KC→MBON weights and eligibility traces in the shared engine; 9.5). L2 done 2026-12-11 (16 calibrated odours; owner decisions 13 and 14). L1 done 2026-12-08. (L0 spec approved by the owner 2026-12-08.) Spec: [learning-spec.md](learning-spec.md), [ADR 0003](../../adr/0003-plasticity-mode.md). (V4 done 2026-12-07, Track V complete.) (G0 done 2026-11-25, V0 done 2026-11-26, V1 done 2026-12-03, V2 done 2026-12-05, V3 done 2026-12-06.)
+Status: **Task 0011 closed (2026-12-14): Track V done, L5 PASS, L6 NEGATIVE, L7 skipped** (owner decision 17; [closeout.md](closeout.md), post-hoc L6 diagnosis in learning-spec.md 10.1). L6 done (2026-12-14): NEGATIVE. Learning Trader and pre-registered trader-v1 walk-forward (learning-spec.md 9.3): training moves all 15 states from SELL to BUY, and the 5 shuffled-reward flies end identical, so the learning fly ties them as buy & hold. L5 done (2026-12-12): PASS. Conditioning module and pre-registered conditioning-v1 experiment (learning-spec.md 9.2). L4 done 2026-12-11. .NET learning client (FlyBrain.Learning: LearningSession, run store, learning curve) and the BRAIN VIEW LEARNING overlay (learning-spec.md 9.6). L3 done 2026-12-11 (plastic KC→MBON weights and eligibility traces in the shared engine; 9.5). L2 done 2026-12-11 (16 calibrated odours; owner decisions 13 and 14). L1 done 2026-12-08. (L0 spec approved by the owner 2026-12-08.) Spec: [learning-spec.md](learning-spec.md), [ADR 0003](../../adr/0003-plasticity-mode.md). (V4 done 2026-12-07, Track V complete.) (G0 done 2026-11-25, V0 done 2026-11-26, V1 done 2026-12-03, V2 done 2026-12-05, V3 done 2026-12-06.)
 
 Two tracks, done in this order:
 
@@ -306,6 +306,8 @@ walk-forward on synthetic data; real-brain: reduced walk-forward (one month
 train / one month test) completes and writes a report.
 
 ### Sprint L7 — Topo with learning (optional)
+
+**Skipped** (owner decision 17, 2026-12-14): Track L ends with L6.
 
 - A "hot/cold" variant: the brain receives reward when its decoded guess gets
   closer to the hidden target; measure whether learned weights reduce the

@@ -969,6 +969,53 @@ The file makes these points of this section concrete:
 - **Smoke test.** The gate runs the first 24 train hours of the learning fly
   and the 15 test states on one instance. It is not part of the result.
 
+#### Result (2026-12-14): NEGATIVE
+
+- **Run.** The official run used 3 instances (ports 8766–8768, decision 16)
+  and took 314 min wall clock, 15.6 h of run steps.
+  - The learning fly needed 2.75 s per trial.
+  - Every run checked: protocol SHA `98bd4b6a…`, 3,622 reward calls,
+    weights frozen in the test half, no weight change on a zero reward.
+- **Analysis.** `scripts/analyze_trader_learning.py`, output in
+  `modules/learning/experiments/trader-v1/summary.json` and `results.md`.
+  Raw runs stay in `data/learning/trader/`.
+
+| Strategy | Test return (Jul–Dec) | Max DD | Trades | Train return (Feb–Jun) |
+|---|---|---|---|---|
+| Learning fly | +48.55 % | 28.65 % | 1 | −14.56 % |
+| Shuffled-reward flies (seeds 1–5) | +48.55 % each | 28.65 % | 1 | −11.53 … −26.41 % |
+| Zero-reward fly | +0.00 % | 0 % | 0 | +0.00 % |
+| Frozen fly (existing Trader) | +35.82 % | 27.70 % | 21 | +40.97 % |
+| Buy & hold | +48.55 % | 28.65 % | 1 | +49.37 % |
+| Momentum (24 h return) | −22.83 % | 33.37 % | 429 | −19.59 % |
+| Random, median of 20 | −0.03 % | 23.74 % | 219.5 | +4.25 % |
+
+Criteria (strict `>`):
+- Learning fly > frozen fly: yes.
+- Learning fly > zero-reward fly: yes.
+- Learning fly > every shuffled fly: **no** (all six are equal).
+- Learning fly > random median: yes.
+
+The verdict is **NEGATIVE**.
+
+**Reading.**
+- At w0, V is negative in all 15 states, so every state's action is SELL.
+- Training raises V in every state by +2.0 to +5.3, so every state's action
+  becomes BUY. This includes states whose mean train reward was negative:
+  - R++ T+ (mean −0.167) changed by +5.04;
+  - R++ T− (mean −0.088) changed by +2.30.
+- The 5 shuffled-reward flies end with the same all-BUY table. So the change
+  depends on the reward distribution as a whole (3,622 rewards with a mean of
+  +0.013, the same values for every shuffle), not on which state was
+  rewarded with what.
+- In the test half the learning fly is therefore buy & hold: one trade and
+  the same equity curve. It beats the frozen fly, the zero-reward fly and
+  the random median only because BTC rose in Jul–Dec 2024.
+- This rule, with these odours and this reward, learned no state-specific
+  value of market states in Feb–Jun 2024.
+- This is one rule on one graph, one half-year and one asset. The result is
+  not evidence for or against market skill.
+
 ### 9.4 Calibration results (final, 2026-12-11): targets met
 
 **Status: L2 passed.** The section 9.1 targets (after decision 14) are met on

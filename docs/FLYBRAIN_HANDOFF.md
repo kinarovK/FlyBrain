@@ -69,6 +69,38 @@ FlyBrain.App (WPF shell)
 - The BUY/SELL pools are an arbitrary mapping. Any result is a property of
   this fixed mapping on this fixed graph, not evidence of market skill.
 
+## Learning Trader (task 0011 L6)
+
+- **Code.** `src/Trader.Learning` (net9.0, no WPF), built on `FlyBrain.Learning`
+  and `Trader.Core`.
+  - The 15-state schedule: return × trend tokens, one calibrated odour per
+    state (decision 14).
+  - The reward `clip(R_{t+1} / 2σ24_t, −1, 1)`, applied after trial t and
+    before trial t+1, independent of the action.
+  - The resumable plastic runs, the frozen-fly job, the multi-instance
+    experiment and the backtests.
+- **Pre-registered protocol.**
+  `modules/learning/experiments/trader-v1/protocol.json`
+  (learning-spec 9.3). Result: `summary.json` and `results.md` next to it.
+- **Runner.** `dotnet run --project src/Learning.Experiments -- trader --protocol modules/learning/experiments/trader-v1/protocol.json [--instances 3]`.
+  - Decision 16: it starts (or attaches to) brain services on ports
+    8766–8768 and runs one job per instance at a time.
+  - Raw runs go to `data/learning/trader/<run-id>/`, with a checkpoint every
+    100 trials; rerun the same command to resume.
+  - It stops the instances it started.
+  - Then run `.venv\Scripts\python.exe scripts\analyze_trader_learning.py`.
+- **Trader module.**
+  - **LEARNING FLY** loads the official learning fly. With the brain running
+    and the raw run on this machine, its weights are evaluated live (15
+    states, no reward). Otherwise the module uses the stored or summary
+    state actions.
+  - **RUN BACKTEST** then adds its Jul–Dec row. Tick "Jul-Dec only" to
+    compare every strategy on the test half.
+  - **DEMO TRAINING (2 WEEKS)** trains a plastic fly on the first 336 train
+    hours, with the LEARNING overlay in BRAIN VIEW. The demo is not the
+    official result.
+  - The frozen "Fly brain" strategy is unchanged.
+
 ## Build, test, run
 
 ```powershell
@@ -78,6 +110,7 @@ dotnet test FlyBrain.sln
 dotnet run --project src\FlyBrain.App          # GUI; BRAIN VIEW = 3D replay of Topo/Trader runs, EXPLORE = stimulus sandbox (docs/brain-viewer.md)
 dotnet run --project src\FlyBrain.App -- --viewer-demo   # 3D brain view of a recorded Topo token (docs/brain-viewer.md)
 dotnet run --project src\Topo.Experiments      # long Topo Phase 9 benchmark (brain must be running)
+dotnet run --project src\Learning.Experiments -- trader --protocol modules\learning\experiments\trader-v1\protocol.json   # L6 walk-forward (3 brain instances, hours)
 ```
 
 Sprint gate (task 0011 onwards): `.\scripts\gate.ps1 -Sprint <id>` builds with

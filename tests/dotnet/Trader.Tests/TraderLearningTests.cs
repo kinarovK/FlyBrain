@@ -327,6 +327,27 @@ public sealed class TraderLearningTests : IDisposable
         Assert.Equal(File.ReadAllBytes(path), Encoding.UTF8.GetBytes(json));
     }
 
+    [Fact]
+    public void Summary_WhenPresent_BelongsToTheCommittedProtocolAndCalibration()
+    {
+        var root = RepositoryLocator.FindRoot(AppContext.BaseDirectory);
+        var protocolPath = TraderLearningProtocol.DefaultPath(root);
+        var summaryPath = Path.Combine(Path.GetDirectoryName(protocolPath)!, "summary.json");
+        if (!File.Exists(summaryPath))
+        {
+            return; // before the official run
+        }
+
+        var protocol = TraderLearningProtocol.Load(protocolPath);
+        using var summary = System.Text.Json.JsonDocument.Parse(File.ReadAllBytes(summaryPath));
+        var rootElement = summary.RootElement;
+        Assert.Equal(protocol.Sha256, rootElement.GetProperty("protocol").GetProperty("sha256").GetString());
+        Assert.Equal(LearningCalibration.Load(LearningCalibration.DefaultPath(root)).Sha256, protocol.CalibrationSha256);
+        Assert.Contains(rootElement.GetProperty("verdict").GetString(), new[] { "POSITIVE", "NEGATIVE" });
+        Assert.Equal(15, rootElement.GetProperty("learned_states").GetArrayLength());
+        Assert.Equal(4, rootElement.GetProperty("criteria").GetArrayLength());
+    }
+
     // ---- multi-instance experiment and resume ---------------------------------------------------------------------
 
     [Fact]

@@ -1,9 +1,14 @@
 using System.Collections.ObjectModel;
 using System.Globalization;
+using System.IO;
+using System.Net.Http;
+using FlyBrain.BrainClient;
+using FlyBrain.Learning;
 using FlyBrain.Modules.Mvvm;
 using FlyBrain.Visualization.Recording;
 using Trader.Brain;
 using Trader.Core;
+using Trader.Learning;
 using Trader.Market;
 using Trader.Module.Controls;
 
@@ -18,6 +23,22 @@ public sealed record StrategyResultRow(
     string Fees,
     string Signals);
 
+/// <summary>One row of the learning fly's action table.</summary>
+public sealed record LearningStateRow(string State, string Odour, string Valence, string Delta, string Action, string TrainTrials);
+
+/// <summary>
+/// What the "Learning fly" (task 0011 L6) needs: the brain client for plastic mushroom_body sessions, the calibration
+/// and readout, where the official learned run is, the walk-forward split and the demo length.
+/// </summary>
+public sealed record TraderLearningContext(
+    IBrainServiceClient Client,
+    LearningCalibration Calibration,
+    LearningOptions Options,
+    LearningFlyProvider Provider,
+    TraderSplit Split,
+    int DemoHours = 336,
+    IReadOnlyList<int>? TrainStateCounts = null);
+
 /// <summary>Trader screen: load the 2024 replay, run baselines and the fly, watch a replay.</summary>
 public sealed class TraderViewModel : ObservableObject, IAsyncDisposable
 {
@@ -30,9 +51,17 @@ public sealed class TraderViewModel : ObservableObject, IAsyncDisposable
         ["Fly brain"] = "#65D6FF",
         ["Buy & hold"] = "#F2C14E",
         ["Momentum (trend token)"] = "#5CDB95",
+        ["Learning fly (trader-v1)"] = "#FF8FA3",
+        ["Learning fly (demo)"] = "#C08BFF",
     };
 
     private readonly ITraderBrain _brain;
+    private readonly TraderLearningContext? _learning;
+    private LearnedFly? _learnedFly;
+    private bool _isTestHalfOnly;
+    private string _learningStatus = "Learning fly: not loaded.";
+    private string _demoText = "-";
+    private TraderLearningRun? _demoRun;
     private readonly Func<MarketDataSet> _loadData;
     private readonly BacktestSettings _settings;
     private readonly MarketFeatureExtractor _extractor = new();
@@ -48,9 +77,12 @@ public sealed class TraderViewModel : ObservableObject, IAsyncDisposable
     private int _replayDelayMilliseconds = 30, _cacheSize;
     private IReadOnlyList<ChartSeries> _priceSeries = [], _equitySeries = [];
 
-    public TraderViewModel(ITraderBrain brain, Func<MarketDataSet> loadData, string dataDirectory, BacktestSettings? settings = null)
+    public TraderViewModel(ITraderBrain brain, Func<MarketDataSet> loadData, string dataDirectory, BacktestSettings? settings = null, TraderLearningContext? learning = null)
     {
         _brain = brain;
+        _learning = learning;
+        LoadLearningFlyCommand = new AsyncCommand(LoadLearningFlyAsync, () => !IsRunning && _learning is not null);
+        DemoTrainingCommand = new AsyncCommand(DemoTrainingAsync, () => !IsRunning && IsDataLoaded && IsBrainConnected && _learning is not null);
         _loadData = loadData;
         _settings = settings ?? new BacktestSettings();
         DataDirectory = dataDirectory;
@@ -87,6 +119,26 @@ public sealed class TraderViewModel : ObservableObject, IAsyncDisposable
     public AsyncCommand ReplayCommand { get; }
 
     public AsyncCommand StopCommand { get; }
+
+    public AsyncCommand LoadLearningFlyCommand { get; }
+
+    public AsyncCommand DemoTrainingCommand { get; }
+
+    /// <summary>All strategies on the L6 test half only (Jul-Dec 2024) instead of the whole replay.</summary>
+    public bool IsTestHalfOnly { get => _isTestHalfOnly; set => Set(ref _isTestHalfOnly, value); }
+
+    public bool HasLearningSupport => _learning is not null;
+
+    public LearnedFly? LearnedFly => _learnedFly;
+
+    public string LearningStatus { get => _learningStatus; private set => Set(ref _learningStatus, value); }
+
+    public string DemoText { get => _demoText; private set => Set(ref _demoText, value); }
+
+    public ObservableCollection<LearningStateRow> LearningStates { get; } = [];
+
+    /// <summary>The plastic session of a running demo training (BRAIN VIEW shows it with the LEARNING overlay).</summary>
+    public LearningSession? LearningSession => _demoRun?.Session;
 
     public bool IsDataLoaded { get => _isDataLoaded; private set { if (Set(ref _isDataLoaded, value)) RefreshCommands(); } }
 
@@ -204,11 +256,12 @@ public sealed class TraderViewModel : ObservableObject, IAsyncDisposable
         {
             Results.Clear();
             var results = new List<BacktestResult>();
+            var snapshots = IsTestHalfOnly ? TestSnapshots() : _snapshots;
             var strategies = new List<ITradingStrategy> { new BuyAndHoldStrategy(), new MomentumStrategy(), new RandomStrategy(RandomSeed) };
             foreach (var strategy in strategies)
             {
                 StatusText = $"Backtesting {strategy.Name}...";
-                var result = await Task.Run(() => _backtester.RunAsync(_candles, _snapshots, strategy, _settings, cancellationToken: cancellation.Token));
+                var result = await Task.Run(() => _backtester.RunAsync(_candles, snapshots, strategy, _settings, cancellationToken: cancellation.Token));
                 results.Add(result);
                 Results.Add(ToRow(result));
             }
@@ -217,13 +270,34 @@ public sealed class TraderViewModel : ObservableObject, IAsyncDisposable
             {
                 StatusText = "Backtesting the fly brain (new market states are sent to the brain)...";
                 var brain = CreateBrainStrategy(publishCachedRecordings: false);
-                var result = await _backtester.RunAsync(_candles, _snapshots, brain, _settings, onStep: ReportBacktestStepAsync, cancellationToken: cancellation.Token);
+                var result = await _backtester.RunAsync(_candles, snapshots, brain, _settings, onStep: ReportBacktestStepAsync, cancellationToken: cancellation.Token);
                 results.Insert(0, result);
                 Results.Insert(0, ToRow(result));
             }
             else
             {
                 AddLog("Fly brain skipped: start the brain to include it.");
+            }
+
+            if (_learnedFly is { } fly)
+            {
+                // The learning fly is only defined on the test half (weights frozen after Jan-Jun).
+                var test = TestSnapshots();
+                StatusText = $"Backtesting {fly.Name} on the test half...";
+                var result = await Task.Run(() => _backtester.RunAsync(_candles, test, new StateTableStrategy(fly.Name, fly.Table), _settings, cancellationToken: cancellation.Token));
+                Results.Insert(0, ToRow(result) with { Strategy = $"{fly.Name} · Jul-Dec test half" });
+                if (IsTestHalfOnly)
+                {
+                    results.Insert(0, result);
+                }
+                else
+                {
+                    AddLog($"{fly.Name}: Jul-Dec only, so it is in the table but not in the whole-replay chart (tick 'Jul-Dec only' to compare).");
+                }
+            }
+            else if (_learning is not null)
+            {
+                AddLog("Learning fly skipped: load it (LEARNING FLY) or run the demo training first.");
             }
 
             EquitySeries = results.Select(ToSeries).ToArray();
@@ -301,6 +375,149 @@ public sealed class TraderViewModel : ObservableObject, IAsyncDisposable
         {
             EndRun();
         }
+    }
+
+    /// <summary>Loads the official learning fly (live from its weights when the brain runs, else its stored table).</summary>
+    public async Task LoadLearningFlyAsync()
+    {
+        if (_learning is not { } learning)
+        {
+            return;
+        }
+
+        using var cancellation = BeginRun("Loading the learning fly...");
+        try
+        {
+            var client = IsBrainConnected ? learning.Client : null;
+            var fly = await learning.Provider.LoadAsync(client, learning.Calibration, learning.Options,
+                recorded: IsRecordingEnabled ? PublishLearningRun : null, cancellationToken: cancellation.Token);
+            if (fly is null)
+            {
+                LearningStatus = $"Learning fly: no official run in {learning.Provider.RunDirectory} and no {Path.GetFileName(learning.Provider.SummaryPath)} yet. Run the demo training instead.";
+                StatusText = "No learned fly found.";
+                return;
+            }
+
+            SetLearnedFly(fly);
+            StatusText = "Learning fly loaded; RUN BACKTEST adds its Jul-Dec result.";
+        }
+        catch (OperationCanceledException)
+        {
+            StatusText = "Loading stopped.";
+        }
+        catch (Exception exception) when (exception is BrainServiceException or LearningFingerprintMismatchException or InvalidDataException or IOException or InvalidOperationException or HttpRequestException)
+        {
+            LearningStatus = $"Learning fly failed: {exception.Message}";
+            AddLog(LearningStatus);
+            StatusText = "Learning fly failed.";
+        }
+        finally
+        {
+            EndRun();
+        }
+    }
+
+    /// <summary>
+    /// A short demo training (not the official result): the first <see cref="TraderLearningContext.DemoHours"/> train hours
+    /// of the learning protocol (reward after each hour, before the next trial), then the 15 frozen test states.
+    /// </summary>
+    public async Task DemoTrainingAsync()
+    {
+        if (_learning is not { } learning || !IsDataLoaded || !IsBrainConnected)
+        {
+            return;
+        }
+
+        using var cancellation = BeginRun("Demo training the learning fly...");
+        try
+        {
+            var schedule = TraderLearningSchedule.Build(_candles, _snapshots, learning.Split);
+            if (schedule.TrainTrials.Count == 0)
+            {
+                StatusText = "The market data have no train hours for the demo.";
+                return;
+            }
+
+            var request = new TraderLearningRunRequest
+            {
+                Client = learning.Client, Calibration = learning.Calibration, Options = learning.Options, Schedule = schedule,
+                Job = new TraderJob(TraderFlyCondition.Learning), ProtocolId = "trader-demo", ProtocolSha256 = string.Empty,
+                TrainLimit = Math.Min(learning.DemoHours, schedule.TrainTrials.Count), RunId = "trader-demo",
+            };
+            await using var run = await TraderLearningRun.OpenAsync(request, cancellation.Token);
+            _demoRun = run;
+            var session = run.Session!;
+            session.IsRecordingEnabled = IsRecordingEnabled;
+            session.RecordedRunAvailable += OnDemoRecorded;
+            try
+            {
+                while (await run.StepAsync(cancellation.Token) is { } step)
+                {
+                    session.IsRecordingEnabled = IsRecordingEnabled;
+                    Progress = 100.0 * (step.StepIndex + 1) / run.StepCount;
+                    DemoText = step.IsTrain
+                        ? string.Create(CultureInfo.InvariantCulture,
+                            $"Train hour {step.StepIndex + 1}/{run.TrainSteps} · {step.Hour!.HourOpen:yyyy-MM-dd HH:mm} UTC · {TraderLearningStates.Label(step.StateIndex)} ({step.Trial.OdourId}) · V {step.Trial.Valence:+0.00;-0.00} -> {step.Action.ToString().ToUpperInvariant()}{(step.Reward is { } r ? $" · reward {r.Value:+0.000;-0.000}" : " · no reward")}")
+                        : string.Create(CultureInfo.InvariantCulture,
+                            $"Frozen test state {step.StateIndex + 1}/15 · {TraderLearningStates.Label(step.StateIndex)} · V {step.Trial.Valence:+0.00;-0.00} -> {step.Action.ToString().ToUpperInvariant()}");
+                }
+            }
+            finally
+            {
+                session.RecordedRunAvailable -= OnDemoRecorded;
+                _demoRun = null;
+            }
+
+            var table = run.StateTable()!;
+            SetLearnedFly(new LearnedFly("Learning fly (demo)", $"demo training: first {run.TrainSteps} train hours from {schedule.TrainTrials[0].HourOpen:yyyy-MM-dd} (not the official result)", table, Official: false));
+            StatusText = "Demo training complete; RUN BACKTEST adds the demo fly's Jul-Dec result.";
+        }
+        catch (OperationCanceledException)
+        {
+            StatusText = "Demo training stopped.";
+        }
+        catch (Exception exception) when (exception is BrainServiceException or LearningFingerprintMismatchException or InvalidDataException or InvalidOperationException or HttpRequestException)
+        {
+            StatusText = $"Demo training failed: {exception.Message}";
+            AddLog(StatusText);
+        }
+        finally
+        {
+            _demoRun = null;
+            EndRun();
+        }
+    }
+
+    internal IReadOnlyList<MarketSnapshot> TestSnapshots()
+    {
+        var split = _learning?.Split ?? TraderLearningProtocolWriter.OfficialSplit;
+        return _snapshots.Where(s => split.IsTest(s.Candle.OpenTime)).ToArray();
+    }
+
+    private void SetLearnedFly(LearnedFly fly)
+    {
+        _learnedFly = fly;
+        Raise(nameof(LearnedFly));
+        LearningStates.Clear();
+        var counts = _learning?.TrainStateCounts;
+        foreach (var state in fly.Table)
+        {
+            LearningStates.Add(new LearningStateRow(
+                state.Label, state.OdourId, state.Valence.ToString("+0.000;-0.000", CultureInfo.InvariantCulture), state.Delta.ToString("0.000", CultureInfo.InvariantCulture),
+                state.Action.ToString().ToUpperInvariant(), counts is { Count: TraderLearningStates.Count } ? counts[state.StateIndex].ToString(CultureInfo.InvariantCulture) : "-"));
+        }
+
+        LearningStatus = string.Create(CultureInfo.InvariantCulture,
+            $"{fly.Name}: {fly.Source}. Actions BUY/SELL/HOLD {fly.Table.Count(s => s.Action == TradeAction.Buy)}/{fly.Table.Count(s => s.Action == TradeAction.Sell)}/{fly.Table.Count(s => s.Action == TradeAction.Hold)}.");
+        AddLog(LearningStatus);
+    }
+
+    private void OnDemoRecorded(object? sender, RecordedRun run) => PublishLearningRun(run);
+
+    private void PublishLearningRun(RecordedRun run)
+    {
+        _history.Add(run);
+        RecordedRunAvailable?.Invoke(this, run);
     }
 
     public Task StopAsync()
@@ -412,6 +629,8 @@ public sealed class TraderViewModel : ObservableObject, IAsyncDisposable
         RunBacktestCommand.RaiseCanExecuteChanged();
         ReplayCommand.RaiseCanExecuteChanged();
         StopCommand.RaiseCanExecuteChanged();
+        LoadLearningFlyCommand.RaiseCanExecuteChanged();
+        DemoTrainingCommand.RaiseCanExecuteChanged();
     }
 
     private void AddLog(string line)

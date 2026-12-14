@@ -60,6 +60,7 @@
       </Border>
 
       <Border Grid.Row="0" Grid.Column="1" Grid.RowSpan="2" Margin="0,0,0,12">
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
         <StackPanel>
           <TextBlock FontWeight="SemiBold" Text="THE FLY'S VIEW"/>
           <TextBlock Style="{StaticResource Label}" Text="Hour"/>
@@ -83,7 +84,30 @@
           <Slider Minimum="0" Maximum="300" Value="{Binding ReplayDelayMilliseconds}" TickFrequency="10" IsSnapToTickEnabled="True"/>
           <ProgressBar Height="8" Margin="0,10,0,0" Maximum="100" Value="{Binding Progress, Mode=OneWay}"/>
           <TextBlock Margin="0,6,0,0" Foreground="#AAB7C5" TextWrapping="Wrap" Text="{Binding StatusText}"/>
+
+          <TextBlock Margin="0,16,0,0" FontWeight="SemiBold" Text="LEARNING FLY (task 0011 L6)"/>
+          <TextBlock Foreground="#8EA1B6" TextWrapping="Wrap" FontSize="11"
+                     Text="A plastic mushroom-body fly: one calibrated odour per market state (return x trend, 15 states), trained Feb-Jun 2024 with the next hour's volatility-scaled return as reward, weights frozen, then tested Jul-Dec. Not a prediction model."/>
+          <TextBlock Margin="0,6,0,0" TextWrapping="Wrap" Foreground="#FF8FA3" Text="{Binding LearningStatus}"/>
+          <TextBlock Margin="0,4,0,0" TextWrapping="Wrap" Foreground="#C08BFF" FontFamily="Consolas" FontSize="11" Text="{Binding DemoText}"/>
+          <CheckBox Margin="0,8,0,0" Foreground="#E7EDF5" IsChecked="{Binding IsTestHalfOnly}" Content="Backtest Jul-Dec only (the L6 test half)"/>
+          <DataGrid Margin="0,8,0,0" ItemsSource="{Binding LearningStates}" AutoGenerateColumns="False" IsReadOnly="True" HeadersVisibility="Column"
+                    Background="Transparent" RowBackground="#18212C" AlternatingRowBackground="#1D2834" Foreground="#E7EDF5"
+                    GridLinesVisibility="None" BorderThickness="0" FontSize="11">
+            <DataGrid.ColumnHeaderStyle>
+              <Style TargetType="DataGridColumnHeader"><Setter Property="Background" Value="#121A23"/><Setter Property="Foreground" Value="#8EA1B6"/><Setter Property="Padding" Value="6,2"/></Style>
+            </DataGrid.ColumnHeaderStyle>
+            <DataGrid.Columns>
+              <DataGridTextColumn Header="State" Binding="{Binding State}" Width="*"/>
+              <DataGridTextColumn Header="Odour" Binding="{Binding Odour}" Width="*"/>
+              <DataGridTextColumn Header="V" Binding="{Binding Valence}" Width="*"/>
+              <DataGridTextColumn Header="delta" Binding="{Binding Delta}" Width="*"/>
+              <DataGridTextColumn Header="Action" Binding="{Binding Action}" Width="*"/>
+              <DataGridTextColumn Header="Train" Binding="{Binding TrainTrials}" Width="0.8*"/>
+            </DataGrid.Columns>
+          </DataGrid>
         </StackPanel>
+        </ScrollViewer>
       </Border>
       <Border Grid.Row="2" Grid.Column="1">
         <ListBox ItemsSource="{Binding Log}" Height="160" Background="Transparent" BorderThickness="0"
@@ -95,6 +119,10 @@
       <Button Command="{Binding LoadDataCommand}" Content="RELOAD DATA"/>
       <Button Command="{Binding RunBacktestCommand}" Content="RUN BACKTEST (ALL)"/>
       <Button Command="{Binding ReplayCommand}" Content="REPLAY WITH THE FLY"/>
+      <Button Command="{Binding LoadLearningFlyCommand}" Content="LEARNING FLY" Background="#B0506A"
+              ToolTip="Load the official trader-v1 learning fly (its weights evaluated live when the brain runs, else its stored state actions)"/>
+      <Button Command="{Binding DemoTrainingCommand}" Content="DEMO TRAINING (2 WEEKS)" Background="#7B4FB8"
+              ToolTip="Train a plastic fly on the first two weeks of the train half (not the official result); open BRAIN VIEW for the LEARNING overlay"/>
       <Button Command="{Binding StopCommand}" Content="STOP" Background="#B5523B"/>
     </StackPanel>
   </Grid>

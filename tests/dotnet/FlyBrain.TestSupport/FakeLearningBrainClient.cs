@@ -78,6 +78,12 @@ public sealed class FakeLearningBrainClient : IBrainServiceClient
 
     public bool CreatesFrozenSessions { get; set; }
 
+    /// <summary>Round weights to float32 after every reward, like the engine (so export/import round trips are exact).</summary>
+    public bool Float32Weights { get; set; }
+
+    /// <summary>Delay of every step call (lets parallel workers interleave in tests).</summary>
+    public TimeSpan StepDelay { get; set; }
+
     public string? SessionId { get; private set; }
 
     public List<string> Calls { get; } = [];
@@ -179,6 +185,11 @@ public sealed class FakeLearningBrainClient : IBrainServiceClient
     public async Task<BrainStepResult> StepAsync(string sessionId, BrainStepRequest request, CancellationToken cancellationToken = default)
     {
         Calls.Add("step");
+        if (StepDelay > TimeSpan.Zero)
+        {
+            await Task.Delay(StepDelay, cancellationToken);
+        }
+
         var result = await _inner.StepAsync(sessionId, request, cancellationToken);
         _hasSteps = true;
         if (request.Stimulus is { Count: > 0 } stimulus)
@@ -264,7 +275,8 @@ public sealed class FakeLearningBrainClient : IBrainServiceClient
             dopamine[CompartmentTable[c].Name] = level;
             if (level > 0 && _eligibleOdour is { } odour)
             {
-                _weights[odour, c] = Math.Max(0, _weights[odour, c] * (1 - (0.1 * level)));
+                var updated = Math.Max(0, _weights[odour, c] * (1 - (0.1 * level)));
+                _weights[odour, c] = Float32Weights ? (float)updated : updated;
                 changed++;
             }
         }

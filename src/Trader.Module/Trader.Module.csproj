@@ -12,6 +12,8 @@
     <ProjectReference Include="..\Trader.Core\Trader.Core.csproj" />
     <ProjectReference Include="..\Trader.Market\Trader.Market.csproj" />
     <ProjectReference Include="..\Trader.Brain\Trader.Brain.csproj" />
+    <ProjectReference Include="..\Trader.Learning\Trader.Learning.csproj" />
+    <ProjectReference Include="..\FlyBrain.Learning\FlyBrain.Learning.csproj" />
   </ItemGroup>
 
   <ItemGroup>

@@ -924,6 +924,98 @@ but not required.
   window (section 10). It needs a re-measurement of the 16 odours, because
   the active-KC window would change.
 
+**Pre-registration (2026-12-13).**
+- File: `modules/learning/experiments/trader-v1/protocol.json`, written by
+  `Learning.Experiments trader-protocol` (`Trader.Learning.TraderLearningProtocolWriter`).
+- Committed in `955f2993d2ac2b0881cf123569575878d01412d2`, before any real L6 run.
+- SHA-256 of the file: `98bd4b6adec41afb4a57f341f8e57da79af750f16c61091298f3f3b4001ccf79`.
+- From this commit on, the protocol, the metrics and the pass criteria do not
+  change. Every run stores the SHA-256. The runner refuses other market files,
+  another calibration or readout, another frozen-Trader config, or a schedule
+  whose hash differs. A test regenerates the file byte for byte.
+
+The file makes these points of this section concrete:
+- **Train half.** The data start on 2024-01-01 and the tokens need 745 hours
+  of warm-up. The first train hour is therefore 2024-02-01 01:00 UTC, the
+  last is 2024-06-30 23:00. That gives 3,623 train trials, not the 4,368
+  hours of the compute estimate. The test half has 4,416 hours.
+- **Reward.** `R_{t+1} = ln(close/open)` of hour t+1. `σ24_t` is the frozen
+  Trader's 24 h volatility at the close of t; `r = 0` if `σ24_t ≤ 0`.
+- **Last train hour.** Its hour t+1 closes in the test half, so it gets no
+  reward call: no test-half price enters training. That leaves 3,622
+  rewarded trials.
+- **Train decisions.** A plastic fly's decision for hour t comes from trial
+  t's V, read before reward r_t.
+- **Frozen test half.** After the train half the weights are checkpointed.
+  They stay in the same session, which gets no further reward call. Weights
+  change only on a reward call (L3), and the run checks that the final
+  weights checksum equals the trained one.
+- **Shuffled reward.** The learning rewards are permuted across the 3,622
+  rewarded hours with SplitMix64(seed) and Fisher–Yates, as in L5. Seeds 1–5;
+  the hash of each permutation is in the file.
+- **Frozen fly.** The existing frozen Trader strategy, as this section says.
+  A mushroom-body fly with plasticity off keeps w0, so it equals the
+  zero-reward fly.
+- **Momentum.** BUY if the 24 h log return is > 0, SELL if it is < 0. The
+  module's trend-token momentum is reported only.
+- **Random.** `Trader.Core.RandomStrategy(seed, 0.1)`, seeds 1–20, median of
+  the test returns.
+- **Hourly Sharpe.** Mean / population std of the hourly equity returns, not
+  annualised.
+- **Train trials per state.** Fixed by the data. The smallest count is 29
+  (state R++ T−), so no state has fewer than 20 train trials.
+- **Execution.** Decision 16: 3 instances on ports 8766–8768, one job per
+  instance at a time, a checkpoint every 100 train trials.
+- **Smoke test.** The gate runs the first 24 train hours of the learning fly
+  and the 15 test states on one instance. It is not part of the result.
+
+#### Result (2026-12-14): NEGATIVE
+
+- **Run.** The official run used 3 instances (ports 8766–8768, decision 16)
+  and took 314 min wall clock, 15.6 h of run steps.
+  - The learning fly needed 2.75 s per trial.
+  - Every run checked: protocol SHA `98bd4b6a…`, 3,622 reward calls,
+    weights frozen in the test half, no weight change on a zero reward.
+- **Analysis.** `scripts/analyze_trader_learning.py`, output in
+  `modules/learning/experiments/trader-v1/summary.json` and `results.md`.
+  Raw runs stay in `data/learning/trader/`.
+
+| Strategy | Test return (Jul–Dec) | Max DD | Trades | Train return (Feb–Jun) |
+|---|---|---|---|---|
+| Learning fly | +48.55 % | 28.65 % | 1 | −14.56 % |
+| Shuffled-reward flies (seeds 1–5) | +48.55 % each | 28.65 % | 1 | −11.53 … −26.41 % |
+| Zero-reward fly | +0.00 % | 0 % | 0 | +0.00 % |
+| Frozen fly (existing Trader) | +35.82 % | 27.70 % | 21 | +40.97 % |
+| Buy & hold | +48.55 % | 28.65 % | 1 | +49.37 % |
+| Momentum (24 h return) | −22.83 % | 33.37 % | 429 | −19.59 % |
+| Random, median of 20 | −0.03 % | 23.74 % | 219.5 | +4.25 % |
+
+Criteria (strict `>`):
+- Learning fly > frozen fly: yes.
+- Learning fly > zero-reward fly: yes.
+- Learning fly > every shuffled fly: **no** (all six are equal).
+- Learning fly > random median: yes.
+
+The verdict is **NEGATIVE**.
+
+**Reading.**
+- At w0, V is negative in all 15 states, so every state's action is SELL.
+- Training raises V in every state by +2.0 to +5.3, so every state's action
+  becomes BUY. This includes states whose mean train reward was negative:
+  - R++ T+ (mean −0.167) changed by +5.04;
+  - R++ T− (mean −0.088) changed by +2.30.
+- The 5 shuffled-reward flies end with the same all-BUY table. So the change
+  depends on the reward distribution as a whole (3,622 rewards with a mean of
+  +0.013, the same values for every shuffle), not on which state was
+  rewarded with what.
+- In the test half the learning fly is therefore buy & hold: one trade and
+  the same equity curve. It beats the frozen fly, the zero-reward fly and
+  the random median only because BTC rose in Jul–Dec 2024.
+- This rule, with these odours and this reward, learned no state-specific
+  value of market states in Feb–Jun 2024.
+- This is one rule on one graph, one half-year and one asset. The result is
+  not evidence for or against market skill.
+
 ### 9.4 Calibration results (final, 2026-12-11): targets met
 
 **Status: L2 passed.** The section 9.1 targets (after decision 14) are met on
@@ -1260,6 +1352,9 @@ because it acts on pairs rather than on the transmitter evidence of rows.
 
 ### 9.6 L4 learning client check (2026-12-11)
 
+*All L4 numbers in this section were measured with measured_shares (before decision 15)*
+*(owner note 2026-12-13). L5 and later use `unused`.*
+
 **Client.**
 - `FlyBrain.BrainClient` covers all plasticity calls and maps every stable
   error code to a typed exception.
@@ -1287,7 +1382,7 @@ because it acts on pairs rather than on the transmitter evidence of rows.
 - A resume restores the checkpoint, drops trial lines written after it, and is
   refused on any fingerprint, readout-setting, protocol or seed mismatch.
 
-**Real-brain smoke run (gate, 20 trials).**
+**Real-brain smoke run (gate, 20 trials). Measured with measured_shares (before decision 15).**
 - Setup: A = odour-08, B = odour-11; 10 × (A, r = +1) interleaved with
   10 × (B, r = 0); then one test trial each of A and B.
 - Weights changed after every A reward (686–716 pairs per reward). B trials
@@ -1467,6 +1562,21 @@ Consequences:
 - Section 9.2: the L5 protocol uses the default readout. It reports the
   approach and avoid group changes as they are, without correcting them.
 - L5 runs one session at a time; `max_plastic_sessions` stays 2.
+
+### Owner notes and decision 16, 2026-12-13
+
+Recorded verbatim:
+
+- L5 is accepted as PASS. The summary.json pair-count bug (seeds 6 and 10) stays documented by the existing note in results.md;
+  no rerun. Mark the L4 numbers in spec section 9.6 as "measured with measured_shares (before decision 15)".
+- Decision 16: L6 may run in parallel by starting several independent brain-service instances on different localhost ports
+  (default 3 instances, ports 8766-8768, each with the unchanged default limits). No service limit is raised.
+
+Consequences:
+- Section 9.6: the L4 numbers are marked as measured with `measured_shares`.
+- Section 9.3: the official L6 run uses 3 service instances on ports
+  8766–8768, one learning run per instance at a time. Each instance keeps
+  the default limits (4 sessions, `max_plastic_sessions` 2).
 
 ## 12. Sources (checked 2026-12-08)
 

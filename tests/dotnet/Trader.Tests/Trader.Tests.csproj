@@ -20,6 +20,9 @@
     <ProjectReference Include="..\..\..\src\Trader.Market\Trader.Market.csproj" />
     <ProjectReference Include="..\..\..\src\Trader.Brain\Trader.Brain.csproj" />
     <ProjectReference Include="..\..\..\src\FlyBrain.Common\FlyBrain.Common.csproj" />
+    <ProjectReference Include="..\..\..\src\FlyBrain.Learning\FlyBrain.Learning.csproj" />
+    <ProjectReference Include="..\..\..\src\Trader.Learning\Trader.Learning.csproj" />
+    <ProjectReference Include="..\..\..\src\Learning.Experiments\Learning.Experiments.csproj" />
   </ItemGroup>
 
   <ItemGroup>

@@ -13,6 +13,15 @@ using Learning.Experiments;
 // every seed and condition of the pre-registered protocol one session at a time, and writes the raw runs to
 // <runs>/conditioning/<run-id>/. Completed runs are skipped and interrupted ones resume, so a rerun continues.
 // Analysis: python scripts/analyze_conditioning.py.
+//
+// Task 0011 L6 (see TraderProgram):
+//   dotnet run --project src/Learning.Experiments -- trader --protocol modules/learning/experiments/trader-v1/protocol.json [--instances 3]
+//   dotnet run --project src/Learning.Experiments -- trader-protocol --protocol <new protocol.json>
+if (args.Length > 0 && TraderCommand.Handles(args[0]))
+{
+    return await TraderProgram.RunAsync(args);
+}
+
 ConditioningCommand command;
 try
 {

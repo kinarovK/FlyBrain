@@ -110,6 +110,18 @@ FlyBrain.App (WPF shell)
     official result.
   - The frozen "Fly brain" strategy is unchanged.
 
+## Files hashed by bytes
+
+The pre-registered protocols (`modules/learning/experiments/*/protocol.json`)
+record the SHA-256 of their input files' raw bytes.
+- `mb-calibration-v1.json` and `brain/configs/plasticity-v1.default.json` are
+  CRLF. `.gitattributes` stores them with `-text` (byte for byte); never
+  normalise them.
+- The calibration writer writes explicit bytes and keeps an existing file's
+  line endings (`scripts/mb_calibration.py`, `write_artifact`).
+- `tests/python/test_recorded_file_hashes.py` fails, with the line-ending
+  counts, if any recorded input no longer matches.
+
 ## Build, test, run
 
 ```powershell

@@ -12,3 +12,8 @@
 # Vendored third-party files are checksummed (VERSION.md); never rewrite their line endings.
 src/FlyBrain.Visualization.Wpf/Assets/BrainViewer/vendor/** -text
 modules/learning/**/*.json text eol=lf
+# Files hashed by bytes in the pre-registered protocols (conditioning-v1, trader-v1). Both were written with CRLF on
+# Windows and the protocols record the SHA-256 of those bytes (calibration 72864f63..., plasticity config 06414c41...).
+# Store them byte for byte, without line-ending conversion, so every checkout matches. Never normalise them.
+modules/learning/config/mb-calibration-v1.json -text
+brain/configs/plasticity-v1.default.json -text

@@ -156,3 +156,37 @@ def test_trader_token_names_follow_the_frozen_trader_enum() -> None:
     body = source[source.index("public enum MarketToken"):]
     names = re.findall(r"^\s+(\w+),", body[body.index("{"):body.index("}")], re.MULTILINE)
     assert tuple(names[:5]) == mb.TRADER_RETURN_TOKENS and tuple(names[5:8]) == mb.TRADER_TREND_TOKENS
+
+
+def test_writer_writes_explicit_bytes_and_keeps_the_line_ending_of_the_existing_file(tmp_path):
+    # The committed calibration is CRLF and hashed by bytes in the pre-registered protocols (ci-fix, 2026-12-16):
+    # rewriting it with identical content must give identical bytes.
+    import hashlib
+
+    from scripts.mb_calibration import artifact_bytes, dumps, write_artifact
+
+    artifact = {"format": "x", "values": [1, 2], "note": "é"}
+    new = tmp_path / "new.json"
+    assert write_artifact(new, artifact) == new.read_bytes() == dumps(artifact).encode("utf-8")
+    assert b"\r\n" not in new.read_bytes()
+
+    crlf = tmp_path / "crlf.json"
+    crlf.write_bytes(artifact_bytes(artifact, b"\r\n"))
+    before = hashlib.sha256(crlf.read_bytes()).hexdigest()
+    write_artifact(crlf, artifact)
+    assert hashlib.sha256(crlf.read_bytes()).hexdigest() == before
+    assert crlf.read_bytes().count(b"\r\n") == crlf.read_bytes().count(b"\n")
+
+
+def test_committed_calibration_regenerates_to_the_same_bytes():
+    import hashlib
+    import json
+
+    from scripts.mb_calibration import ARTIFACT, artifact_bytes, existing_line_ending
+    from scripts.neural_dynamics import repository_root
+
+    path = repository_root() / ARTIFACT
+    data = path.read_bytes()
+    assert existing_line_ending(path) == b"\r\n"
+    assert artifact_bytes(json.loads(data.decode("utf-8")), b"\r\n") == data
+    assert hashlib.sha256(data).hexdigest() == "72864f63a6c0effd44a73d7cd7aae9aa08256378818c1c2f95b4dd108b62201f"

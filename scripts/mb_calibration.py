@@ -434,6 +434,34 @@ def dumps(artifact: dict[str, Any]) -> str:
     return json.dumps(artifact, indent=1, ensure_ascii=False) + "\n"
 
 
+def artifact_bytes(artifact: dict[str, Any], line_ending: bytes = b"\n") -> bytes:
+    """The exact bytes of a calibration artifact: UTF-8, indent 1, the given line ending (LF or CRLF), final newline."""
+    if line_ending not in (b"\n", b"\r\n"):
+        raise ValueError("line_ending must be LF or CRLF")
+    return dumps(artifact).encode("utf-8").replace(b"\n", line_ending)
+
+
+def existing_line_ending(path: Path) -> bytes:
+    """CRLF if the file at path uses CRLF line endings, else LF (also for a missing file)."""
+    if not path.is_file():
+        return b"\n"
+    data = path.read_bytes()
+    return b"\r\n" if data.count(b"\r\n") and data.count(b"\r\n") == data.count(b"\n") else b"\n"
+
+
+def write_artifact(path: Path, artifact: dict[str, Any]) -> bytes:
+    """Write the artifact as explicit bytes (no text-mode newline translation) and return them.
+
+    The pre-registered protocols hash the calibration file by its bytes (mb-calibration-v1.json is stored CRLF,
+    SHA-256 72864f63..., and kept byte for byte by '-text' in .gitattributes). So an existing file keeps its line-ending
+    convention: regenerating identical content gives identical bytes and the same hash. A new file is written with LF.
+    """
+    data = artifact_bytes(artifact, existing_line_ending(path))
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(data)
+    return data
+
+
 def load_domain(data_dir: Path | None = None) -> tuple[MushroomBodyDomain, dict[str, Any]]:
     config = load_config(sign_mode="transmitter")
     return select_mushroom_body(default_data_dir() if data_dir is None else data_dir, config, load_whole_config()), config
@@ -464,9 +492,8 @@ def main(argv: list[str] | None = None) -> int:
                       "part_a_per_glomerulus": artifact["part_a"].get("in_band_with_per_glomerulus_amplitude"), "timings": timings}, indent=1))
     if args.write:
         path = repository_root() / (ARTIFACT if artifact["result"] == "targets_met" else DIAGNOSTIC_ARTIFACT)
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(dumps(artifact), encoding="utf-8", newline="\n")
-        print(f"wrote {path}")
+        data = write_artifact(path, artifact)
+        print(f"wrote {path} (sha256 {hashlib.sha256(data).hexdigest()})")
     if args.timings:
         args.timings.write_text(json.dumps(timings, indent=1), encoding="utf-8")
     return 0 if artifact["result"] == "targets_met" else 2

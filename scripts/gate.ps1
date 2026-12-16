@@ -9,6 +9,7 @@
   .\scripts\gate.ps1 -NoReal                     # fast part only
   .\scripts\gate.ps1 -DryRun                     # list the steps
   .\scripts\gate.ps1 -Sprint V2 -NoUi            # skip the WebView2 UI smoke tests
+  .\scripts\gate.ps1 -NoCheckoutSim               # skip the fresh-clone line-ending check
 #>
 [CmdletBinding()]
 param(
@@ -18,6 +19,7 @@ param(
     [switch]$RecordGolden,
     [switch]$DryRun,
     [switch]$NoUi,
+    [switch]$NoCheckoutSim,
     [int]$Port = 8765,
     [int]$ReadyTimeoutSeconds = 300
 )
@@ -43,6 +45,7 @@ $Steps = @(
     [pscustomobject]@{ Name = "pytest";       Command = ".venv\Scripts\python.exe -m pytest tests\python -q -p no:cacheprovider" },
     [pscustomobject]@{ Name = "real-pytest";  Command = ".venv\Scripts\python.exe -m pytest tests\python\real -q with FLYBRAIN_REAL=1 (real FlyWire data, in-process service; no port)" },
     [pscustomobject]@{ Name = "js-test";      Command = "node --test tests/js/**/*.test.mjs (optional: skipped when Node is not on PATH)" },
+    [pscustomobject]@{ Name = "checkout-sim"; Command = "fresh clones of the committed HEAD with core.autocrlf=true (Windows CI) and LF: recorded-hash pytest in both, dotnet test Trader.Tests + FlyBrain.Learning.Tests in the CRLF clone (optional: -NoCheckoutSim)" },
     [pscustomobject]@{ Name = "brain-start";  Command = "python -m brain_service.server (port $Port), wait for /health/ready" },
     [pscustomobject]@{ Name = "real-tests";   Command = "dotnet test FlyBrain.sln --no-build -m:1 (sequential) with FLYBRAIN_REAL=1 (+ FLYBRAIN_UI=1 in an interactive session)" },
     [pscustomobject]@{ Name = "brain-stop";   Command = "stop the service, assert no brain_service process and ports $Port, $($ExtraBrainPorts -join '/') free" }
@@ -53,6 +56,7 @@ if ($DryRun) {
     foreach ($step in $Steps) {
         $note = if ($step.Name -in @("real-pytest", "brain-start", "real-tests", "brain-stop") -and -not $RunReal) { " [skipped: FlyWire data or .venv missing, or -NoReal]" }
                 elseif ($step.Name -eq "js-test" -and -not $Node) { " [skipped: Node not on PATH]" }
+                elseif ($step.Name -eq "checkout-sim" -and $NoCheckoutSim) { " [skipped: -NoCheckoutSim]" }
                 else { "" }
         Write-Output ("STEP {0}: {1}{2}" -f $step.Name, $step.Command, $note)
     }
@@ -155,6 +159,44 @@ try {
         }) -and $allOk
     } else {
         Add-Result "js-test" $true 0 "skipped (Node not on PATH)"
+    }
+
+    if ($NoCheckoutSim) {
+        Add-Result "checkout-sim" $true 0 "skipped (-NoCheckoutSim)"
+    } elseif ($allOk) {
+        # Files hashed by their raw bytes (protocol inputs, protocols, Topo configs) must be byte-identical in every
+        # checkout. The windows-latest CI runner clones with core.autocrlf=true, which a developer checkout may not use,
+        # so clone the committed HEAD both ways and run the byte-hash tests there (ci-fix2, 2026-12-16).
+        # Uncommitted changes are not part of the clones.
+        $simRoot = Join-Path $LogDir "checkout-sim"
+        $head = (git rev-parse HEAD).Trim()
+        $allOk = (Invoke-Step "checkout-sim" {
+            foreach ($mode in @(@{ Name = "crlf"; AutoCrlf = "true" }, @{ Name = "lf"; AutoCrlf = "false" })) {
+                $dir = Join-Path $simRoot $mode.Name
+                git clone -q --no-checkout -c "core.autocrlf=$($mode.AutoCrlf)" -c core.eol=lf $Root $dir
+                if ($LASTEXITCODE -ne 0) { return }
+                git -C $dir checkout -q --detach $head
+                if ($LASTEXITCODE -ne 0) { return }
+                Write-Output "== $($mode.Name) clone (core.autocrlf=$($mode.AutoCrlf)) at $head"
+                Push-Location $dir
+                try {
+                    & $Python -m pytest tests\python\test_recorded_file_hashes.py -q -p no:cacheprovider
+                    if ($LASTEXITCODE -ne 0) { return }
+                    if ($mode.Name -eq "crlf") {
+                        foreach ($project in @("tests\dotnet\Trader.Tests", "tests\dotnet\FlyBrain.Learning.Tests")) {
+                            dotnet test $project -nodeReuse:false
+                            if ($LASTEXITCODE -ne 0) { return }
+                        }
+                    }
+                } finally {
+                    Pop-Location
+                }
+            }
+        } { param($t)
+            $py = [regex]::Matches($t, "(\d+) passed").Count
+            "autocrlf=true and LF clones: hash tests passed in $py runs; CRLF clone dotnet $(Get-DotnetTestSummary $t)"
+        }) -and $allOk
+        Remove-Item -Recurse -Force $simRoot -ErrorAction SilentlyContinue
     }
 
     if ($RunReal -and $allOk) {

@@ -12,8 +12,17 @@
 # Vendored third-party files are checksummed (VERSION.md); never rewrite their line endings.
 src/FlyBrain.Visualization.Wpf/Assets/BrainViewer/vendor/** -text
 modules/learning/**/*.json text eol=lf
-# Files hashed by bytes in the pre-registered protocols (conditioning-v1, trader-v1). Both were written with CRLF on
-# Windows and the protocols record the SHA-256 of those bytes (calibration 72864f63..., plasticity config 06414c41...).
-# Store them byte for byte, without line-ending conversion, so every checkout matches. Never normalise them.
+# Files whose raw bytes are hashed somewhere (recorded SHA-256 in a protocol, summary or evaluation record, or checked by
+# a test): store and check them out byte for byte on every platform, whatever core.autocrlf says. Never normalise them.
+# The calibration and plasticity config are CRLF (written on Windows); the protocols record those bytes (72864f63...,
+# 06414c41...). tests/python/test_recorded_file_hashes.py checks the hashes and that every file below is -text.
+# Pre-registered learning protocols: their inputs and the protocols themselves (summary.json records their SHA-256).
 modules/learning/config/mb-calibration-v1.json -text
 brain/configs/plasticity-v1.default.json -text
+modules/learning/config/learning-client-v1.json -text
+modules/trader/config/brain-trader.json -text
+modules/learning/experiments/conditioning-v1/protocol.json -text
+modules/learning/experiments/trader-v1/protocol.json -text
+# Topo coordinate-decoding-v1 blind evaluation records the SHA-256 of its two configs.
+modules/topo/config/brain-channels.json -text
+modules/topo/config/readout-population.json -text

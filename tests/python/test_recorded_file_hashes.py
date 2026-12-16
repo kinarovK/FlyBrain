@@ -7,12 +7,18 @@ breaks them silently. The two CRLF files (mb-calibration-v1.json, plasticity-v1.
 
 import hashlib
 import json
+import shutil
+import subprocess
 from pathlib import Path
 
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
 PROTOCOLS = sorted((ROOT / "modules" / "learning" / "experiments").glob("*/protocol.json"))
+TOPO_BLIND = ROOT / "modules" / "topo" / "experiments" / "coordinate-decoding-v1" / "blind-evaluation.json"
+TOPO_HASHED = {"channels_sha256": "modules/topo/config/brain-channels.json",
+               "readout_population_sha256": "modules/topo/config/readout-population.json"}
+VENDOR = "src/FlyBrain.Visualization.Wpf/Assets/BrainViewer/vendor"
 
 
 def _sha256(path: Path) -> str:
@@ -67,3 +73,32 @@ def test_the_summary_records_the_protocol_bytes(protocol_path: Path):
         pytest.skip("no summary yet")
     recorded = json.loads(summary_path.read_text(encoding="utf-8"))["protocol"]["sha256"]
     assert _sha256(protocol_path) == recorded, f"{protocol_path.relative_to(ROOT).as_posix()} no longer hashes to the SHA-256 its summary.json records"
+
+
+def _topo_recorded() -> list[tuple[str, Path, str]]:
+    configuration = json.loads(TOPO_BLIND.read_text(encoding="utf-8"))["configuration"]
+    return [(key, ROOT / path, configuration[key].lower()) for key, path in TOPO_HASHED.items()]
+
+
+def test_topo_blind_evaluation_config_hashes_match():
+    problems = [f"{path.relative_to(ROOT).as_posix()} hashes to {_sha256(path)}, blind-evaluation.json records {recorded} "
+                f"(file has {_line_endings(path)})" for _, path, recorded in _topo_recorded() if _sha256(path) != recorded]
+    assert not problems, "\n".join(problems)
+
+
+def _byte_hashed_files() -> list[str]:
+    files = {path.relative_to(ROOT).as_posix() for protocol in PROTOCOLS for _, path, _, required in _recorded_files(protocol) if required}
+    files |= {protocol.relative_to(ROOT).as_posix() for protocol in PROTOCOLS}
+    files |= set(TOPO_HASHED.values())
+    files |= {path.relative_to(ROOT).as_posix() for path in (ROOT / VENDOR).rglob("*") if path.is_file()}
+    return sorted(files)
+
+
+def test_every_byte_hashed_file_is_stored_without_line_ending_conversion():
+    """A '-text' rule in .gitattributes keeps every checkout byte-identical, whatever core.autocrlf is (Windows CI)."""
+    if shutil.which("git") is None or not (ROOT / ".git").exists():
+        pytest.skip("not a git checkout")
+    files = _byte_hashed_files()
+    output = subprocess.run(["git", "check-attr", "text", "--", *files], cwd=ROOT, capture_output=True, text=True, check=True).stdout
+    converted = [line.split(": text: ")[0] for line in output.splitlines() if not line.endswith(": text: unset")]
+    assert not converted, "add an exact '<path> -text' rule to .gitattributes for: " + ", ".join(converted)

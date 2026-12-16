@@ -119,8 +119,17 @@ record the SHA-256 of their input files' raw bytes.
   normalise them.
 - The calibration writer writes explicit bytes and keeps an existing file's
   line endings (`scripts/mb_calibration.py`, `write_artifact`).
+- `.gitattributes` gives every byte-hashed file an exact `-text` rule:
+  - the protocol inputs and both protocols;
+  - the two Topo configs recorded by `blind-evaluation.json`;
+  - the vendored viewer files.
 - `tests/python/test_recorded_file_hashes.py` fails, with the line-ending
-  counts, if any recorded input no longer matches.
+  counts, if any recorded hash no longer matches. It also fails if a
+  byte-hashed file lacks `-text`.
+- The gate step `checkout-sim` simulates the Windows CI checkout. It clones
+  the committed HEAD with `core.autocrlf=true` and with LF, and reruns the
+  hash tests and the Trader and learning .NET tests there. Skip it with
+  `-NoCheckoutSim`.
 
 ## Build, test, run
 

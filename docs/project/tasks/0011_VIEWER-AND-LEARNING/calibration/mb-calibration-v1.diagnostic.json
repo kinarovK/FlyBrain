@@ -1,0 +1,2217 @@
+{
+ "format": "flybrain-mb-calibration",
+ "version": 1,
+ "created_by": "scripts/mb_calibration.py",
+ "spec": "docs/project/tasks/0011_VIEWER-AND-LEARNING/learning-spec.md (sections 3, 9.1; owner decision 12)",
+ "note": "Calibration of a simplified model on structural connectivity. Odour channels are fixed glomerulus combinations, not real odours.",
+ "result": "targets_not_met",
+ "reasons": [
+  "only 2 odours meet the band and overlap limits (need 10)"
+ ],
+ "domain": {
+  "name": "mushroom_body",
+  "source_manifest_sha256": "795ec5f8fdfd513eec8a35097c4296beb830c59260b5de16dff98c71113b780f",
+  "rule_version": "mushroom-body-domain-v1",
+  "root_ids_sha256": "a8639911ba9629d5a2bf744c1b98d7174a3c934853eb31ede75d51fb3c75359e",
+  "kc_mbon_pairs_sha256": "a096892c94fb8984980cc09ebbaff88d0ed88883f647274f0f91fcf796d40976",
+  "matrix_sha256": "c72cf7066ee91a440cf68299f2fa0af226330b9980fa40bcf26a70b915942ac7",
+  "transmitter_mode": "transmitter",
+  "fingerprint": "9333696599c6aa1fc7a3cb16034cfeb6a96fd1283369c5b8b3f2009968e4c301",
+  "neurons": 5837,
+  "kenyon_cells": 5177
+ },
+ "targets": {
+  "kc_fraction_min": 0.02,
+  "kc_fraction_max": 0.1,
+  "mean_jaccard_max": 0.2,
+  "max_jaccard_max": 0.4,
+  "min_odours": 10,
+  "aim_odours": 16,
+  "triple_fraction_target": 0.2
+ },
+ "measurement": {
+  "window": "drive + settle",
+  "active": "at least one spike in the window",
+  "dt_ms": 0.1,
+  "safety": "engine evaluate_safety per step (service policy)",
+  "no_drive_steps": 1000,
+  "no_drive_spikes": 0
+ },
+ "grids": {
+  "amplitudes_mV_per_ms": [
+   2.0,
+   3.0,
+   5.0,
+   10.0,
+   20.0,
+   40.0,
+   100.0
+  ],
+  "durations_ms": [
+   20,
+   30,
+   40,
+   50,
+   60,
+   80
+  ],
+  "settle_ms": 50,
+  "amplitude_factors": [
+   0.5,
+   0.63,
+   0.79,
+   1.0,
+   1.26,
+   1.59,
+   2.0
+  ]
+ },
+ "candidates": {
+  "seed": 20261208,
+  "count": 32,
+  "k_min": 4,
+  "k_max": 8,
+  "glomeruli_by_rank": "0-based indices into the channel order of GET /api/v1/brain/domains/mushroom_body/channels",
+  "list": [
+   {
+    "candidate_index": 1,
+    "glomeruli": [
+     "DC3",
+     "VA7m",
+     "DL2d",
+     "DL5",
+     "VM4",
+     "VP1d"
+    ],
+    "pn_count": 30,
+    "amplitude_factor": 1.0,
+    "kc_fraction": 0.146031,
+    "in_band": false,
+    "selected": false,
+    "safety_status": "completed"
+   },
+   {
+    "candidate_index": 2,
+    "glomeruli": [
+     "VA6",
+     "VM3",
+     "V",
+     "DC4"
+    ],
+    "pn_count": 10,
+    "amplitude_factor": 1.0,
+    "kc_fraction": 0.021634,
+    "in_band": true,
+    "selected": true,
+    "safety_status": "completed"
+   },
+   {
+    "candidate_index": 3,
+    "glomeruli": [
+     "DP1l",
+     "VC2",
+     "VL2p",
+     "DM3",
+     "DL3"
+    ],
+    "pn_count": 15,
+    "amplitude_factor": 1.0,
+    "kc_fraction": 0.103342,
+    "in_band": false,
+    "selected": false,
+    "safety_status": "completed"
+   },
+   {
+    "candidate_index": 4,
+    "glomeruli": [
+     "DA1",
+     "VA3",
+     "DM6",
+     "VM5v"
+    ],
+    "pn_count": 31,
+    "amplitude_factor": 0.5,
+    "kc_fraction": 0.077265,
+    "in_band": true,
+    "selected": false,
+    "safety_status": "completed"
+   },
+   {
+    "candidate_index": 5,
+    "glomeruli": [
+     "DC3",
+     "DL5",
+     "DM3",
+     "VM4"
+    ],
+    "pn_count": 14,
+    "amplitude_factor": 1.0,
+    "kc_fraction": 0.091559,
+    "in_band": true,
+    "selected": false,
+    "safety_status": "completed"
+   },
+   {
+    "candidate_index": 6,
+    "glomeruli": [
+     "DC1",
+     "DM4",
+     "VA3",
+     "DL2v",
+     "VA6",
+     "VC4",
+     "VL2p",
+     "VA5"
+    ],
+    "pn_count": 31,
+    "amplitude_factor": 1.0,
+    "kc_fraction": 0.355611,
+    "in_band": false,
+    "selected": false,
+    "safety_status": "completed"
+   },
+   {
+    "candidate_index": 7,
+    "glomeruli": [
+     "VC3",
+     "DL2v",
+     "VA4",
+     "VA7m",
+     "VA5",
+     "VM1",
+     "VM7v",
+     "VL1"
+    ],
+    "pn_count": 40,
+    "amplitude_factor": 1.0,
+    "kc_fraction": 0.271972,
+    "in_band": false,
+    "selected": false,
+    "safety_status": "completed"
+   },
+   {
+    "candidate_index": 8,
+    "glomeruli": [
+     "DM2",
+     "VA6",
+     "VM3",
+     "VM7v"
+    ],
+    "pn_count": 14,
+    "amplitude_factor": 0.79,
+    "kc_fraction": 0.033031,
+    "in_band": true,
+    "selected": false,
+    "safety_status": "completed"
+   },
+   {
+    "candidate_index": 9,
+    "glomeruli": [
+     "VM5d",
+     "DA1",
+     "VM6",
+     "VA5",
+     "VC1",
+     "VM4",
+     "DA2"
+    ],
+    "pn_count": 50,
+    "amplitude_factor": 1.0,
+    "kc_fraction": 0.260382,
+    "in_band": false,
+    "selected": false,
+    "safety_status": "completed"
+   },
+   {
+    "candidate_index": 10,
+    "glomeruli": [
+     "DP1m",
+     "DC1",
+     "DA1",
+     "DM4",
+     "VA2",
+     "VC3",
+     "DC2"
+    ],
+    "pn_count": 35,
+    "amplitude_factor": 1.0,
+    "kc_fraction": 0.43249,
+    "in_band": false,
+    "selected": false,
+    "safety_status": "completed"
+   },
+   {
+    "candidate_index": 11,
+    "glomeruli": [
+     "DL1",
+     "VM6",
+     "VL2p",
+     "VA1v"
+    ],
+    "pn_count": 17,
+    "amplitude_factor": 1.0,
+    "kc_fraction": 0.122658,
+    "in_band": false,
+    "selected": false,
+    "safety_status": "completed"
+   },
+   {
+    "candidate_index": 12,
+    "glomeruli": [
+     "DP1l",
+     "VC5",
+     "VC4",
+     "VP2",
+     "VL1"
+    ],
+    "pn_count": 16,
+    "amplitude_factor": 1.0,
+    "kc_fraction": 0.108943,
+    "in_band": false,
+    "selected": false,
+    "safety_status": "completed"
+   },
+   {
+    "candidate_index": 13,
+    "glomeruli": [
+     "VA3",
+     "VA1d",
+     "DC2",
+     "D",
+     "VA1v",
+     "VM7v",
+     "DA4l",
+     "DL4"
+    ],
+    "pn_count": 37,
+    "amplitude_factor": 1.0,
+    "kc_fraction": 0.222716,
+    "in_band": false,
+    "selected": false,
+    "safety_status": "completed"
+   },
+   {
+    "candidate_index": 14,
+    "glomeruli": [
+     "DP1l",
+     "VA3",
+     "VL2a",
+     "VC4",
+     "VA7l",
+     "DA4l"
+    ],
+    "pn_count": 17,
+    "amplitude_factor": 1.0,
+    "kc_fraction": 0.139849,
+    "in_band": false,
+    "selected": false,
+    "safety_status": "completed"
+   },
+   {
+    "candidate_index": 15,
+    "glomeruli": [
+     "DA1",
+     "VA4",
+     "DC2",
+     "VM5v",
+     "VM4",
+     "DL4"
+    ],
+    "pn_count": 34,
+    "amplitude_factor": 0.63,
+    "kc_fraction": 0.098319,
+    "in_band": true,
+    "selected": false,
+    "safety_status": "completed"
+   },
+   {
+    "candidate_index": 16,
+    "glomeruli": [
+     "DA1",
+     "D",
+     "VA1v",
+     "VM7v",
+     "DM3",
+     "DA4l"
+    ],
+    "pn_count": 38,
+    "amplitude_factor": 0.5,
+    "kc_fraction": 0.095422,
+    "in_band": true,
+    "selected": false,
+    "safety_status": "completed"
+   },
+   {
+    "candidate_index": 17,
+    "glomeruli": [
+     "DC1",
+     "DL1",
+     "VA6",
+     "VA1d",
+     "D",
+     "VM3",
+     "VM1"
+    ],
+    "pn_count": 28,
+    "amplitude_factor": 1.0,
+    "kc_fraction": 0.278347,
+    "in_band": false,
+    "selected": false,
+    "safety_status": "completed"
+   },
+   {
+    "candidate_index": 18,
+    "glomeruli": [
+     "DM2",
+     "VC3",
+     "VM7d",
+     "VC4"
+    ],
+    "pn_count": 22,
+    "amplitude_factor": 0.63,
+    "kc_fraction": 0.085764,
+    "in_band": true,
+    "selected": false,
+    "safety_status": "completed"
+   },
+   {
+    "candidate_index": 19,
+    "glomeruli": [
+     "VA4",
+     "VM3",
+     "DM5",
+     "V",
+     "VC1",
+     "DA2"
+    ],
+    "pn_count": 26,
+    "amplitude_factor": 0.63,
+    "kc_fraction": 0.097547,
+    "in_band": true,
+    "selected": false,
+    "safety_status": "completed"
+   },
+   {
+    "candidate_index": 20,
+    "glomeruli": [
+     "DC1",
+     "VM3",
+     "DL5",
+     "V"
+    ],
+    "pn_count": 10,
+    "amplitude_factor": 1.0,
+    "kc_fraction": 0.099285,
+    "in_band": true,
+    "selected": false,
+    "safety_status": "completed"
+   },
+   {
+    "candidate_index": 21,
+    "glomeruli": [
+     "VA7m",
+     "VL2p",
+     "V",
+     "VP1d"
+    ],
+    "pn_count": 12,
+    "amplitude_factor": 1.0,
+    "kc_fraction": 0.055051,
+    "in_band": true,
+    "selected": true,
+    "safety_status": "completed"
+   },
+   {
+    "candidate_index": 22,
+    "glomeruli": [
+     "DP1m",
+     "DC1",
+     "D",
+     "VM7d",
+     "VM3",
+     "VA5",
+     "DA4m",
+     "VL1"
+    ],
+    "pn_count": 29,
+    "amplitude_factor": 0.5,
+    "kc_fraction": 0.09774,
+    "in_band": true,
+    "selected": false,
+    "safety_status": "completed"
+   },
+   {
+    "candidate_index": 23,
+    "glomeruli": [
+     "VM5d",
+     "VA4",
+     "DL2d",
+     "VM5v"
+    ],
+    "pn_count": 27,
+    "amplitude_factor": 0.63,
+    "kc_fraction": 0.091559,
+    "in_band": true,
+    "selected": false,
+    "safety_status": "completed"
+   },
+   {
+    "candidate_index": 24,
+    "glomeruli": [
+     "DM1",
+     "VA1d",
+     "VL2a",
+     "VA7m",
+     "VC1",
+     "VP1m",
+     "DA4m"
+    ],
+    "pn_count": 22,
+    "amplitude_factor": 0.63,
+    "kc_fraction": 0.085571,
+    "in_band": true,
+    "selected": false,
+    "safety_status": "completed"
+   },
+   {
+    "candidate_index": 25,
+    "glomeruli": [
+     "DL1",
+     "VL2a",
+     "D",
+     "DL2d",
+     "VM2",
+     "VA1v",
+     "DA3"
+    ],
+    "pn_count": 39,
+    "amplitude_factor": 1.0,
+    "kc_fraction": 0.204945,
+    "in_band": false,
+    "selected": false,
+    "safety_status": "completed"
+   },
+   {
+    "candidate_index": 26,
+    "glomeruli": [
+     "VA2",
+     "VA1d",
+     "VL2a",
+     "DM5",
+     "VM5v",
+     "VC1",
+     "VP2"
+    ],
+    "pn_count": 25,
+    "amplitude_factor": 0.63,
+    "kc_fraction": 0.092331,
+    "in_band": true,
+    "selected": false,
+    "safety_status": "completed"
+   },
+   {
+    "candidate_index": 27,
+    "glomeruli": [
+     "DA1",
+     "VC3",
+     "D",
+     "VC1",
+     "VP2"
+    ],
+    "pn_count": 33,
+    "amplitude_factor": 0.5,
+    "kc_fraction": 0.094843,
+    "in_band": true,
+    "selected": false,
+    "safety_status": "completed"
+   },
+   {
+    "candidate_index": 28,
+    "glomeruli": [
+     "DM2",
+     "VA6",
+     "DC2",
+     "DL2d",
+     "DM3",
+     "DC4",
+     "VP2"
+    ],
+    "pn_count": 26,
+    "amplitude_factor": 1.0,
+    "kc_fraction": 0.207456,
+    "in_band": false,
+    "selected": false,
+    "safety_status": "completed"
+   },
+   {
+    "candidate_index": 29,
+    "glomeruli": [
+     "VC5",
+     "VA4",
+     "VA7m",
+     "V",
+     "VM1",
+     "VM4"
+    ],
+    "pn_count": 24,
+    "amplitude_factor": 0.63,
+    "kc_fraction": 0.097547,
+    "in_band": true,
+    "selected": false,
+    "safety_status": "completed"
+   },
+   {
+    "candidate_index": 30,
+    "glomeruli": [
+     "DC1",
+     "DM6",
+     "VM3",
+     "VC1",
+     "VP2",
+     "VP1d"
+    ],
+    "pn_count": 18,
+    "amplitude_factor": 1.0,
+    "kc_fraction": 0.13927,
+    "in_band": false,
+    "selected": false,
+    "safety_status": "completed"
+   },
+   {
+    "candidate_index": 31,
+    "glomeruli": [
+     "DM2",
+     "DM6",
+     "VC5",
+     "DM5",
+     "VA7l",
+     "DC4",
+     "VP1d",
+     "DA3"
+    ],
+    "pn_count": 30,
+    "amplitude_factor": 0.5,
+    "kc_fraction": 0.093684,
+    "in_band": true,
+    "selected": false,
+    "safety_status": "completed"
+   },
+   {
+    "candidate_index": 32,
+    "glomeruli": [
+     "DC1",
+     "VA2",
+     "DL2v",
+     "VM7d",
+     "VC2",
+     "V",
+     "VM7v",
+     "VA7l"
+    ],
+    "pn_count": 27,
+    "amplitude_factor": 0.5,
+    "kc_fraction": 0.097933,
+    "in_band": true,
+    "selected": false,
+    "safety_status": "completed"
+   }
+  ]
+ },
+ "selected": {
+  "amplitude_mV_per_ms": 2.0,
+  "drive_ms": 60,
+  "drive_steps": 600,
+  "settle_ms": 50,
+  "settle_steps": 500,
+  "amplitude_factors_used": true,
+  "odour_count": 2,
+  "mean_jaccard": 0.167647,
+  "max_jaccard": 0.167647
+ },
+ "odours": [
+  {
+   "odour_id": "odour-02",
+   "rank": 1,
+   "candidate_index": 2,
+   "glomeruli": [
+    "VA6",
+    "VM3",
+    "V",
+    "DC4"
+   ],
+   "channel_ids": [
+    "glom-VA6",
+    "glom-VM3",
+    "glom-V",
+    "glom-DC4"
+   ],
+   "pn_root_ids": [
+    720575940610048981,
+    720575940613579943,
+    720575940616566133,
+    720575940617917760,
+    720575940626143806,
+    720575940627480586,
+    720575940630546540,
+    720575940630914858,
+    720575940636873791,
+    720575940637594334
+   ],
+   "amplitude_factor": 1.0,
+   "amplitude_mV_per_ms": 2.0,
+   "kc_active": 112,
+   "kc_fraction": 0.021634,
+   "kc_active_sha256": "6979cd3adea81374f41fc636c964f8932dbdf33ba4e00dea983a64cd72eb480f",
+   "mbon_active": 67,
+   "apl_active": 2,
+   "safety_status": "completed"
+  },
+  {
+   "odour_id": "odour-21",
+   "rank": 2,
+   "candidate_index": 21,
+   "glomeruli": [
+    "VA7m",
+    "VL2p",
+    "V",
+    "VP1d"
+   ],
+   "channel_ids": [
+    "glom-VA7m",
+    "glom-VL2p",
+    "glom-V",
+    "glom-VP1d"
+   ],
+   "pn_root_ids": [
+    720575940609891886,
+    720575940618865112,
+    720575940620068518,
+    720575940622574532,
+    720575940623913364,
+    720575940626143806,
+    720575940628035543,
+    720575940628467611,
+    720575940629011655,
+    720575940630546540,
+    720575940639680957,
+    720575940640398477
+   ],
+   "amplitude_factor": 1.0,
+   "amplitude_mV_per_ms": 2.0,
+   "kc_active": 285,
+   "kc_fraction": 0.055051,
+   "kc_active_sha256": "a1be0b103db4f95b78d05c4d61d460c1513f9337a50322ae10808acfc5ae5087",
+   "mbon_active": 88,
+   "apl_active": 2,
+   "safety_status": "completed"
+  }
+ ],
+ "overlap": {
+  "odour_ids": [
+   "odour-02",
+   "odour-21"
+  ],
+  "jaccard": [
+   [
+    1.0,
+    0.167647
+   ],
+   [
+    0.167647,
+    1.0
+   ]
+  ]
+ },
+ "triples": {
+  "seed": 20261209,
+  "target_max_fraction": 0.2,
+  "triples": []
+ },
+ "part_b_grid": [
+  {
+   "amplitude_mV_per_ms": 2.0,
+   "drive_ms": 20,
+   "in_band": 3,
+   "selected": 1,
+   "unsafe": 0,
+   "median_fraction": 0.000193
+  },
+  {
+   "amplitude_mV_per_ms": 2.0,
+   "drive_ms": 30,
+   "in_band": 12,
+   "selected": 1,
+   "unsafe": 0,
+   "median_fraction": 0.074657
+  },
+  {
+   "amplitude_mV_per_ms": 2.0,
+   "drive_ms": 40,
+   "in_band": 5,
+   "selected": 1,
+   "unsafe": 0,
+   "median_fraction": 0.107108
+  },
+  {
+   "amplitude_mV_per_ms": 2.0,
+   "drive_ms": 50,
+   "in_band": 5,
+   "selected": 1,
+   "unsafe": 0,
+   "median_fraction": 0.132895
+  },
+  {
+   "amplitude_mV_per_ms": 2.0,
+   "drive_ms": 60,
+   "in_band": 4,
+   "selected": 2,
+   "unsafe": 0,
+   "median_fraction": 0.156075
+  },
+  {
+   "amplitude_mV_per_ms": 2.0,
+   "drive_ms": 80,
+   "in_band": 0,
+   "selected": 0,
+   "unsafe": 0,
+   "median_fraction": 0.298725
+  },
+  {
+   "amplitude_mV_per_ms": 3.0,
+   "drive_ms": 20,
+   "in_band": 11,
+   "selected": 1,
+   "unsafe": 0,
+   "median_fraction": 0.001738
+  },
+  {
+   "amplitude_mV_per_ms": 3.0,
+   "drive_ms": 30,
+   "in_band": 6,
+   "selected": 1,
+   "unsafe": 0,
+   "median_fraction": 0.106239
+  },
+  {
+   "amplitude_mV_per_ms": 3.0,
+   "drive_ms": 40,
+   "in_band": 4,
+   "selected": 1,
+   "unsafe": 0,
+   "median_fraction": 0.137725
+  },
+  {
+   "amplitude_mV_per_ms": 3.0,
+   "drive_ms": 50,
+   "in_band": 0,
+   "selected": 0,
+   "unsafe": 0,
+   "median_fraction": 0.190458
+  },
+  {
+   "amplitude_mV_per_ms": 3.0,
+   "drive_ms": 60,
+   "in_band": 0,
+   "selected": 0,
+   "unsafe": 0,
+   "median_fraction": 0.282886
+  },
+  {
+   "amplitude_mV_per_ms": 3.0,
+   "drive_ms": 80,
+   "in_band": 0,
+   "selected": 0,
+   "unsafe": 0,
+   "median_fraction": 0.420707
+  },
+  {
+   "amplitude_mV_per_ms": 5.0,
+   "drive_ms": 20,
+   "in_band": 13,
+   "selected": 1,
+   "unsafe": 0,
+   "median_fraction": 0.096967
+  },
+  {
+   "amplitude_mV_per_ms": 5.0,
+   "drive_ms": 30,
+   "in_band": 4,
+   "selected": 1,
+   "unsafe": 0,
+   "median_fraction": 0.132026
+  },
+  {
+   "amplitude_mV_per_ms": 5.0,
+   "drive_ms": 40,
+   "in_band": 0,
+   "selected": 0,
+   "unsafe": 0,
+   "median_fraction": 0.20253
+  },
+  {
+   "amplitude_mV_per_ms": 5.0,
+   "drive_ms": 50,
+   "in_band": 0,
+   "selected": 0,
+   "unsafe": 0,
+   "median_fraction": 0.318717
+  },
+  {
+   "amplitude_mV_per_ms": 5.0,
+   "drive_ms": 60,
+   "in_band": 0,
+   "selected": 0,
+   "unsafe": 0,
+   "median_fraction": 0.397624
+  },
+  {
+   "amplitude_mV_per_ms": 5.0,
+   "drive_ms": 80,
+   "in_band": 0,
+   "selected": 0,
+   "unsafe": 0,
+   "median_fraction": 0.615511
+  },
+  {
+   "amplitude_mV_per_ms": 10.0,
+   "drive_ms": 20,
+   "in_band": 6,
+   "selected": 1,
+   "unsafe": 0,
+   "median_fraction": 0.118215
+  },
+  {
+   "amplitude_mV_per_ms": 10.0,
+   "drive_ms": 30,
+   "in_band": 0,
+   "selected": 0,
+   "unsafe": 0,
+   "median_fraction": 0.194224
+  },
+  {
+   "amplitude_mV_per_ms": 10.0,
+   "drive_ms": 40,
+   "in_band": 0,
+   "selected": 0,
+   "unsafe": 0,
+   "median_fraction": 0.332046
+  },
+  {
+   "amplitude_mV_per_ms": 10.0,
+   "drive_ms": 50,
+   "in_band": 0,
+   "selected": 0,
+   "unsafe": 0,
+   "median_fraction": 0.435677
+  },
+  {
+   "amplitude_mV_per_ms": 10.0,
+   "drive_ms": 60,
+   "in_band": 0,
+   "selected": 0,
+   "unsafe": 0,
+   "median_fraction": 0.581804
+  },
+  {
+   "amplitude_mV_per_ms": 10.0,
+   "drive_ms": 80,
+   "in_band": 0,
+   "selected": 0,
+   "unsafe": 0,
+   "median_fraction": 0.699633
+  },
+  {
+   "amplitude_mV_per_ms": 20.0,
+   "drive_ms": 20,
+   "in_band": 3,
+   "selected": 1,
+   "unsafe": 0,
+   "median_fraction": 0.137725
+  },
+  {
+   "amplitude_mV_per_ms": 20.0,
+   "drive_ms": 30,
+   "in_band": 0,
+   "selected": 0,
+   "unsafe": 0,
+   "median_fraction": 0.2712
+  },
+  {
+   "amplitude_mV_per_ms": 20.0,
+   "drive_ms": 40,
+   "in_band": 0,
+   "selected": 0,
+   "unsafe": 0,
+   "median_fraction": 0.409986
+  },
+  {
+   "amplitude_mV_per_ms": 20.0,
+   "drive_ms": 50,
+   "in_band": 0,
+   "selected": 0,
+   "unsafe": 0,
+   "median_fraction": 0.575333
+  },
+  {
+   "amplitude_mV_per_ms": 20.0,
+   "drive_ms": 60,
+   "in_band": 0,
+   "selected": 0,
+   "unsafe": 0,
+   "median_fraction": 0.661483
+  },
+  {
+   "amplitude_mV_per_ms": 20.0,
+   "drive_ms": 80,
+   "in_band": 0,
+   "selected": 0,
+   "unsafe": 0,
+   "median_fraction": 0.755457
+  },
+  {
+   "amplitude_mV_per_ms": 40.0,
+   "drive_ms": 20,
+   "in_band": 0,
+   "selected": 0,
+   "unsafe": 0,
+   "median_fraction": 0.156365
+  },
+  {
+   "amplitude_mV_per_ms": 40.0,
+   "drive_ms": 30,
+   "in_band": 0,
+   "selected": 0,
+   "unsafe": 0,
+   "median_fraction": 0.317848
+  },
+  {
+   "amplitude_mV_per_ms": 40.0,
+   "drive_ms": 40,
+   "in_band": 0,
+   "selected": 0,
+   "unsafe": 0,
+   "median_fraction": 0.450068
+  },
+  {
+   "amplitude_mV_per_ms": 40.0,
+   "drive_ms": 50,
+   "in_band": 0,
+   "selected": 0,
+   "unsafe": 0,
+   "median_fraction": 0.612903
+  },
+  {
+   "amplitude_mV_per_ms": 40.0,
+   "drive_ms": 60,
+   "in_band": 0,
+   "selected": 0,
+   "unsafe": 0,
+   "median_fraction": 0.703883
+  },
+  {
+   "amplitude_mV_per_ms": 40.0,
+   "drive_ms": 80,
+   "in_band": 0,
+   "selected": 0,
+   "unsafe": 0,
+   "median_fraction": 0.792737
+  },
+  {
+   "amplitude_mV_per_ms": 100.0,
+   "drive_ms": 20,
+   "in_band": 0,
+   "selected": 0,
+   "unsafe": 0,
+   "median_fraction": 0.158489
+  },
+  {
+   "amplitude_mV_per_ms": 100.0,
+   "drive_ms": 30,
+   "in_band": 0,
+   "selected": 0,
+   "unsafe": 0,
+   "median_fraction": 0.353004
+  },
+  {
+   "amplitude_mV_per_ms": 100.0,
+   "drive_ms": 40,
+   "in_band": 0,
+   "selected": 0,
+   "unsafe": 0,
+   "median_fraction": 0.50029
+  },
+  {
+   "amplitude_mV_per_ms": 100.0,
+   "drive_ms": 50,
+   "in_band": 0,
+   "selected": 0,
+   "unsafe": 0,
+   "median_fraction": 0.652888
+  },
+  {
+   "amplitude_mV_per_ms": 100.0,
+   "drive_ms": 60,
+   "in_band": 0,
+   "selected": 0,
+   "unsafe": 0,
+   "median_fraction": 0.738459
+  },
+  {
+   "amplitude_mV_per_ms": 100.0,
+   "drive_ms": 80,
+   "in_band": 0,
+   "selected": 0,
+   "unsafe": 0,
+   "median_fraction": 0.806452
+  }
+ ],
+ "part_a": {
+  "best_global": {
+   "amplitude_mV_per_ms": 100.0,
+   "drive_ms": 30,
+   "in_band": 21,
+   "of": 54
+  },
+  "in_band_with_per_glomerulus_amplitude": 28,
+  "grid": [
+   {
+    "amplitude_mV_per_ms": 2.0,
+    "drive_ms": 20,
+    "in_band": 0,
+    "silent": 54,
+    "above_band": 0
+   },
+   {
+    "amplitude_mV_per_ms": 2.0,
+    "drive_ms": 30,
+    "in_band": 0,
+    "silent": 54,
+    "above_band": 0
+   },
+   {
+    "amplitude_mV_per_ms": 2.0,
+    "drive_ms": 40,
+    "in_band": 0,
+    "silent": 50,
+    "above_band": 0
+   },
+   {
+    "amplitude_mV_per_ms": 2.0,
+    "drive_ms": 50,
+    "in_band": 0,
+    "silent": 43,
+    "above_band": 0
+   },
+   {
+    "amplitude_mV_per_ms": 2.0,
+    "drive_ms": 60,
+    "in_band": 0,
+    "silent": 41,
+    "above_band": 0
+   },
+   {
+    "amplitude_mV_per_ms": 2.0,
+    "drive_ms": 80,
+    "in_band": 1,
+    "silent": 37,
+    "above_band": 0
+   },
+   {
+    "amplitude_mV_per_ms": 3.0,
+    "drive_ms": 20,
+    "in_band": 0,
+    "silent": 54,
+    "above_band": 0
+   },
+   {
+    "amplitude_mV_per_ms": 3.0,
+    "drive_ms": 30,
+    "in_band": 0,
+    "silent": 43,
+    "above_band": 0
+   },
+   {
+    "amplitude_mV_per_ms": 3.0,
+    "drive_ms": 40,
+    "in_band": 1,
+    "silent": 30,
+    "above_band": 0
+   },
+   {
+    "amplitude_mV_per_ms": 3.0,
+    "drive_ms": 50,
+    "in_band": 2,
+    "silent": 23,
+    "above_band": 0
+   },
+   {
+    "amplitude_mV_per_ms": 3.0,
+    "drive_ms": 60,
+    "in_band": 1,
+    "silent": 22,
+    "above_band": 1
+   },
+   {
+    "amplitude_mV_per_ms": 3.0,
+    "drive_ms": 80,
+    "in_band": 3,
+    "silent": 21,
+    "above_band": 2
+   },
+   {
+    "amplitude_mV_per_ms": 5.0,
+    "drive_ms": 20,
+    "in_band": 0,
+    "silent": 46,
+    "above_band": 0
+   },
+   {
+    "amplitude_mV_per_ms": 5.0,
+    "drive_ms": 30,
+    "in_band": 1,
+    "silent": 23,
+    "above_band": 0
+   },
+   {
+    "amplitude_mV_per_ms": 5.0,
+    "drive_ms": 40,
+    "in_band": 2,
+    "silent": 18,
+    "above_band": 0
+   },
+   {
+    "amplitude_mV_per_ms": 5.0,
+    "drive_ms": 50,
+    "in_band": 8,
+    "silent": 17,
+    "above_band": 2
+   },
+   {
+    "amplitude_mV_per_ms": 5.0,
+    "drive_ms": 60,
+    "in_band": 14,
+    "silent": 17,
+    "above_band": 3
+   },
+   {
+    "amplitude_mV_per_ms": 5.0,
+    "drive_ms": 80,
+    "in_band": 12,
+    "silent": 16,
+    "above_band": 15
+   },
+   {
+    "amplitude_mV_per_ms": 10.0,
+    "drive_ms": 20,
+    "in_band": 0,
+    "silent": 24,
+    "above_band": 0
+   },
+   {
+    "amplitude_mV_per_ms": 10.0,
+    "drive_ms": 30,
+    "in_band": 3,
+    "silent": 17,
+    "above_band": 0
+   },
+   {
+    "amplitude_mV_per_ms": 10.0,
+    "drive_ms": 40,
+    "in_band": 15,
+    "silent": 16,
+    "above_band": 4
+   },
+   {
+    "amplitude_mV_per_ms": 10.0,
+    "drive_ms": 50,
+    "in_band": 14,
+    "silent": 13,
+    "above_band": 16
+   },
+   {
+    "amplitude_mV_per_ms": 10.0,
+    "drive_ms": 60,
+    "in_band": 8,
+    "silent": 13,
+    "above_band": 24
+   },
+   {
+    "amplitude_mV_per_ms": 10.0,
+    "drive_ms": 80,
+    "in_band": 3,
+    "silent": 13,
+    "above_band": 33
+   },
+   {
+    "amplitude_mV_per_ms": 20.0,
+    "drive_ms": 20,
+    "in_band": 2,
+    "silent": 20,
+    "above_band": 0
+   },
+   {
+    "amplitude_mV_per_ms": 20.0,
+    "drive_ms": 30,
+    "in_band": 13,
+    "silent": 14,
+    "above_band": 3
+   },
+   {
+    "amplitude_mV_per_ms": 20.0,
+    "drive_ms": 40,
+    "in_band": 20,
+    "silent": 12,
+    "above_band": 12
+   },
+   {
+    "amplitude_mV_per_ms": 20.0,
+    "drive_ms": 50,
+    "in_band": 13,
+    "silent": 0,
+    "above_band": 32
+   },
+   {
+    "amplitude_mV_per_ms": 20.0,
+    "drive_ms": 60,
+    "in_band": 8,
+    "silent": 0,
+    "above_band": 41
+   },
+   {
+    "amplitude_mV_per_ms": 20.0,
+    "drive_ms": 80,
+    "in_band": 3,
+    "silent": 0,
+    "above_band": 48
+   },
+   {
+    "amplitude_mV_per_ms": 40.0,
+    "drive_ms": 20,
+    "in_band": 3,
+    "silent": 17,
+    "above_band": 0
+   },
+   {
+    "amplitude_mV_per_ms": 40.0,
+    "drive_ms": 30,
+    "in_band": 20,
+    "silent": 13,
+    "above_band": 4
+   },
+   {
+    "amplitude_mV_per_ms": 40.0,
+    "drive_ms": 40,
+    "in_band": 17,
+    "silent": 0,
+    "above_band": 27
+   },
+   {
+    "amplitude_mV_per_ms": 40.0,
+    "drive_ms": 50,
+    "in_band": 9,
+    "silent": 0,
+    "above_band": 41
+   },
+   {
+    "amplitude_mV_per_ms": 40.0,
+    "drive_ms": 60,
+    "in_band": 7,
+    "silent": 0,
+    "above_band": 44
+   },
+   {
+    "amplitude_mV_per_ms": 40.0,
+    "drive_ms": 80,
+    "in_band": 3,
+    "silent": 0,
+    "above_band": 50
+   },
+   {
+    "amplitude_mV_per_ms": 100.0,
+    "drive_ms": 20,
+    "in_band": 3,
+    "silent": 17,
+    "above_band": 0
+   },
+   {
+    "amplitude_mV_per_ms": 100.0,
+    "drive_ms": 30,
+    "in_band": 21,
+    "silent": 12,
+    "above_band": 8
+   },
+   {
+    "amplitude_mV_per_ms": 100.0,
+    "drive_ms": 40,
+    "in_band": 12,
+    "silent": 0,
+    "above_band": 34
+   },
+   {
+    "amplitude_mV_per_ms": 100.0,
+    "drive_ms": 50,
+    "in_band": 8,
+    "silent": 0,
+    "above_band": 42
+   },
+   {
+    "amplitude_mV_per_ms": 100.0,
+    "drive_ms": 60,
+    "in_band": 4,
+    "silent": 0,
+    "above_band": 49
+   },
+   {
+    "amplitude_mV_per_ms": 100.0,
+    "drive_ms": 80,
+    "in_band": 1,
+    "silent": 0,
+    "above_band": 52
+   }
+  ],
+  "glomeruli": [
+   {
+    "glomerulus": "DP1m",
+    "kc_fraction_at_best": 0.040371,
+    "amplitudes_in_band_at_best_duration": [
+     100.0
+    ],
+    "fractions_at_best_duration": [
+     0.0,
+     0.0,
+     0.0,
+     0.000193,
+     0.000579,
+     0.000579,
+     0.040371
+    ]
+   },
+   {
+    "glomerulus": "DM1",
+    "kc_fraction_at_best": 0.258451,
+    "amplitudes_in_band_at_best_duration": [],
+    "fractions_at_best_duration": [
+     0.0,
+     0.0,
+     0.000579,
+     0.002125,
+     0.100444,
+     0.185822,
+     0.258451
+    ]
+   },
+   {
+    "glomerulus": "DC1",
+    "kc_fraction_at_best": 0.0,
+    "amplitudes_in_band_at_best_duration": [],
+    "fractions_at_best_duration": [
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   {
+    "glomerulus": "VM5d",
+    "kc_fraction_at_best": 0.114159,
+    "amplitudes_in_band_at_best_duration": [
+     10.0
+    ],
+    "fractions_at_best_duration": [
+     0.0,
+     0.000193,
+     0.001159,
+     0.087696,
+     0.100831,
+     0.108557,
+     0.114159
+    ]
+   },
+   {
+    "glomerulus": "DM2",
+    "kc_fraction_at_best": 0.103921,
+    "amplitudes_in_band_at_best_duration": [
+     20.0,
+     40.0
+    ],
+    "fractions_at_best_duration": [
+     0.0,
+     0.0,
+     0.000773,
+     0.005409,
+     0.073981,
+     0.094263,
+     0.103921
+    ]
+   },
+   {
+    "glomerulus": "DA1",
+    "kc_fraction_at_best": 0.123624,
+    "amplitudes_in_band_at_best_duration": [
+     5.0,
+     10.0
+    ],
+    "fractions_at_best_duration": [
+     0.0,
+     0.000579,
+     0.022407,
+     0.097933,
+     0.108943,
+     0.11667,
+     0.123624
+    ]
+   },
+   {
+    "glomerulus": "DM4",
+    "kc_fraction_at_best": 0.059108,
+    "amplitudes_in_band_at_best_duration": [
+     40.0,
+     100.0
+    ],
+    "fractions_at_best_duration": [
+     0.0,
+     0.0,
+     0.0,
+     0.000966,
+     0.002704,
+     0.053699,
+     0.059108
+    ]
+   },
+   {
+    "glomerulus": "DP1l",
+    "kc_fraction_at_best": 0.050222,
+    "amplitudes_in_band_at_best_duration": [
+     100.0
+    ],
+    "fractions_at_best_duration": [
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.000386,
+     0.002897,
+     0.050222
+    ]
+   },
+   {
+    "glomerulus": "DL1",
+    "kc_fraction_at_best": 0.099092,
+    "amplitudes_in_band_at_best_duration": [
+     20.0,
+     40.0,
+     100.0
+    ],
+    "fractions_at_best_duration": [
+     0.0,
+     0.0,
+     0.000579,
+     0.00367,
+     0.078617,
+     0.092525,
+     0.099092
+    ]
+   },
+   {
+    "glomerulus": "VA2",
+    "kc_fraction_at_best": 0.0,
+    "amplitudes_in_band_at_best_duration": [],
+    "fractions_at_best_duration": [
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   {
+    "glomerulus": "VA3",
+    "kc_fraction_at_best": 0.102376,
+    "amplitudes_in_band_at_best_duration": [
+     20.0,
+     40.0
+    ],
+    "fractions_at_best_duration": [
+     0.0,
+     0.0,
+     0.000579,
+     0.00425,
+     0.084025,
+     0.095036,
+     0.102376
+    ]
+   },
+   {
+    "glomerulus": "VC3",
+    "kc_fraction_at_best": 0.107205,
+    "amplitudes_in_band_at_best_duration": [
+     10.0,
+     20.0
+    ],
+    "fractions_at_best_duration": [
+     0.0,
+     0.000193,
+     0.000773,
+     0.074561,
+     0.088855,
+     0.10141,
+     0.107205
+    ]
+   },
+   {
+    "glomerulus": "DM6",
+    "kc_fraction_at_best": 0.104887,
+    "amplitudes_in_band_at_best_duration": [
+     20.0,
+     40.0
+    ],
+    "fractions_at_best_duration": [
+     0.0,
+     0.000193,
+     0.000966,
+     0.006374,
+     0.083832,
+     0.096581,
+     0.104887
+    ]
+   },
+   {
+    "glomerulus": "DL2v",
+    "kc_fraction_at_best": 0.102762,
+    "amplitudes_in_band_at_best_duration": [
+     20.0,
+     40.0
+    ],
+    "fractions_at_best_duration": [
+     0.0,
+     0.000193,
+     0.001352,
+     0.01468,
+     0.041723,
+     0.092718,
+     0.102762
+    ]
+   },
+   {
+    "glomerulus": "VA6",
+    "kc_fraction_at_best": 0.0,
+    "amplitudes_in_band_at_best_duration": [],
+    "fractions_at_best_duration": [
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   {
+    "glomerulus": "VA1d",
+    "kc_fraction_at_best": 0.097161,
+    "amplitudes_in_band_at_best_duration": [
+     20.0,
+     40.0,
+     100.0
+    ],
+    "fractions_at_best_duration": [
+     0.0,
+     0.0,
+     0.000386,
+     0.002511,
+     0.072243,
+     0.089048,
+     0.097161
+    ]
+   },
+   {
+    "glomerulus": "DC3",
+    "kc_fraction_at_best": 0.087502,
+    "amplitudes_in_band_at_best_duration": [
+     20.0,
+     40.0,
+     100.0
+    ],
+    "fractions_at_best_duration": [
+     0.0,
+     0.0,
+     0.000579,
+     0.002511,
+     0.065868,
+     0.081321,
+     0.087502
+    ]
+   },
+   {
+    "glomerulus": "VL2a",
+    "kc_fraction_at_best": 0.0,
+    "amplitudes_in_band_at_best_duration": [],
+    "fractions_at_best_duration": [
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   {
+    "glomerulus": "VC5",
+    "kc_fraction_at_best": 0.050608,
+    "amplitudes_in_band_at_best_duration": [
+     20.0,
+     40.0,
+     100.0
+    ],
+    "fractions_at_best_duration": [
+     0.0,
+     0.000193,
+     0.000193,
+     0.001738,
+     0.025884,
+     0.033031,
+     0.050608
+    ]
+   },
+   {
+    "glomerulus": "VA4",
+    "kc_fraction_at_best": 0.003477,
+    "amplitudes_in_band_at_best_duration": [],
+    "fractions_at_best_duration": [
+     0.0,
+     0.0,
+     0.0,
+     0.000386,
+     0.000966,
+     0.001738,
+     0.003477
+    ]
+   },
+   {
+    "glomerulus": "VA7m",
+    "kc_fraction_at_best": 0.090014,
+    "amplitudes_in_band_at_best_duration": [
+     40.0,
+     100.0
+    ],
+    "fractions_at_best_duration": [
+     0.0,
+     0.0,
+     0.000386,
+     0.001545,
+     0.008113,
+     0.075913,
+     0.090014
+    ]
+   },
+   {
+    "glomerulus": "DC2",
+    "kc_fraction_at_best": 0.080162,
+    "amplitudes_in_band_at_best_duration": [
+     40.0,
+     100.0
+    ],
+    "fractions_at_best_duration": [
+     0.0,
+     0.0,
+     0.000386,
+     0.001159,
+     0.00367,
+     0.057755,
+     0.080162
+    ]
+   },
+   {
+    "glomerulus": "D",
+    "kc_fraction_at_best": 0.091172,
+    "amplitudes_in_band_at_best_duration": [
+     20.0,
+     40.0,
+     100.0
+    ],
+    "fractions_at_best_duration": [
+     0.0,
+     0.000386,
+     0.000773,
+     0.003863,
+     0.07147,
+     0.086537,
+     0.091172
+    ]
+   },
+   {
+    "glomerulus": "DL2d",
+    "kc_fraction_at_best": 0.092718,
+    "amplitudes_in_band_at_best_duration": [
+     20.0,
+     40.0,
+     100.0
+    ],
+    "fractions_at_best_duration": [
+     0.0,
+     0.000193,
+     0.000193,
+     0.003863,
+     0.077072,
+     0.088082,
+     0.092718
+    ]
+   },
+   {
+    "glomerulus": "VM6",
+    "kc_fraction_at_best": 0.0,
+    "amplitudes_in_band_at_best_duration": [],
+    "fractions_at_best_duration": [
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   {
+    "glomerulus": "VM7d",
+    "kc_fraction_at_best": 0.084025,
+    "amplitudes_in_band_at_best_duration": [
+     20.0,
+     40.0,
+     100.0
+    ],
+    "fractions_at_best_duration": [
+     0.0,
+     0.0,
+     0.000579,
+     0.002897,
+     0.049836,
+     0.073981,
+     0.084025
+    ]
+   },
+   {
+    "glomerulus": "VM3",
+    "kc_fraction_at_best": 0.030713,
+    "amplitudes_in_band_at_best_duration": [
+     100.0
+    ],
+    "fractions_at_best_duration": [
+     0.0,
+     0.0,
+     0.000386,
+     0.001159,
+     0.001738,
+     0.018544,
+     0.030713
+    ]
+   },
+   {
+    "glomerulus": "VC4",
+    "kc_fraction_at_best": 0.033417,
+    "amplitudes_in_band_at_best_duration": [
+     40.0,
+     100.0
+    ],
+    "fractions_at_best_duration": [
+     0.0,
+     0.0,
+     0.000193,
+     0.000966,
+     0.001738,
+     0.024725,
+     0.033417
+    ]
+   },
+   {
+    "glomerulus": "VM2",
+    "kc_fraction_at_best": 0.016998,
+    "amplitudes_in_band_at_best_duration": [],
+    "fractions_at_best_duration": [
+     0.0,
+     0.0,
+     0.000386,
+     0.001159,
+     0.003477,
+     0.00367,
+     0.016998
+    ]
+   },
+   {
+    "glomerulus": "VC2",
+    "kc_fraction_at_best": 0.029554,
+    "amplitudes_in_band_at_best_duration": [
+     40.0,
+     100.0
+    ],
+    "fractions_at_best_duration": [
+     0.0,
+     0.000193,
+     0.000773,
+     0.001159,
+     0.005022,
+     0.023179,
+     0.029554
+    ]
+   },
+   {
+    "glomerulus": "VL2p",
+    "kc_fraction_at_best": 0.0,
+    "amplitudes_in_band_at_best_duration": [],
+    "fractions_at_best_duration": [
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   {
+    "glomerulus": "DM5",
+    "kc_fraction_at_best": 0.060267,
+    "amplitudes_in_band_at_best_duration": [
+     40.0,
+     100.0
+    ],
+    "fractions_at_best_duration": [
+     0.0,
+     0.0,
+     0.000386,
+     0.001545,
+     0.003477,
+     0.02994,
+     0.060267
+    ]
+   },
+   {
+    "glomerulus": "VM5v",
+    "kc_fraction_at_best": 0.063743,
+    "amplitudes_in_band_at_best_duration": [
+     100.0
+    ],
+    "fractions_at_best_duration": [
+     0.0,
+     0.0,
+     0.000386,
+     0.002511,
+     0.00367,
+     0.004829,
+     0.063743
+    ]
+   },
+   {
+    "glomerulus": "VA5",
+    "kc_fraction_at_best": 0.078617,
+    "amplitudes_in_band_at_best_duration": [
+     40.0,
+     100.0
+    ],
+    "fractions_at_best_duration": [
+     0.0,
+     0.0,
+     0.0,
+     0.002125,
+     0.003284,
+     0.060267,
+     0.078617
+    ]
+   },
+   {
+    "glomerulus": "DL5",
+    "kc_fraction_at_best": 0.0,
+    "amplitudes_in_band_at_best_duration": [],
+    "fractions_at_best_duration": [
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   {
+    "glomerulus": "V",
+    "kc_fraction_at_best": 0.010431,
+    "amplitudes_in_band_at_best_duration": [],
+    "fractions_at_best_duration": [
+     0.0,
+     0.0,
+     0.000579,
+     0.001738,
+     0.002511,
+     0.00367,
+     0.010431
+    ]
+   },
+   {
+    "glomerulus": "VA1v",
+    "kc_fraction_at_best": 0.089241,
+    "amplitudes_in_band_at_best_duration": [
+     20.0,
+     40.0,
+     100.0
+    ],
+    "fractions_at_best_duration": [
+     0.0,
+     0.000193,
+     0.001159,
+     0.003091,
+     0.054085,
+     0.080355,
+     0.089241
+    ]
+   },
+   {
+    "glomerulus": "VM1",
+    "kc_fraction_at_best": 0.080742,
+    "amplitudes_in_band_at_best_duration": [
+     40.0,
+     100.0
+    ],
+    "fractions_at_best_duration": [
+     0.0,
+     0.0,
+     0.000386,
+     0.001352,
+     0.00367,
+     0.041723,
+     0.080742
+    ]
+   },
+   {
+    "glomerulus": "VM7v",
+    "kc_fraction_at_best": 0.003091,
+    "amplitudes_in_band_at_best_duration": [],
+    "fractions_at_best_duration": [
+     0.0,
+     0.0,
+     0.000193,
+     0.000386,
+     0.000966,
+     0.001545,
+     0.003091
+    ]
+   },
+   {
+    "glomerulus": "DM3",
+    "kc_fraction_at_best": 0.001738,
+    "amplitudes_in_band_at_best_duration": [],
+    "fractions_at_best_duration": [
+     0.0,
+     0.0,
+     0.0,
+     0.000193,
+     0.000773,
+     0.001545,
+     0.001738
+    ]
+   },
+   {
+    "glomerulus": "VC1",
+    "kc_fraction_at_best": 0.0,
+    "amplitudes_in_band_at_best_duration": [],
+    "fractions_at_best_duration": [
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   {
+    "glomerulus": "VA7l",
+    "kc_fraction_at_best": 0.0,
+    "amplitudes_in_band_at_best_duration": [],
+    "fractions_at_best_duration": [
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   {
+    "glomerulus": "VP1m",
+    "kc_fraction_at_best": 0.0,
+    "amplitudes_in_band_at_best_duration": [],
+    "fractions_at_best_duration": [
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   {
+    "glomerulus": "DA4l",
+    "kc_fraction_at_best": 0.0,
+    "amplitudes_in_band_at_best_duration": [],
+    "fractions_at_best_duration": [
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   {
+    "glomerulus": "VM4",
+    "kc_fraction_at_best": 0.001545,
+    "amplitudes_in_band_at_best_duration": [],
+    "fractions_at_best_duration": [
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.000193,
+     0.000966,
+     0.001545
+    ]
+   },
+   {
+    "glomerulus": "DC4",
+    "kc_fraction_at_best": 0.000386,
+    "amplitudes_in_band_at_best_duration": [],
+    "fractions_at_best_duration": [
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.000386
+    ]
+   },
+   {
+    "glomerulus": "DA2",
+    "kc_fraction_at_best": 0.04153,
+    "amplitudes_in_band_at_best_duration": [
+     100.0
+    ],
+    "fractions_at_best_duration": [
+     0.0,
+     0.0,
+     0.000386,
+     0.001159,
+     0.002125,
+     0.00367,
+     0.04153
+    ]
+   },
+   {
+    "glomerulus": "VP2",
+    "kc_fraction_at_best": 0.001159,
+    "amplitudes_in_band_at_best_duration": [],
+    "fractions_at_best_duration": [
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.000193,
+     0.000579,
+     0.001159
+    ]
+   },
+   {
+    "glomerulus": "DL3",
+    "kc_fraction_at_best": 0.001738,
+    "amplitudes_in_band_at_best_duration": [],
+    "fractions_at_best_duration": [
+     0.0,
+     0.0,
+     0.000193,
+     0.000579,
+     0.000579,
+     0.000579,
+     0.001738
+    ]
+   },
+   {
+    "glomerulus": "VP1d",
+    "kc_fraction_at_best": 0.003284,
+    "amplitudes_in_band_at_best_duration": [],
+    "fractions_at_best_duration": [
+     0.0,
+     0.000193,
+     0.000193,
+     0.001738,
+     0.002511,
+     0.003091,
+     0.003284
+    ]
+   },
+   {
+    "glomerulus": "DA4m",
+    "kc_fraction_at_best": 0.000386,
+    "amplitudes_in_band_at_best_duration": [],
+    "fractions_at_best_duration": [
+     0.0,
+     0.0,
+     0.000193,
+     0.000193,
+     0.000386,
+     0.000386,
+     0.000386
+    ]
+   },
+   {
+    "glomerulus": "VL1",
+    "kc_fraction_at_best": 0.001932,
+    "amplitudes_in_band_at_best_duration": [],
+    "fractions_at_best_duration": [
+     0.0,
+     0.0,
+     0.0,
+     0.000579,
+     0.001159,
+     0.001738,
+     0.001932
+    ]
+   },
+   {
+    "glomerulus": "DA3",
+    "kc_fraction_at_best": 0.001159,
+    "amplitudes_in_band_at_best_duration": [],
+    "fractions_at_best_duration": [
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.000386,
+     0.001159
+    ]
+   },
+   {
+    "glomerulus": "DL4",
+    "kc_fraction_at_best": 0.0,
+    "amplitudes_in_band_at_best_duration": [],
+    "fractions_at_best_duration": [
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0,
+     0.0
+    ]
+   }
+  ]
+ }
+}

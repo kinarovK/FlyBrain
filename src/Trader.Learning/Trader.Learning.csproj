@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Task 0011 L6: the learning Trader (walk-forward protocol, runs, controls, backtests). No WPF. -->
+  <PropertyGroup>
+    <TargetFramework>net9.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\FlyBrain.BrainClient\FlyBrain.BrainClient.csproj" />
+    <ProjectReference Include="..\FlyBrain.Common\FlyBrain.Common.csproj" />
+    <ProjectReference Include="..\FlyBrain.Learning\FlyBrain.Learning.csproj" />
+    <ProjectReference Include="..\Trader.Core\Trader.Core.csproj" />
+    <ProjectReference Include="..\Trader.Brain\Trader.Brain.csproj" />
+    <ProjectReference Include="..\Trader.Market\Trader.Market.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Trader.Tests" />
+  </ItemGroup>
+</Project>

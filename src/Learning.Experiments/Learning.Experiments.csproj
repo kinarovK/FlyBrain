@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net9.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="FlyBrain.Learning.Tests" />
+    <InternalsVisibleTo Include="Trader.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\FlyBrain.BrainClient\FlyBrain.BrainClient.csproj" />
+    <ProjectReference Include="..\FlyBrain.BrainHost\FlyBrain.BrainHost.csproj" />
+    <ProjectReference Include="..\FlyBrain.Common\FlyBrain.Common.csproj" />
+    <ProjectReference Include="..\FlyBrain.Learning\FlyBrain.Learning.csproj" />
+    <ProjectReference Include="..\Trader.Brain\Trader.Brain.csproj" />
+    <ProjectReference Include="..\Trader.Core\Trader.Core.csproj" />
+    <ProjectReference Include="..\Trader.Learning\Trader.Learning.csproj" />
+    <ProjectReference Include="..\Trader.Market\Trader.Market.csproj" />
+  </ItemGroup>
+</Project>

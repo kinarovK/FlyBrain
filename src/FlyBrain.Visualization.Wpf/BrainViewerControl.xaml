@@ -1,0 +1,12 @@
+<UserControl x:Class="FlyBrain.Visualization.Wpf.BrainViewerControl"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:wv2="clr-namespace:Microsoft.Web.WebView2.Wpf;assembly=Microsoft.Web.WebView2.Wpf"
+             Background="#121A23">
+  <Grid>
+    <wv2:WebView2 x:Name="View" DefaultBackgroundColor="#121A23" />
+    <TextBlock x:Name="Fallback" Visibility="Collapsed" HorizontalAlignment="Center" VerticalAlignment="Center"
+               TextWrapping="Wrap" MaxWidth="420" TextAlignment="Center" Foreground="#AAB7C5"
+               Text="3D brain view unavailable: the Microsoft Edge WebView2 runtime could not be started. Recording and replay data are still available." />
+  </Grid>
+</UserControl>

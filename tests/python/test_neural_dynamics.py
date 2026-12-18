@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 import sys
 from pathlib import Path
 
@@ -112,3 +113,13 @@ def test_malformed_configuration_rejected():
         config({"lif": {"tau_m_ms": -1.0}})
     with pytest.raises(NeuralDynamicsError):
         config({"unknown": 1})
+
+
+@pytest.mark.skipif(os.name != "nt", reason="the working-set query is implemented for Windows only")
+def test_rss_helper_reports_the_working_set_even_after_the_whole_scaling_helper_ran() -> None:
+    from scripts.neural_dynamics import _rss_bytes
+    from scripts.whole_brain_scaling import _peak_rss_bytes
+    first = _rss_bytes()
+    assert isinstance(first, int) and first > 10 * 1024 * 1024  # a Python process with numpy/scipy loaded
+    assert _peak_rss_bytes() is not None  # sets argtypes on the shared psapi function object
+    assert isinstance(_rss_bytes(), int)

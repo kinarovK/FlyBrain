@@ -1,6 +1,7 @@
 # 0012 — Installable FlyBrain: plan
 
-Status: in progress (one sprint, branch `feature/0012-release` from `main`).
+Status: **sprint done 2026-12-20, gate PASS** ([gates/0012-release.md](gates/0012-release.md)); branch
+`feature/0012-release` from `main`. No release tag pushed yet.
 
 Goal: a user downloads `FlyBrain-<version>-win-x64.zip`, unzips it, double-clicks
 `FlyBrain.exe` and reaches a running brain through the existing setup buttons,
@@ -54,3 +55,18 @@ change for the repository.
    release. `ci.yml` unchanged.
 8. Tests: locator and data-folder resolution in both layouts, junction handling,
    build-release dry run. Gate `0012-release`.
+
+## Result (2026-12-20)
+
+- Single-file publish works with WPF and WebView2: `--viewer-demo` rendered the 3D view and
+  started/stopped the brain from the single-file exe. The release uses the single-file layout
+  (`FlyBrain.exe` 137 MB, zip 58 MB).
+- End-to-end from an unzipped release in a temp folder (no `FLYBRAIN_ROOT`): the setup panel showed
+  the release version, found Python 3.14.6, CREATE PYTHON ENVIRONMENT built `.venv` in the release
+  folder, `FLYBRAIN_DATA` linked `data/` by a junction, START BRAIN reached "Brain is ready", Topo
+  created its session, Trader loaded the 12 market files, BRAIN VIEW docked; STOP BRAIN and closing
+  left no brain process and ports 8765-8768 free.
+- Not exercised end to end: DOWNLOAD BRAIN DATA from a release (several GB; the steps and working
+  directory are unchanged from the repository), the release workflow (runs on the first `v*` tag).
+- Found and fixed during the check: the setup panel could not be closed or reopened after setup
+  completed (SETUP toggle added to the header).

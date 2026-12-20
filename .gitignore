@@ -34,3 +34,6 @@ __pycache__/
 *.suo
 TestResults/
 *.trx
+
+# Release build output (scripts/build-release.ps1)
+/artifacts/

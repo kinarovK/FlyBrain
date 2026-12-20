@@ -14,6 +14,7 @@ public sealed class ShellViewModel : ObservableObject, IAsyncDisposable
 
     private readonly IBrainHost _host;
     private readonly IBrainSetup? _setup;
+    private readonly IInstallationServices? _installation;
     private readonly Func<string, bool> _confirm;
     private CancellationTokenSource? _setupCancellation;
     private bool _isSetupRunning;
@@ -34,10 +35,12 @@ public sealed class ShellViewModel : ObservableObject, IAsyncDisposable
         Action<Action>? dispatch = null,
         IBrainSetup? setup = null,
         Func<string, bool>? confirm = null,
-        BrainViewViewModel? brainView = null)
+        BrainViewViewModel? brainView = null,
+        IInstallationServices? installation = null)
     {
         _host = host;
         _setup = setup;
+        _installation = installation;
         _confirm = confirm ?? (_ => true);
         _dispatch = dispatch ?? (action => action());
         BrainView = brainView;
@@ -45,6 +48,8 @@ public sealed class ShellViewModel : ObservableObject, IAsyncDisposable
         CreatePythonCommand = new AsyncCommand(CreatePythonEnvironmentAsync, CanRunSetup);
         PrepareDataCommand = new AsyncCommand(PrepareBrainDataAsync, CanRunSetup);
         CancelSetupCommand = new AsyncCommand(() => { _setupCancellation?.Cancel(); return Task.CompletedTask; }, () => _isSetupRunning);
+        ChooseDataFolderCommand = new AsyncCommand(() => { ChooseDataFolder(); return Task.CompletedTask; }, () => _installation is not null && CanRunSetup());
+        CreateShortcutCommand = new AsyncCommand(() => { CreateDesktopShortcut(); return Task.CompletedTask; }, () => _installation is not null);
         Modules = new ObservableCollection<IBrainModule>(modules);
         _brainStatus = host.Status;
         ToggleBrainCommand = new AsyncCommand(ToggleBrainAsync, () => _brainStatus.State != BrainHostState.Stopping && !_disposed && !_isSetupRunning);
@@ -74,6 +79,13 @@ public sealed class ShellViewModel : ObservableObject, IAsyncDisposable
 
     public AsyncCommand CancelSetupCommand { get; }
 
+    public AsyncCommand ChooseDataFolderCommand { get; }
+
+    public AsyncCommand CreateShortcutCommand { get; }
+
+    /// <summary>Release folder (unzipped download) rather than a repository checkout.</summary>
+    public bool IsReleaseLayout => _installation?.IsReleaseLayout ?? false;
+
     public ObservableCollection<SetupCheck> SetupChecks { get; } = [];
 
     public bool IsSetupNeeded => SetupChecks.Any(check => check.IsRequired && !check.IsOk);
@@ -93,6 +105,7 @@ public sealed class ShellViewModel : ObservableObject, IAsyncDisposable
                 CreatePythonCommand.RaiseCanExecuteChanged();
                 PrepareDataCommand.RaiseCanExecuteChanged();
                 CancelSetupCommand.RaiseCanExecuteChanged();
+                ChooseDataFolderCommand.RaiseCanExecuteChanged();
                 ToggleBrainCommand.RaiseCanExecuteChanged();
             }
         }
@@ -267,8 +280,71 @@ public sealed class ShellViewModel : ObservableObject, IAsyncDisposable
         Raise(nameof(SetupSummary));
     }
 
-    public Task CreatePythonEnvironmentAsync() =>
-        RunSetupAsync("Creating the Python environment", (setup, log, token) => setup.CreatePythonEnvironmentAsync(log, token));
+    public async Task CreatePythonEnvironmentAsync()
+    {
+        await RunSetupAsync("Creating the Python environment", (setup, log, token) => setup.CreatePythonEnvironmentAsync(log, token));
+        var python = SetupChecks.FirstOrDefault(check => check.Name == "Python environment");
+        if (python is { IsOk: false, HelpUrl: { } url } &&
+            _confirm($"{python.Detail}\n\nOpen the Python download page ({url}) now?"))
+        {
+            OpenHelp(url);
+        }
+    }
+
+    /// <summary>Opens a setup check's help link (python.org, the market data README).</summary>
+    public void OpenHelp(string? target)
+    {
+        if (string.IsNullOrWhiteSpace(target) || _installation is null)
+        {
+            return;
+        }
+
+        try
+        {
+            _installation.Open(target);
+        }
+        catch (Exception exception) when (exception is System.ComponentModel.Win32Exception or InvalidOperationException)
+        {
+            AddLog($"Could not open {target}: {exception.Message}. Open it yourself.");
+        }
+    }
+
+    public void ChooseDataFolder()
+    {
+        if (_installation is null || !CanRunSetup())
+        {
+            return;
+        }
+
+        var folder = _installation.PickDataDirectory();
+        if (folder is null)
+        {
+            return;
+        }
+
+        var result = _installation.ChangeDataDirectory(folder);
+        IsLogVisible = true;
+        AddLog(result.IsOk ? result.Message : $"Data folder not changed: {result.Message}");
+        RefreshSetupChecks();
+    }
+
+    public void CreateDesktopShortcut()
+    {
+        if (_installation is null)
+        {
+            return;
+        }
+
+        IsLogVisible = true;
+        try
+        {
+            AddLog($"Desktop shortcut created: {_installation.CreateDesktopShortcut()}");
+        }
+        catch (Exception exception)
+        {
+            AddLog($"Desktop shortcut failed: {exception.Message}");
+        }
+    }
 
     public Task PrepareBrainDataAsync()
     {
@@ -417,6 +493,7 @@ public sealed class ShellViewModel : ObservableObject, IAsyncDisposable
         ToggleBrainCommand.RaiseCanExecuteChanged();
         CreatePythonCommand.RaiseCanExecuteChanged();
         PrepareDataCommand.RaiseCanExecuteChanged();
+        ChooseDataFolderCommand.RaiseCanExecuteChanged();
     }
 
     private async Task NotifyActiveModuleAsync(bool isReady)

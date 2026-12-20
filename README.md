@@ -19,7 +19,21 @@ mappings and readouts are explicit, application-defined modelling choices.
 Nothing is learned inside the connectome. There is no real-money trading, no
 exchange connection and no wallet.
 
-## Quick start (Windows)
+## Install (Windows, no SDK needed)
+
+1. Download `FlyBrain-<version>-win-x64.zip` from the
+   [releases page](https://github.com/kinarovK/FlyBrain/releases) and unzip it into a
+   folder you own (for example `Documents\FlyBrain`, not Program Files).
+2. Install [Python 3.12+](https://www.python.org/downloads/windows/) with
+   "Add python.exe to PATH".
+3. Double-click `FlyBrain.exe` and follow the setup panel (see the steps below and
+   `QUICKSTART.txt` in the zip). **DATA FOLDER...** keeps the ~3 GB brain data on another
+   drive; **DESKTOP SHORTCUT** adds a shortcut.
+
+The zip contains a self-contained `FlyBrain.exe` (.NET runtime included), the Python
+brain sources, module artifacts and notices. It never contains FlyWire or market data.
+
+## Quick start from source (Windows)
 
 Requirements: .NET 9 SDK, Python 3.12+, WebView2 runtime (ships
 with Windows 11), about 3 GB free disk for the FlyWire data.
@@ -45,7 +59,8 @@ Options: tick **Whole brain** to prepare the 139,255-neuron domain at start
 (slower, ~1.4 GB RAM; the default is the fast 912-neuron reference domain).
 `FLYBRAIN_AUTOSTART=1` or `--start-brain` starts the brain on launch.
 `FLYBRAIN_ROOT`, `FLYBRAIN_PYTHON` and `FLYBRAIN_BRAIN_SERVICE_URL` override
-the repository, interpreter and service address.
+the repository, interpreter and service address; `FLYBRAIN_DATA` chooses the data
+folder of a release.
 
 ## Repository layout
 

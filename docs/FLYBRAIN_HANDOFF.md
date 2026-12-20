@@ -155,11 +155,34 @@ re-records the fingerprints. Linux/CI fast part: `scripts/gate.sh`.
 Guarded real-brain tests: see `docs/topo/agent-handoff.md` (`TOPO_*` variables)
 and the FlyTrader real-data scripts in `docs/PROJECT_HANDOFF.md`.
 
+## Release (task 0012)
+
+- `.\scripts\build-release.ps1` builds `artifacts/FlyBrain-<version>-win-x64.zip`
+  (self-contained single-file `FlyBrain.exe` for win-x64, `brain_service/`, `scripts/`,
+  `brain/configs/`, `brain/requirements.txt`, `modules/`, `docs/`, the data READMEs,
+  `NOTICE.txt`, `QUICKSTART.txt`, `licenses/`, `VERSION.txt`) and prints its SHA-256.
+  Sources come from `git ls-files`; data/ contributes only READMEs. `-DryRun` prints the
+  plan and file list.
+- Pushing a tag `v*` runs `.github/workflows/release.yml`: fast tests, the zip on
+  windows-latest, a GitHub release with the zip and its `.sha256`.
+- A release folder is recognised by `VERSION.txt` at the root and no `FlyBrain.sln`
+  (`RepositoryLocator.IsReleaseLayout`); `brain_service/server.py` stays the root marker.
+  The release creates its own `.venv` in the release folder.
+- Data folder: `FLYBRAIN_DATA`, then `dataDirectory` in
+  `%LOCALAPPDATA%\FlyBrain\settings.json` (DATA FOLDER... in the setup panel), then
+  `<root>/data`. The Python engine always reads `<root>/data`, so a release links it to
+  the chosen folder with a directory junction (`FlyBrain.Common.DataDirectory`). A
+  repository checkout is never relinked, and a release data/ holding more than the READMEs
+  (and the viewer cache) is reported instead of replaced.
+- Single-file publish works with WPF and WebView2 (checked with `--viewer-demo` and the
+  docked BRAIN VIEW); WebView2 keeps its profile in `FlyBrain.exe.WebView2` next to the exe.
+
 ## Environment variables
 
 | Variable | Effect |
 |---|---|
 | `FLYBRAIN_ROOT` | Repository root (default: found by walking up to `brain_service/server.py`). `TOPO_REPOSITORY_ROOT` still works. |
+| `FLYBRAIN_DATA` | Data folder of a release (default: the setting, then `<root>/data`); linked from `<root>/data` by a junction. Ignored by a repository checkout. |
 | `FLYBRAIN_PYTHON` | Python interpreter for the brain (default `.venv\Scripts\python.exe`). |
 | `FLYBRAIN_BRAIN_SERVICE_URL` | Brain service address (default `http://127.0.0.1:8765`). `TOPO_BRAIN_SERVICE_URL` still works. |
 | `FLYBRAIN_EAGER_WHOLE` | `1` prepares the whole domain at service start. |

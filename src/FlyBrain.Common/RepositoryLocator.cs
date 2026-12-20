@@ -59,7 +59,7 @@ public static class RepositoryLocator
             {
                 if (IsRepositoryRoot(directory.FullName))
                 {
-                    return directory.FullName;
+                    return Path.TrimEndingDirectorySeparator(directory.FullName);
                 }
             }
         }

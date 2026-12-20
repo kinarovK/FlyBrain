@@ -43,6 +43,8 @@
                   Command="{Binding ToggleBrainCommand}" Content="{Binding BrainButtonText}"/>
           <ToggleButton x:Name="BrainViewToggle" Margin="8,0,0,0" Padding="10,8" IsChecked="{Binding BrainView.IsOpen}" Content="BRAIN VIEW"
                         ToolTip="3D view of the active module's brain session; records evaluations while open"/>
+          <ToggleButton Margin="8,0,0,0" Padding="10,8" IsChecked="{Binding IsSetupPanelVisible}" Content="SETUP"
+                        ToolTip="Setup checks, Python environment, brain data, data folder, desktop shortcut"/>
           <ToggleButton Margin="8,0,0,0" Padding="10,8" IsChecked="{Binding IsLogVisible}" Content="LOG"/>
         </StackPanel>
       </DockPanel>

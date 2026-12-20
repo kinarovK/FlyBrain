@@ -38,6 +38,14 @@ public partial class MainWindow : Window
         }
     }
 
+    private void OnSetupHelpLinkClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is System.Windows.Documents.Hyperlink { Tag: string target })
+        {
+            _shell.OpenHelp(target);
+        }
+    }
+
     /// <summary>The docked brain view, created the first time BRAIN VIEW is opened.</summary>
     public BrainViewPanel? BrainViewPanel { get; private set; }
 

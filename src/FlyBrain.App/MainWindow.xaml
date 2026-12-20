@@ -78,6 +78,20 @@
                 </TextBlock>
                 <TextBlock Width="190" Text="{Binding Name}"/>
                 <TextBlock Foreground="#AAB7C5" Text="{Binding Detail}"/>
+                <TextBlock Margin="10,0,0,0">
+                  <TextBlock.Style>
+                    <Style TargetType="TextBlock">
+                      <Style.Triggers>
+                        <DataTrigger Binding="{Binding HelpUrl}" Value="{x:Null}">
+                          <Setter Property="Visibility" Value="Collapsed"/>
+                        </DataTrigger>
+                      </Style.Triggers>
+                    </Style>
+                  </TextBlock.Style>
+                  <Hyperlink Foreground="#6CC4F0" Tag="{Binding HelpUrl}" Click="OnSetupHelpLinkClick" ToolTip="{Binding HelpUrl}">
+                    <Run Text="open help"/>
+                  </Hyperlink>
+                </TextBlock>
               </StackPanel>
             </DataTemplate>
           </ItemsControl.ItemTemplate>
@@ -87,6 +101,12 @@
           <Button Style="{StaticResource BrainButton}" Command="{Binding PrepareDataCommand}" Content="2. DOWNLOAD BRAIN DATA"/>
           <Button Style="{StaticResource BrainButton}" Background="#3A4A5C" Command="{Binding RecheckCommand}" Content="RE-CHECK"/>
           <Button Style="{StaticResource BrainButton}" Background="#B5523B" Command="{Binding CancelSetupCommand}" Content="CANCEL"/>
+          <Button Style="{StaticResource BrainButton}" Background="#3A4A5C" Command="{Binding ChooseDataFolderCommand}" Content="DATA FOLDER..."
+                  ToolTip="Keep the multi-GB brain data in another folder or drive (FLYBRAIN_DATA overrides this)"
+                  Visibility="{Binding IsReleaseLayout, Converter={StaticResource BoolToVisibility}}"/>
+          <Button Style="{StaticResource BrainButton}" Background="#3A4A5C" Command="{Binding CreateShortcutCommand}" Content="DESKTOP SHORTCUT"
+                  ToolTip="Create a FlyBrain shortcut on the desktop"
+                  Visibility="{Binding IsReleaseLayout, Converter={StaticResource BoolToVisibility}}"/>
         </StackPanel>
       </StackPanel>
     </Border>

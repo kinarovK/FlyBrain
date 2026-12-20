@@ -83,8 +83,8 @@ $dotnetRoot = if ($env:DOTNET_ROOT) { $env:DOTNET_ROOT }
               elseif ($dotnetCommand) { Split-Path -Parent (Get-Item $dotnetCommand.Source).ResolvedTarget }
               else { $null }
 $nugetRoot = if ($env:NUGET_PACKAGES) { $env:NUGET_PACKAGES } else { Join-Path $HOME ".nuget/packages" }
-$webView2Version = ([xml](Get-Content (Join-Path $Root "src/FlyBrain.Visualization.Wpf/FlyBrain.Visualization.Wpf.csproj") -Raw)).Project.ItemGroup.PackageReference |
-    Where-Object { $_.Include -eq "Microsoft.Web.WebView2" } | Select-Object -First 1 -ExpandProperty Version
+$webView2Version = ([xml](Get-Content (Join-Path $Root "src/FlyBrain.Visualization.Wpf/FlyBrain.Visualization.Wpf.csproj") -Raw)).
+    SelectSingleNode("//PackageReference[@Include='Microsoft.Web.WebView2']").GetAttribute("Version")
 $webView2Dir = Join-Path $nugetRoot "microsoft.web.webview2/$webView2Version"
 $licenses = @(
     [pscustomobject]@{ Source = Join-Path $Root "src/FlyBrain.Visualization.Wpf/Assets/BrainViewer/vendor/three/LICENSE"; Destination = "licenses/three.js-LICENSE.txt" },

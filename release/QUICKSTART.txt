@@ -1,0 +1,39 @@
+FlyBrain - quick start (Windows 10/11, 64-bit)
+==============================================
+
+1. Unzip the whole FlyBrain folder somewhere you own, for example
+   Documents\FlyBrain. Do not use Program Files: the app creates its Python
+   environment (.venv) inside this folder.
+
+2. Install Python 3.12 or newer from https://www.python.org/downloads/windows/
+   and tick "Add python.exe to PATH" in the installer. Nothing else is needed:
+   the .NET runtime is included, and the WebView2 runtime ships with Windows 11
+   (on Windows 10 get it from https://developer.microsoft.com/microsoft-edge/webview2/).
+
+3. Double-click FlyBrain.exe. The yellow "Setup needed" bar opens the setup
+   panel:
+   - Optional: DATA FOLDER... keeps the brain data (about 3 GB) on another
+     folder or drive. Choose it before downloading.
+   - 1. CREATE PYTHON ENVIRONMENT (installs numpy, scipy, fastapi, ...).
+   - 2. DOWNLOAD BRAIN DATA (FlyWire connectome; read and accept the FlyWire
+     data principles first; this takes a while).
+   - Optional: DESKTOP SHORTCUT.
+
+4. Click START BRAIN, then pick Topo, Trader or Conditioning on the left.
+
+Trader needs market data you download yourself: the twelve 2024
+BTCUSDT-1h-2024-MM.zip files from
+https://data.binance.vision/?prefix=data/spot/monthly/klines/BTCUSDT/1h/
+into data\market\binance\ (see data\market\README.md).
+
+Settings:
+- The chosen data folder is stored in %LOCALAPPDATA%\FlyBrain\settings.json
+  and is used by every FlyBrain version you unzip.
+- The environment variable FLYBRAIN_DATA overrides it.
+
+To update, unzip the new version into a new folder. If you chose a data
+folder, the new version uses it automatically. If you kept the default, click
+DATA FOLDER... in the new version and pick the old version's data folder
+(nothing is downloaded again).
+
+More: README.md, docs\FLYBRAIN_HANDOFF.md, NOTICE.txt.

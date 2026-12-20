@@ -1,0 +1,46 @@
+FlyBrain - notices
+==================
+
+FlyBrain is an educational desktop app. It runs a simplified leaky
+integrate-and-fire model over the FlyWire FAFB v783 Drosophila connectome. It
+is not a living fly brain, a consciousness simulation or a prediction model,
+and it does no real-money trading.
+
+FlyWire connectome data (not included in this download)
+-------------------------------------------------------
+"Download brain data" in the app downloads the public FlyWire data to your
+computer. Before downloading, read and accept the FlyWire data principles:
+https://edit.flywire.ai/principles.html
+
+Data used:
+- FlyWire FAFB materialization 783 proofread root IDs and aggregated proofread
+  connectivity, Zenodo 10676866 (https://doi.org/10.5281/zenodo.10676866).
+- Canonical v783 annotations from
+  https://github.com/flyconnectome/flywire_annotations
+
+Please cite when you use or show results:
+- Dorkenwald et al. (2024), Neuronal wiring diagram of an adult brain, Nature;
+  FlyWire whole-brain connectome data, Zenodo 10676866.
+- Schlegel et al. (2024), Whole-brain annotation and multi-connectome cell
+  typing of Drosophila, Nature, https://doi.org/10.1038/s41586-024-07686-5
+- Shiu et al. (2024), A Drosophila computational brain model reveals
+  sensorimotor processing, Nature, https://doi.org/10.1038/s41586-024-07763-9
+
+Market data (not included in this download)
+-------------------------------------------
+The Trader module replays Binance public spot klines
+(https://data.binance.vision) that you download yourself; see
+data/market/README.md. Check Binance's terms before redistributing them.
+
+Third-party software in this download
+-------------------------------------
+- three.js r187 (3D viewer), MIT License: licenses/three.js-LICENSE.txt
+- .NET runtime (self-contained), MIT License: licenses/dotnet-LICENSE.txt and
+  licenses/dotnet-ThirdPartyNotices.txt
+- Microsoft WebView2 SDK: licenses/WebView2-LICENSE.txt and
+  licenses/WebView2-NOTICE.txt. The WebView2 runtime itself ships with
+  Windows 11 and is not part of this download.
+
+Python packages (numpy, scipy, pyarrow, fastapi, uvicorn, ...) are not
+included. "Create Python environment" installs them from PyPI into the .venv
+folder, each under its own license.

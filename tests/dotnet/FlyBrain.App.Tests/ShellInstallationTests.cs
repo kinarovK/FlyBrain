@@ -104,6 +104,59 @@ public sealed class ShellInstallationTests
         }
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Configured_data_folder_is_applied_only_in_a_release_folder(bool release)
+    {
+        var root = Path.Combine(Path.GetTempPath(), "flybrain-install-" + Guid.NewGuid().ToString("N"));
+        var chosen = root + "-data";
+        var settings = root + "-settings.json";
+        try
+        {
+            Directory.CreateDirectory(Path.Combine(root, "brain_service"));
+            File.WriteAllText(Path.Combine(root, "brain_service", "server.py"), string.Empty);
+            Directory.CreateDirectory(Path.Combine(root, "data", "market"));
+            File.WriteAllText(Path.Combine(root, "data", "market", "README.md"), "readme");
+            File.WriteAllText(Path.Combine(root, release ? RepositoryLocator.ReleaseVersionFile : "FlyBrain.sln"), "0.1.0");
+            new FlyBrainSettings { DataDirectory = chosen }.Save(settings);
+            var installation = new InstallationServices(root, settings);
+
+            var result = installation.ApplyConfiguredDataDirectory();
+
+            if (release)
+            {
+                Assert.NotNull(result);
+                Assert.True(result.IsOk, result.Message);
+                Assert.True(DataDirectory.SamePath(chosen, installation.DataDirectory));
+            }
+            else
+            {
+                Assert.Null(result);
+                Assert.Null(DataDirectory.LinkTarget(root));
+                Assert.False(Directory.Exists(chosen));
+            }
+        }
+        finally
+        {
+            var data = new DirectoryInfo(Path.Combine(root, "data"));
+            if (data.Exists && data.LinkTarget is not null)
+            {
+                Directory.Delete(data.FullName); // the junction only
+            }
+
+            foreach (var folder in new[] { root, chosen })
+            {
+                if (Directory.Exists(folder))
+                {
+                    Directory.Delete(folder, recursive: true);
+                }
+            }
+
+            File.Delete(settings);
+        }
+    }
+
     private sealed class FakeInstallation : IInstallationServices
     {
         public bool IsReleaseLayout { get; init; }

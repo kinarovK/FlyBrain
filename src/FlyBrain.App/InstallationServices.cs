@@ -32,9 +32,17 @@ public sealed class InstallationServices(string root, string? settingsPath = nul
 
     public string DataDirectory => Common.DataDirectory.Effective(root);
 
-    /// <summary>Links data/ to the configured folder at startup. Null when nothing was configured.</summary>
+    /// <summary>
+    /// Links data/ to the configured folder at startup. Null when nothing was configured, and always in a
+    /// repository checkout: the per-user setting is shared with releases and must not affect the dev workflow.
+    /// </summary>
     public DataLinkResult? ApplyConfiguredDataDirectory()
     {
+        if (!IsReleaseLayout)
+        {
+            return null;
+        }
+
         var choice = Common.DataDirectory.Resolve(root, FlyBrainSettings.Load(settingsPath));
         if (choice.Source == DataDirectorySource.Default && Common.DataDirectory.LinkTarget(root) is null)
         {

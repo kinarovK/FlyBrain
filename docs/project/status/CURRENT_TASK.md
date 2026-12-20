@@ -1,6 +1,11 @@
 # Current task
 
-No active task. `0011_VIEWER-AND-LEARNING` (3D brain viewer and mushroom-body learning) was closed on 2026-12-14
+`0012_RELEASE` - installable FlyBrain (one sprint, branch `feature/0012-release`):
+self-contained `FlyBrain.exe` release zip (`scripts/build-release.ps1`, `.github/workflows/release.yml`),
+user-chosen data folder (junction), first-run setup in the shell, desktop shortcut.
+Plan: `docs/project/tasks/0012_RELEASE/plan.md`; gate report in `gates/`.
+
+Previous: `0011_VIEWER-AND-LEARNING` (3D brain viewer and mushroom-body learning) was closed on 2026-12-14
 (owner decision 17). See `docs/project/tasks/0011_VIEWER-AND-LEARNING/closeout.md` and `plan.md`.
 
 Final sprint status of task 0011:

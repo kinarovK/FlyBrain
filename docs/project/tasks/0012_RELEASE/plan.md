@@ -1,7 +1,7 @@
 # 0012 — Installable FlyBrain: plan
 
 Status: **sprint done 2026-12-20, gate PASS** ([gates/0012-release.md](gates/0012-release.md)); branch
-`feature/0012-release` from `main`. No release tag pushed yet.
+`feature/0012-release` from `main`. Released as **v0.1.0** on 2026-12-22 (tag on main `86ab631`, PR #2; license gate [gates/0012-license.md](gates/0012-license.md)).
 
 Goal: a user downloads `FlyBrain-<version>-win-x64.zip`, unzips it, double-clicks
 `FlyBrain.exe` and reaches a running brain through the existing setup buttons,

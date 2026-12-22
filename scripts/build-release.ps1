@@ -54,6 +54,7 @@ $TrackedSources = @(
     @{ From = "docs/";                   To = "docs/" },
     @{ From = "data/";                   To = "data/" },
     @{ From = "README.md";               To = "README.md" },
+    @{ From = "LICENSE";                 To = "LICENSE" },
     @{ From = "release/NOTICE.txt";      To = "NOTICE.txt" },
     @{ From = "release/QUICKSTART.txt";  To = "QUICKSTART.txt" }
 )
@@ -149,7 +150,7 @@ $builtUtc = [DateTime]::UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ")
 
 # --- verify ------------------------------------------------------------------------------------
 foreach ($required in @("FlyBrain.exe", "VERSION.txt", "brain_service/server.py", "brain/requirements.txt",
-                        "Assets/BrainViewer/index.html", "modules/trader/config/brain-trader.json", "NOTICE.txt")) {
+                        "Assets/BrainViewer/index.html", "modules/trader/config/brain-trader.json", "NOTICE.txt", "LICENSE")) {
     if (-not (Test-Path -LiteralPath (Join-Path $StageDir $required))) { throw "Release is missing $required" }
 }
 $dataFiles = @(Get-ChildItem -LiteralPath (Join-Path $StageDir "data") -Recurse -File | Where-Object { $_.Name -notin $DataPlaceholders })

@@ -21,6 +21,10 @@ public partial class App : Application
         var clientOptions = BrainServiceClientOptions.FromEnvironment();
         var repositoryRoot = RepositoryLocator.TryFindRoot();
         var hostRoot = repositoryRoot ?? AppContext.BaseDirectory;
+
+        // Release folder: link data/ to a user-chosen folder (FLYBRAIN_DATA or the setting) before anything reads it.
+        var installation = repositoryRoot is null ? null : new InstallationServices(repositoryRoot);
+        var dataLink = installation?.ApplyConfiguredDataDirectory();
         var hostOptions = new BrainHostOptions
         {
             RepositoryRoot = hostRoot,
@@ -49,7 +53,8 @@ public partial class App : Application
             action => Dispatcher.BeginInvoke(action),
             setup,
             question => MessageBox.Show(question, "FlyBrain setup", MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes,
-            CreateBrainView(client, repositoryRoot));
+            CreateBrainView(client, repositoryRoot),
+            installation);
         var window = new MainWindow(shell);
         MainWindow = window;
         window.Show();
@@ -57,7 +62,16 @@ public partial class App : Application
         await shell.InitializeAsync();
         if (repositoryRoot is null)
         {
-            shell.ReportProblem("FlyBrain repository root was not found. Run the app from the repository or set FLYBRAIN_ROOT.");
+            shell.ReportProblem("FlyBrain folder not found (brain_service\\server.py). Run FlyBrain.exe from the unzipped release or the repository, or set FLYBRAIN_ROOT.");
+        }
+
+        if (dataLink is not null)
+        {
+            shell.ReportProblem(dataLink.IsOk ? dataLink.Message : $"Data folder problem: {dataLink.Message}");
+            if (!dataLink.IsOk)
+            {
+                shell.IsLogVisible = true;
+            }
         }
 
         if (e.Args.Contains("--start-brain", StringComparer.OrdinalIgnoreCase) ||

@@ -19,7 +19,21 @@ mappings and readouts are explicit, application-defined modelling choices.
 Nothing is learned inside the connectome. There is no real-money trading, no
 exchange connection and no wallet.
 
-## Quick start (Windows)
+## Install (Windows, no SDK needed)
+
+1. Download `FlyBrain-<version>-win-x64.zip` from the
+   [releases page](https://github.com/kinarovK/FlyBrain/releases) and unzip it into a
+   folder you own (for example `Documents\FlyBrain`, not Program Files).
+2. Install [Python 3.12+](https://www.python.org/downloads/windows/) with
+   "Add python.exe to PATH".
+3. Double-click `FlyBrain.exe` and follow the setup panel (see the steps below and
+   `QUICKSTART.txt` in the zip). **DATA FOLDER...** keeps the ~3 GB brain data on another
+   drive; **DESKTOP SHORTCUT** adds a shortcut.
+
+The zip contains a self-contained `FlyBrain.exe` (.NET runtime included), the Python
+brain sources, module artifacts and notices. It never contains FlyWire or market data.
+
+## Quick start from source (Windows)
 
 Requirements: .NET 9 SDK, Python 3.12+, WebView2 runtime (ships
 with Windows 11), about 3 GB free disk for the FlyWire data.
@@ -45,7 +59,8 @@ Options: tick **Whole brain** to prepare the 139,255-neuron domain at start
 (slower, ~1.4 GB RAM; the default is the fast 912-neuron reference domain).
 `FLYBRAIN_AUTOSTART=1` or `--start-brain` starts the brain on launch.
 `FLYBRAIN_ROOT`, `FLYBRAIN_PYTHON` and `FLYBRAIN_BRAIN_SERVICE_URL` override
-the repository, interpreter and service address.
+the repository, interpreter and service address; `FLYBRAIN_DATA` chooses the data
+folder of a release.
 
 ## Repository layout
 
@@ -94,3 +109,25 @@ Respect the [FlyWire data principles](https://edit.flywire.ai/principles.html).
   sensorimotor processing*, [Nature](https://doi.org/10.1038/s41586-024-07763-9).
 
 Market data: Binance public data (data.binance.vision), used locally only.
+
+## License
+
+FlyBrain's own code (this repository: the .NET app, the Python brain service
+and scripts, the modules, docs and tests) is released under the
+[MIT License](LICENSE), copyright 2026 chris (kinarovK).
+
+The MIT license covers this project's own code only:
+
+- FlyWire connectome data and annotations are not part of this repository or
+  the release and are not redistributed. "Download brain data" fetches them
+  from their public sources, and they keep their own terms: the
+  [FlyWire data principles](https://edit.flywire.ai/principles.html) and the
+  citations above.
+- Binance market data is the user's own local download from
+  data.binance.vision under Binance's terms; it is never bundled.
+- three.js (3D viewer) is MIT licensed by its authors. The release zip also
+  carries the .NET runtime (MIT, with third-party notices) and the Microsoft
+  WebView2 SDK under their own licenses; all of these are in the release's
+  `licenses/` folder.
+- Python packages installed by "Create Python environment" keep their own
+  licenses.

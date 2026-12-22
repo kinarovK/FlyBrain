@@ -109,3 +109,25 @@ Respect the [FlyWire data principles](https://edit.flywire.ai/principles.html).
   sensorimotor processing*, [Nature](https://doi.org/10.1038/s41586-024-07763-9).
 
 Market data: Binance public data (data.binance.vision), used locally only.
+
+## License
+
+FlyBrain's own code (this repository: the .NET app, the Python brain service
+and scripts, the modules, docs and tests) is released under the
+[MIT License](LICENSE), copyright 2026 chris (kinarovK).
+
+The MIT license covers this project's own code only:
+
+- FlyWire connectome data and annotations are not part of this repository or
+  the release and are not redistributed. "Download brain data" fetches them
+  from their public sources, and they keep their own terms: the
+  [FlyWire data principles](https://edit.flywire.ai/principles.html) and the
+  citations above.
+- Binance market data is the user's own local download from
+  data.binance.vision under Binance's terms; it is never bundled.
+- three.js (3D viewer) is MIT licensed by its authors. The release zip also
+  carries the .NET runtime (MIT, with third-party notices) and the Microsoft
+  WebView2 SDK under their own licenses; all of these are in the release's
+  `licenses/` folder.
+- Python packages installed by "Create Python environment" keep their own
+  licenses.

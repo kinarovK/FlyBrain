@@ -32,6 +32,18 @@ The Trader module replays Binance public spot klines
 (https://data.binance.vision) that you download yourself; see
 data/market/README.md. Check Binance's terms before redistributing them.
 
+License
+-------
+FlyBrain's own code is released under the MIT License, copyright 2026
+chris (kinarovK); see LICENSE. The MIT license covers this project's own code
+only. It does not cover, and FlyBrain does not relicense or claim:
+- FlyWire connectome data and annotations: not redistributed; they keep their
+  own terms (the FlyWire data principles and the citations above).
+- Binance market data: your own local download, under Binance's terms.
+- three.js, the .NET runtime and the WebView2 SDK: their own licenses, listed
+  below and included in licenses/.
+- Python packages installed into .venv: their own licenses.
+
 Third-party software in this download
 -------------------------------------
 - three.js r187 (3D viewer), MIT License: licenses/three.js-LICENSE.txt

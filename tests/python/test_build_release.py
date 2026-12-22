@@ -57,6 +57,7 @@ def test_release_layout_holds_the_brain_sources_modules_and_notices() -> None:
         "data/flywire/README.md",
         "data/market/README.md",
         "README.md",
+        "LICENSE",
         "NOTICE.txt",
         "QUICKSTART.txt",
         "VERSION.txt",

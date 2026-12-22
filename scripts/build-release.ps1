@@ -73,7 +73,7 @@ foreach ($source in $TrackedSources) {
         }
         $full = Join-Path $Root $path
         if (-not (Test-Path -LiteralPath $full -PathType Leaf)) { continue }  # deleted in the working tree
-        if ((Get-Item -LiteralPath $full).Length -gt $MaxSourceFileBytes) { throw "Refusing to bundle large file $path." }
+        if ((Get-Item -LiteralPath $full -Force).Length -gt $MaxSourceFileBytes) { throw "Refusing to bundle large file $path." }
         $files.Add([pscustomobject]@{ Source = $full; Destination = $destination })
     }
 }
@@ -135,7 +135,7 @@ Write-Output "Publishing FlyBrain.exe ($Runtime, self-contained, single file)...
 & dotnet @publishArguments
 if ($LASTEXITCODE -ne 0) { throw "dotnet publish failed ($LASTEXITCODE)" }
 
-Get-ChildItem -LiteralPath $PublishDir | Where-Object { $_.Extension -notin @(".pdb", ".xml") } |
+Get-ChildItem -LiteralPath $PublishDir -Force | Where-Object { $_.Extension -notin @(".pdb", ".xml") } |
     ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination $StageDir -Recurse }
 
 foreach ($file in @($files) + @($licenses)) {
@@ -153,7 +153,7 @@ foreach ($required in @("FlyBrain.exe", "VERSION.txt", "brain_service/server.py"
                         "Assets/BrainViewer/index.html", "modules/trader/config/brain-trader.json", "NOTICE.txt", "LICENSE")) {
     if (-not (Test-Path -LiteralPath (Join-Path $StageDir $required))) { throw "Release is missing $required" }
 }
-$dataFiles = @(Get-ChildItem -LiteralPath (Join-Path $StageDir "data") -Recurse -File | Where-Object { $_.Name -notin $DataPlaceholders })
+$dataFiles = @(Get-ChildItem -LiteralPath (Join-Path $StageDir "data") -Recurse -File -Force | Where-Object { $_.Name -notin $DataPlaceholders })
 if ($dataFiles.Count -gt 0) { throw "Release data/ holds more than READMEs: $($dataFiles[0].FullName)" }
 foreach ($forbidden in @(".venv", "src", "tests", "data/flywire/derived", "data/market/binance", "data/learning")) {
     if (Test-Path -LiteralPath (Join-Path $StageDir $forbidden)) { throw "Release must not contain $forbidden" }
@@ -165,7 +165,7 @@ Add-Type -AssemblyName System.IO.Compression.FileSystem
 [System.IO.Compression.ZipFile]::CreateFromDirectory($StageDir, $ZipPath, [System.IO.Compression.CompressionLevel]::Optimal, $true)
 $hash = (Get-FileHash -Algorithm SHA256 -LiteralPath $ZipPath).Hash.ToLowerInvariant()
 [System.IO.File]::WriteAllText("$ZipPath.sha256", "$hash  $ZipName`n", [System.Text.UTF8Encoding]::new($false))
-$stagedBytes = (Get-ChildItem -LiteralPath $StageDir -Recurse -File | Measure-Object Length -Sum).Sum
+$stagedBytes = (Get-ChildItem -LiteralPath $StageDir -Recurse -File -Force | Measure-Object Length -Sum).Sum
 $zipBytes = (Get-Item -LiteralPath $ZipPath).Length
 
 Write-Output ("Release folder: {0} ({1:N0} MB unpacked)" -f $StageDir, ($stagedBytes / 1MB))
